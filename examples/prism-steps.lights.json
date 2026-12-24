@@ -1,0 +1,99 @@
+{
+  "formats": [
+    {
+      "camera": {
+        "name": "Camera"
+      },
+      "area_lights_and_proxies": [
+        {
+          "name": "Apricot key",
+          "position_m_gltf": [
+            3,
+            3,
+            3
+          ],
+          "direction_gltf": [
+            -0.5517839195832822,
+            -0.6253551088610532,
+            -0.5517839195832822
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 2.7,
+          "size_y_m": 1.6,
+          "linear_rgb": [
+            1,
+            0.57,
+            0.31
+          ],
+          "power_w_blender": 700
+        },
+        {
+          "name": "Aqua sweep",
+          "position_m_gltf": [
+            -3,
+            1.1,
+            0.5
+          ],
+          "direction_gltf": [
+            0.890380211697764,
+            -0.43035043565391934,
+            -0.14839670194962734
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 1.3,
+          "size_y_m": 3.0,
+          "linear_rgb": [
+            0.13,
+            0.72,
+            1
+          ],
+          "power_w_blender": 610
+        },
+        {
+          "name": "Pink backlight",
+          "position_m_gltf": [
+            1.2,
+            1.3,
+            -3.0
+          ],
+          "direction_gltf": [
+            -0.3244428422615251,
+            -0.48666426339228763,
+            0.8111071056538127
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 1.5,
+          "size_y_m": 2.2,
+          "linear_rgb": [
+            1,
+            0.16,
+            0.3
+          ],
+          "power_w_blender": 570
+        },
+        {
+          "name": "Cool sky",
+          "position_m_gltf": [
+            0,
+            5.7,
+            1
+          ],
+          "direction_gltf": [
+            0.0,
+            -0.9890443670930281,
+            -0.14761856225269077
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 6,
+          "size_y_m": 5,
+          "linear_rgb": [
+            0.36,
+            0.58,
+            1
+          ],
+          "power_w_blender": 390
+        }
+      ]
+    }
+  ]
+}

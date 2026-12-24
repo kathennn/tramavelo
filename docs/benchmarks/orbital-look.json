@@ -1,0 +1,100 @@
+{
+  "area_lights": [
+    {
+      "name": "Copper key",
+      "position_m_gltf": [
+        3.2,
+        3.8,
+        3.1
+      ],
+      "emission_direction_gltf": [
+        -0.5464698672294617,
+        -0.6489329934120178,
+        -0.5293927192687988
+      ],
+      "local_x_in_gltf_world": [
+        0.6957952976226807,
+        0.0,
+        -0.7182402610778809
+      ],
+      "local_y_in_gltf_world": [
+        -0.46608975529670715,
+        0.7608454823493958,
+        -0.4515244662761688
+      ]
+    },
+    {
+      "name": "Aqua edge",
+      "position_m_gltf": [
+        -3.2,
+        1.7,
+        -1.9
+      ],
+      "emission_direction_gltf": [
+        0.7821179628372192,
+        -0.4155001640319824,
+        0.464382529258728
+      ],
+      "local_x_in_gltf_world": [
+        -0.5105387568473816,
+        0.0,
+        0.8598547577857971
+      ],
+      "local_y_in_gltf_world": [
+        0.3572697937488556,
+        0.9095931053161621,
+        0.21212893724441528
+      ]
+    },
+    {
+      "name": "Soft blue front",
+      "position_m_gltf": [
+        -2.3,
+        1.2,
+        4.1
+      ],
+      "emission_direction_gltf": [
+        0.47405049204826355,
+        -0.2473306953907013,
+        -0.8450465202331543
+      ],
+      "local_x_in_gltf_world": [
+        0.8721430897712708,
+        -0.0,
+        0.4892509877681732
+      ],
+      "local_y_in_gltf_world": [
+        0.1210067868232727,
+        0.9689311385154724,
+        -0.21570776402950287
+      ]
+    }
+  ],
+  "world": {
+    "nodes": [
+      {
+        "type": "BACKGROUND",
+        "inputs": {
+          "Color": {
+            "default": [
+              0.035,
+              0.048,
+              0.07,
+              1
+            ]
+          },
+          "Strength": {
+            "default": 0.5
+          }
+        }
+      }
+    ]
+  },
+  "color_management": {
+    "view_transform": "AgX",
+    "look": "AgX - Medium High Contrast",
+    "display_device": "sRGB",
+    "exposure_ev": 0,
+    "gamma": 1
+  }
+}

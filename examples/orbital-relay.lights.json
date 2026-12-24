@@ -1,0 +1,77 @@
+{
+  "formats": [
+    {
+      "camera": {
+        "name": "Camera"
+      },
+      "area_lights_and_proxies": [
+        {
+          "name": "Copper key",
+          "position_m_gltf": [
+            3.2,
+            3.8,
+            3.1
+          ],
+          "direction_gltf": [
+            -0.546469887550464,
+            -0.648932991466176,
+            -0.5293927035645121
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 3.1,
+          "size_y_m": 2.1,
+          "linear_rgb": [
+            1,
+            0.63,
+            0.34
+          ],
+          "power_w_blender": 850
+        },
+        {
+          "name": "Aqua edge",
+          "position_m_gltf": [
+            -3.2,
+            1.7,
+            -1.9
+          ],
+          "direction_gltf": [
+            0.7821179467805508,
+            -0.4155001592271676,
+            0.464382530900952
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 2.6,
+          "size_y_m": 2.6,
+          "linear_rgb": [
+            0.22,
+            0.78,
+            1
+          ],
+          "power_w_blender": 650
+        },
+        {
+          "name": "Soft blue front",
+          "position_m_gltf": [
+            -2.3,
+            1.2,
+            4.1
+          ],
+          "direction_gltf": [
+            0.47405049758077933,
+            -0.24733069438997185,
+            -0.845046539165737
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 2.5,
+          "size_y_m": 2.0,
+          "linear_rgb": [
+            0.48,
+            0.68,
+            1
+          ],
+          "power_w_blender": 260
+        }
+      ]
+    }
+  ]
+}

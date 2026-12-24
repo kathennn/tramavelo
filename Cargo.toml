@@ -1,0 +1,23 @@
+[package]
+name = "tramavelo"
+version = "0.1.0"
+edition = "2021"
+description = "CPU renderer for self-contained glTF scenes"
+readme = "README.md"
+keywords = ["rendering", "gltf", "cpu", "blender"]
+categories = ["command-line-utilities", "rendering"]
+publish = false
+license-file = "LICENSE"
+include = ["/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**"]
+
+[dependencies]
+gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }
+glam = "0.30"
+imgdec = { package = "image", version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rayon = "1.12"
+png = "0.18"
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"

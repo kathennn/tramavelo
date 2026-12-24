@@ -1,0 +1,9 @@
+/target/
+/gate-input/
+/GATE-NOTES.md
+/bake_agx.py
+/projection_experiment.py
+/compare_rgb.py
+/.render-temp-*
+/frames/
+*.tmp

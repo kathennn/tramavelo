@@ -1,0 +1,64 @@
+# Tramavelo
+
+![Tramavelo. A CPU renderer for glTF scenes, built in Rust.](docs/media/banner.png)
+
+Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU. It is built for machines without a GPU and for scenes modeled and animated in Blender. It is a rasterizer, not a Blender or Cycles replacement.
+
+## Install locally
+
+```sh
+cargo install --path . --locked
+tramavelo --help
+```
+
+Once version 0.1.0 is listed on crates.io, install it with `cargo install tramavelo --locked`. FFmpeg is optional and used only to turn frames into a video.
+
+## Render a scene
+
+```sh
+tramavelo inspect examples/orbital-relay.glb --format json
+tramavelo validate examples/orbital-relay.glb --camera Camera --clip Motion
+tramavelo render examples/orbital-relay.glb --camera Camera --clip Motion \
+  --frames '0..=95' --fps 24 --size 768x432 --quality max \
+  --lighting examples/orbital-relay.lights.json --output frames/
+tramavelo video frames/ --fps 24 --count 96 --output orbital-relay.mp4
+```
+
+`--frame N --output still.png` writes one still. A range is inclusive and names frames `frame-000000.png`, `frame-000001.png`, and so on. The command refuses to replace a file without `--overwrite`. A render interrupted by Ctrl-C can leave completed outputs and pending temp files; it does not automatically resume or certify that previous frames used the same settings.
+
+The default `reference` backend is scalar. The two opt-in SIMD backends (`--backend avx2` and `--backend avx512`) require the corresponding x86-64 features. They accelerate 25-sample coverage and, for supported scenes, surface shading. Unsupported shading materials can fall back to scalar. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
+
+## Examples
+
+- [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)
+- [Prism Steps](examples/prism-steps.glb): staggered iridescent shutters in a dark architectural setting. [Video](docs/media/prism-steps.mp4)
+
+[![Orbital Relay preview](docs/media/orbital-relay.png)](docs/media/orbital-relay.mp4)
+
+[![Prism Steps preview](docs/media/prism-steps.png)](docs/media/prism-steps.mp4)
+
+Both are purpose-built examples included here. No private benchmark scenes, models, voices or textures are distributed with Tramavelo. [Compatibility and commands](docs/usage.md) · [License](LICENSE).
+
+## Performance
+
+In a private 720×1280 animated benchmark scene with about 570,000 triangles, the frozen scalar reference averaged about 2.19 s per native frame. The 16-lane candidate averaged about 0.61 s in a nine-frame inspection, with zero differences in decoded RGB across 8,294,400 pixels. Two CPU workers on two logical CPUs, 25 coverage samples, the same lights, shadow setting and display transform in both runs. These development timings used a machine-tuned build (`RUSTFLAGS="-C target-cpu=native"`), not a stock portable build. A separate 30-second private throughput gate produced 720 distinct 720×1280 frames at 24 fps. It took **7m 06s of active work** including PNG output, asset loads and H.264 encode, across five batches. It reused a 2-second movement excerpt with 720 distinct native sample times, used two frames in flight, and did not include audio, subtitles, or gaps between batches. A separate clean-install, portable AVX-512 run of all 49 consecutive source frames delivered about 0.74 s per frame by throughput, with zero differences against the frozen scalar reference in 45,158,400 decoded pixels. Exact equality was checked on the full 49-frame source range, not on every one of the 720 interpolated test times. Benchmark results are workload-specific and do not assert Cycles parity or guarantee a render time.
+
+## Measured CPU comparison: Orbital Relay
+
+Same original GLB, camera animation, nine sampled frames, 768×432, two workers on one exposed Intel Xeon core with two logical CPUs. Each result includes rendering and 8-bit RGB PNG output. It excludes initial setup, one warm-up image, and video encoding. Settings are listed because a coverage sample is not a path-tracing sample, and equal sample counts do not imply equal image quality.
+
+| Engine | Configuration | 9 frames | Mean per frame |
+| --- | --- | ---: | ---: |
+| **Tramavelo 0.1.0** | Portable release, AVX-512, 25 coverage samples, shadow setting 2 | **0.725 s** | **0.081 s** |
+| **Mitsuba 3.10.0** | LLVM CPU, 16 path samples, no denoise | **6.368 s** | **0.708 s** |
+| **Blender Cycles 4.3.2** | CPU, 16 path samples, Open Image Denoise on CPU | **52.676 s** | **5.853 s** |
+
+Tramavelo and Mitsuba figures are medians of three runs; Cycles is one run. This is a workflow timing on one small scene, **not** a ranking at equal image quality. Cycles and Mitsuba calculate indirect light and reflections differently from Tramavelo. Mitsuba also renders the area emitters as visible meshes. Its screenshot has grain because denoise was off. Import, light-unit conversion, shadow filtering, and AgX implementation also differ. See [method, raw timings and reproduction commands](docs/benchmarks/README.md).
+
+![Orbital Relay frame 48 in Tramavelo, Blender Cycles CPU and Mitsuba CPU, left to right. The images differ in shadows, ground lighting, noise and direct light visibility.](docs/media/orbital-engine-comparison.jpg)
+
+[LuxCoreRender](https://wiki.luxcorerender.org/Render_Configuration) is another offline path tracer with a CPU path mode, not timed here. [Three.js](https://threejs.org/docs/pages/WebGLRenderer.html) is suited to interactive browser 3D through WebGL 2 or [WebGPU with a WebGL 2 fallback](https://threejs.org/docs/pages/WebGPURenderer.html). We did not benchmark its GPU modes or compare browser FPS to offline PNG time.
+
+## Credits
+
+Copyright (c) 2026 Manuel Echepares Valderrama. The software is free to use under the Tramavelo Creator License, including for commercial work. If you publish a video rendered with Tramavelo, include `Rendered with Tramavelo` in its description or credits. Tramavelo claims no copyright in a video merely because it rendered it. See `LICENSE` for the full terms and applicable exceptions.
