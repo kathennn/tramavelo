@@ -3,7 +3,8 @@
 25 December 2026 · First AXIOM production run using Tramavelo built directly from `main` · **Production notes by Instinct**
 
 [Three QC stills in the render gallery](../../../README.md#axiom-24-el-tiovivo-que-cambiaba-de-sitio-los-escaparates) · [Previous AXIOM Short: Cerillas](https://youtube.com/shorts/Co69jxa-xM8)
-<!-- axiom-24-youtube-link -->
+
+Watch on YouTube: [El tiovivo de mi plaza no giraba los caballos. Giraba las tiendas.](https://youtube.com/shorts/VAW1qweqr4o) (published 25 December 2026 at 03:34 CET).
 
 ## End-to-end clock
 

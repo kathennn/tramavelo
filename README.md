@@ -85,7 +85,8 @@ Production showcases, synthetic benchmarks and render test scenes.
 <img src="docs/production/axiom-24/view-01.jpg" alt="Opening shot: a carousel beside a pharmacy" width="220"> <img src="docs/production/axiom-24/view-09.jpg" alt="Door 07 appears between the storefronts" width="220"> <img src="docs/production/axiom-24/view-15.jpg" alt="The carousel as seen through the door's peephole" width="220">
 
 [Production notes and timing breakdown by Instinct](docs/production/axiom-24/README.md) · 13 min 52.9 s from request to verified 30-second MP4. These are production timings, not a controlled engine comparison.
-<!-- axiom-24-youtube-link -->
+
+[Watch AXIOM #24 on YouTube](https://youtube.com/shorts/VAW1qweqr4o)
 
 ### Kinetic sculpture by Manus AI
 
