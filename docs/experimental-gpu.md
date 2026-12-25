@@ -1,6 +1,6 @@
 # Experimental Vulkan visibility
 
-This is an opt-in feature of the unreleased source tree. It is not part of the published v0.2.0 release. CPU rendering remains the default and does not require Vulkan.
+This is an opt-in Cargo feature starting in v0.3.0. CPU rendering remains the default and does not require Vulkan. The `gpu` Cargo feature and a working Vulkan driver are needed for `--device gpu`.
 
 Build from source with Rust 1.89 or later:
 

@@ -1,6 +1,6 @@
 # Motion graphics in Tramavelo (experimental)
 
-`tramavelo motion` renders declarative 2D scenes on the CPU. Layers can be animated, grouped and clipped. The renderer draws paths, flat and gradient fills, strokes, PNG overlays, text, word-by-word highlights and progress bars. It does not need Vulkan or Blender. This is an unreleased source build feature; it is not in the v0.2.0 crate.
+`tramavelo motion` renders declarative 2D scenes on the CPU. Layers can be animated, grouped and clipped. The renderer draws paths, flat and gradient fills, strokes, PNG overlays, text, word-by-word highlights and progress bars. It does not need Vulkan or Blender. It is available in the default v0.3.0 crate. For an installed binary without a checkout, start with the [three-command quickstart](https://github.com/kathennn/tramavelo/blob/v0.3.0/README.md#your-first-motion-video-in-three-commands).
 
 ## Try it
 
