@@ -531,7 +531,7 @@ struct Lit {
     areas: Vec<(Area, [Vec3; 4], Vec<Shadow>)>,
     punt: Vec<(crate::Light, Vec3, Vec3)>,
     ambient: Vec3,
-    packed_orm_ao: Vec<bool>,
+    material_lookups: Vec<MaterialLookups>,
 }
 impl Lit {
     fn new(
@@ -577,18 +577,15 @@ impl Lit {
         } else {
             Vec::new()
         };
-        let packed_orm_ao = asset
+        let material_lookups = asset
             .materials
             .iter()
-            .map(|material| match (material.orm_map, material.ao_map) {
-                (Some(orm), Some((ao, _))) => same_texture_lookup(orm, ao),
-                _ => false,
-            })
+            .map(|material| MaterialLookups::for_material(&asset.images, material))
             .collect();
         Self {
             areas,
             punt,
-            packed_orm_ao,
+            material_lookups,
             ambient: reference
                 .map(|r| r.world + Vec3::new(0.013, 0.017, 0.022))
                 .unwrap_or(Vec3::new(0.061, 0.078, 0.096)),
@@ -1018,67 +1015,118 @@ fn tex_level<const FAST: bool>(
         let m = &img.mips[lod - 1];
         (m.w, m.h, &m.rgba)
     };
-    let z = uv * s.scale;
-    let uv = if FAST && s.rotation == 0.0 {
-        z + s.offset
-    } else {
-        let (sin, cos) = s.rotation.sin_cos();
-        Vec2::new(z.x * cos - z.y * sin, z.x * sin + z.y * cos) + s.offset
-    };
-    let wrap = |t: i32, n: i32, m: Wrap| match m {
-        Wrap::Clamp => t.clamp(0, n - 1),
-        Wrap::Repeat if (n as u32).is_power_of_two() => t & (n - 1),
-        Wrap::Repeat => t.rem_euclid(n),
-        Wrap::Mirror => {
-            let q = t.rem_euclid(n * 2);
-            q.min(2 * n - 1 - q)
-        }
-    };
-    let srgb = color.then(|| &*SRGB_BYTE);
-    let at = |i: usize| {
-        let [r, g, b, a] = rgba[i];
-        if let Some(table) = srgb {
-            Vec4::new(
-                table[r as usize],
-                table[g as usize],
-                table[b as usize],
-                a as f32 * (1. / 255.),
-            )
-        } else {
-            Vec4::new(r as f32, g as f32, b as f32, a as f32) * (1. / 255.)
-        }
-    };
-    let px = uv.x * w as f32;
-    let py = uv.y * h as f32;
-    if !s.linear {
-        let x = wrap(px.floor() as i32, w as i32, s.u) as usize;
-        let y = wrap(py.floor() as i32, h as i32, s.v) as usize;
-        return at(y * w + x);
-    }
-    let x = px - 0.5;
-    let y = py - 0.5;
-    let a = x.floor() as i32;
-    let b = y.floor() as i32;
-    let x0 = wrap(a, w as i32, s.u) as usize;
-    let x1 = wrap(a + 1, w as i32, s.u) as usize;
-    let row0 = wrap(b, h as i32, s.v) as usize * w;
-    let row1 = wrap(b + 1, h as i32, s.v) as usize * w;
-    let dx = x - a as f32;
-    at(row0 + x0)
-        .lerp(at(row0 + x1), dx)
-        .lerp(at(row1 + x0).lerp(at(row1 + x1), dx), y - b as f32)
+    TextureTaps::new::<FAST>(s, uv, w, h).sample(rgba, color)
 }
 
-// A shared packed image is not enough: both samplers must also use the same
-// wrapping, filter and bit-identical UV transform before a lookup can be reused.
-fn same_texture_lookup(a: Sampler, b: Sampler) -> bool {
-    a.image == b.image
-        && a.linear == b.linear
+#[derive(Clone, Copy)]
+enum TextureTaps {
+    Nearest(usize),
+    Linear {
+        indices: [usize; 4],
+        dx: f32,
+        dy: f32,
+    },
+}
+impl TextureTaps {
+    #[inline]
+    fn new<const FAST: bool>(s: Sampler, uv: Vec2, w: usize, h: usize) -> Self {
+        let z = uv * s.scale;
+        let uv = if FAST && s.rotation == 0.0 {
+            z + s.offset
+        } else {
+            let (sin, cos) = s.rotation.sin_cos();
+            Vec2::new(z.x * cos - z.y * sin, z.x * sin + z.y * cos) + s.offset
+        };
+        let wrap = |t: i32, n: i32, m: Wrap| match m {
+            Wrap::Clamp => t.clamp(0, n - 1),
+            Wrap::Repeat if (n as u32).is_power_of_two() => t & (n - 1),
+            Wrap::Repeat => t.rem_euclid(n),
+            Wrap::Mirror => {
+                let q = t.rem_euclid(n * 2);
+                q.min(2 * n - 1 - q)
+            }
+        };
+        let px = uv.x * w as f32;
+        let py = uv.y * h as f32;
+        if !s.linear {
+            let x = wrap(px.floor() as i32, w as i32, s.u) as usize;
+            let y = wrap(py.floor() as i32, h as i32, s.v) as usize;
+            return Self::Nearest(y * w + x);
+        }
+        let x = px - 0.5;
+        let y = py - 0.5;
+        let a = x.floor() as i32;
+        let b = y.floor() as i32;
+        let x0 = wrap(a, w as i32, s.u) as usize;
+        let x1 = wrap(a + 1, w as i32, s.u) as usize;
+        let row0 = wrap(b, h as i32, s.v) as usize * w;
+        let row1 = wrap(b + 1, h as i32, s.v) as usize * w;
+        Self::Linear {
+            indices: [row0 + x0, row0 + x1, row1 + x0, row1 + x1],
+            dx: x - a as f32,
+            dy: y - b as f32,
+        }
+    }
+    #[inline]
+    fn sample(self, rgba: &[[u8; 4]], color: bool) -> Vec4 {
+        let srgb = color.then(|| &*SRGB_BYTE);
+        let at = |i: usize| {
+            let [r, g, b, a] = rgba[i];
+            if let Some(table) = srgb {
+                Vec4::new(
+                    table[r as usize],
+                    table[g as usize],
+                    table[b as usize],
+                    a as f32 * (1. / 255.),
+                )
+            } else {
+                Vec4::new(r as f32, g as f32, b as f32, a as f32) * (1. / 255.)
+            }
+        };
+        match self {
+            Self::Nearest(i) => at(i),
+            Self::Linear {
+                indices: [a, b, c, d],
+                dx,
+                dy,
+            } => at(a).lerp(at(b), dx).lerp(at(c).lerp(at(d), dx), dy),
+        }
+    }
+}
+
+// Only images sampled through identical UV/filter/wrap math can share a footprint.
+fn same_sampler_coordinates(a: Sampler, b: Sampler) -> bool {
+    a.linear == b.linear
         && std::mem::discriminant(&a.u) == std::mem::discriminant(&b.u)
         && std::mem::discriminant(&a.v) == std::mem::discriminant(&b.v)
         && a.scale.to_array().map(f32::to_bits) == b.scale.to_array().map(f32::to_bits)
         && a.offset.to_array().map(f32::to_bits) == b.offset.to_array().map(f32::to_bits)
         && a.rotation.to_bits() == b.rotation.to_bits()
+}
+fn same_texture_lookup(a: Sampler, b: Sampler) -> bool {
+    a.image == b.image && same_sampler_coordinates(a, b)
+}
+
+struct MaterialLookups {
+    base_orm_taps: bool,
+    base_emission_value: bool,
+    packed_orm_ao: bool,
+}
+impl MaterialLookups {
+    fn for_material(images: &[Texels], m: &Material) -> Self {
+        let base_orm_taps = match (m.base_map, m.orm_map) {
+            (Some(base), Some(orm)) if same_sampler_coordinates(base, orm) => {
+                let (a, b) = (&images[base.image], &images[orm.image]);
+                (a.w, a.h) == (b.w, b.h)
+            }
+            _ => false,
+        };
+        Self {
+            base_orm_taps,
+            base_emission_value: matches!((m.base_map, m.emissive_map), (Some(a), Some(b)) if same_texture_lookup(a, b)),
+            packed_orm_ao: matches!((m.orm_map, m.ao_map), (Some(a), Some((b, _))) if same_texture_lookup(a, b)),
+        }
+    }
 }
 
 fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec3 {
@@ -1093,6 +1141,10 @@ fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv
     let footprint = (px * uvsize)
         .length_squared()
         .max((py * uvsize).length_squared());
+    // log2(0.5) gives -1, so all smaller footprints already clamp to exactly zero.
+    if FAST && footprint <= 0.5 {
+        return tex_level::<FAST>(img, s, uv, false, 0).truncate();
+    }
     let lod = (0.5 * footprint.max(1e-7).log2() + 0.28).clamp(0., img.mips.len() as f32);
     let i = lod as usize;
     let first = tex_level::<FAST>(img, s, uv, false, i);
@@ -1202,20 +1254,31 @@ fn material_channels(
     uv: Vec2,
     color: Vec4,
 ) -> MaterialChannels {
-    let mut base = m.base * color;
-    if let Some(s) = m.base_map {
-        base *= tex(&asset.images[s.image], s, uv, true);
-    }
-    let orm = m
-        .orm_map
-        .map(|s| tex(&asset.images[s.image], s, uv, false))
-        .unwrap_or(Vec4::ONE);
+    let lookups = &lit.material_lookups[index];
+    let (base_texel, orm) = match (m.base_map, m.orm_map) {
+        (Some(base), Some(orm)) if lookups.base_orm_taps => {
+            let (a, b) = (&asset.images[base.image], &asset.images[orm.image]);
+            let taps = TextureTaps::new::<false>(base, uv, a.w, a.h);
+            (taps.sample(&a.rgba, true), taps.sample(&b.rgba, false))
+        }
+        (base, orm) => (
+            base.map(|s| tex(&asset.images[s.image], s, uv, true))
+                .unwrap_or(Vec4::ONE),
+            orm.map(|s| tex(&asset.images[s.image], s, uv, false))
+                .unwrap_or(Vec4::ONE),
+        ),
+    };
+    let base = if m.base_map.is_some() {
+        (m.base * color) * base_texel
+    } else {
+        m.base * color
+    };
     let metal = m.metal * orm.z;
     let rough = m.rough * orm.y;
     let occlusion = m
         .ao_map
         .map(|(s, k)| {
-            let ao = if lit.packed_orm_ao[index] {
+            let ao = if lookups.packed_orm_ao {
                 orm.x
             } else {
                 tex(&asset.images[s.image], s, uv, false).x
@@ -1225,9 +1288,13 @@ fn material_channels(
         .unwrap_or(1.);
     let color = base.truncate();
     let emission = m.emissive
-        * m.emissive_map
-            .map(|s| tex(&asset.images[s.image], s, uv, true).truncate())
-            .unwrap_or(Vec3::ONE);
+        * if lookups.base_emission_value {
+            base_texel.truncate()
+        } else {
+            m.emissive_map
+                .map(|s| tex(&asset.images[s.image], s, uv, true).truncate())
+                .unwrap_or(Vec3::ONE)
+        };
     MaterialChannels {
         color,
         metal,
@@ -1709,6 +1776,75 @@ mod tests {
         for (byte, value) in SRGB_BYTE.iter().enumerate() {
             assert_eq!(value.to_bits(), srgb(byte as f32 * (1. / 255.)).to_bits());
         }
+    }
+
+    #[test]
+    fn material_reuse_keeps_data_and_color_paths_separate() {
+        let make_image = |w, h, base| Texels {
+            w,
+            h,
+            rgba: (0..w * h)
+                .map(|i| [base + i as u8 * 3, 128, 61, 193])
+                .collect(),
+            mips: Vec::new(),
+        };
+        let images = [
+            make_image(2, 3, 44),
+            make_image(2, 3, 83),
+            make_image(3, 2, 74),
+        ];
+        let base = Sampler {
+            image: 0,
+            u: Wrap::Mirror,
+            v: Wrap::Clamp,
+            scale: Vec2::new(0.75, 1.25),
+            offset: Vec2::new(0.25, -0.12),
+            rotation: 0.23,
+            linear: true,
+        };
+        let orm = Sampler { image: 1, ..base };
+        let mut m = Material {
+            name: String::new(),
+            base: Vec4::ONE,
+            base_map: Some(base),
+            normal_map: None,
+            orm_map: Some(orm),
+            ao_map: Some((orm, 0.8)),
+            metal: 0.5,
+            rough: 0.5,
+            alpha: Alpha::Opaque,
+            double: false,
+            emissive: Vec3::ONE,
+            emissive_map: Some(base),
+        };
+        let plan = MaterialLookups::for_material(&images, &m);
+        assert!(plan.base_orm_taps && plan.base_emission_value && plan.packed_orm_ao);
+        for linear in [true, false] {
+            let a = Sampler { linear, ..base };
+            let b = Sampler { linear, ..orm };
+            for uv in [Vec2::ZERO, Vec2::splat(0.5), Vec2::new(-0.6, 1.3)] {
+                let taps = TextureTaps::new::<false>(a, uv, 2, 3);
+                assert_eq!(
+                    taps.sample(&images[0].rgba, true),
+                    tex(&images[0], a, uv, true)
+                );
+                assert_eq!(
+                    taps.sample(&images[1].rgba, false),
+                    tex(&images[1], b, uv, false)
+                );
+                assert_ne!(
+                    taps.sample(&images[1].rgba, true),
+                    taps.sample(&images[1].rgba, false)
+                );
+            }
+        }
+        m.orm_map = Some(Sampler { image: 2, ..orm });
+        m.emissive_map = Some(Sampler {
+            v: Wrap::Repeat,
+            ..base
+        });
+        let plan = MaterialLookups::for_material(&images, &m);
+        assert!(!plan.base_orm_taps && !plan.base_emission_value && !plan.packed_orm_ao);
     }
 
     #[test]
