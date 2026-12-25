@@ -1,0 +1,1356 @@
+{
+  "schema": 1,
+  "materials": {
+    "cobalt": {
+      "base_color": [
+        0.026,
+        0.21,
+        0.32
+      ],
+      "metallic": 0.34,
+      "roughness": 0.36
+    },
+    "ice": {
+      "base_color": [
+        0.67,
+        0.91,
+        0.91
+      ],
+      "roughness": 0.49
+    },
+    "ochre": {
+      "base_color": [
+        0.9,
+        0.34,
+        0.065
+      ],
+      "metallic": 0.08,
+      "roughness": 0.46
+    },
+    "ember": {
+      "base_color": [
+        1,
+        0.42,
+        0.034
+      ],
+      "emissive": [
+        0.68,
+        0.15,
+        0.017
+      ]
+    },
+    "graphite": {
+      "base_color": [
+        0.023,
+        0.043,
+        0.065
+      ],
+      "roughness": 0.53
+    },
+    "ground": {
+      "base_color": [
+        0.095,
+        0.17,
+        0.22
+      ],
+      "metallic": 0.12,
+      "roughness": 0.5
+    },
+    "display": {
+      "base_color": [
+        0.034,
+        0.63,
+        0.52
+      ],
+      "emissive": [
+        0.018,
+        0.45,
+        0.26
+      ]
+    },
+    "stripe": {
+      "base_color": [
+        0.88,
+        0.71,
+        0.39
+      ],
+      "roughness": 0.57
+    }
+  },
+  "groups": {
+    "keeper_rig": [
+      {
+        "id": "body",
+        "translation": [
+          0,
+          1.66,
+          0
+        ],
+        "scale": [
+          0.96,
+          0.96,
+          0.59
+        ],
+        "primitive": {
+          "shape": "box",
+          "material": "cobalt"
+        }
+      },
+      {
+        "id": "breastplate",
+        "translation": [
+          0,
+          1.67,
+          0.309
+        ],
+        "scale": [
+          0.73,
+          0.63,
+          0.072
+        ],
+        "primitive": {
+          "shape": "box",
+          "material": "ice"
+        }
+      },
+      {
+        "id": "badge",
+        "translation": [
+          0,
+          1.72,
+          0.369
+        ],
+        "rotation_deg": [
+          90,
+          0,
+          0
+        ],
+        "scale": [
+          0.24,
+          0.06,
+          0.24
+        ],
+        "primitive": {
+          "shape": "cylinder",
+          "material": "display",
+          "segments": 24
+        }
+      },
+      {
+        "id": "waist",
+        "translation": [
+          0,
+          1.07,
+          0
+        ],
+        "scale": [
+          0.63,
+          0.23,
+          0.5
+        ],
+        "primitive": {
+          "shape": "box",
+          "material": "graphite"
+        }
+      },
+      {
+        "id": "neck",
+        "translation": [
+          0,
+          2.21,
+          0
+        ],
+        "scale": [
+          0.2,
+          0.24,
+          0.2
+        ],
+        "primitive": {
+          "shape": "cylinder",
+          "material": "graphite"
+        }
+      },
+      {
+        "id": "head",
+        "translation": [
+          0,
+          2.55,
+          0
+        ],
+        "children": [
+          {
+            "id": "shell",
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.78,
+              0.62,
+              0.65
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "ice",
+              "segments": 36
+            }
+          },
+          {
+            "id": "visor",
+            "translation": [
+              0,
+              -0.005,
+              0.234
+            ],
+            "scale": [
+              0.68,
+              0.265,
+              0.21
+            ],
+            "primitive": {
+              "shape": "box",
+              "material": "graphite"
+            }
+          },
+          {
+            "id": "eye_left",
+            "translation": [
+              -0.15,
+              -0.005,
+              0.34
+            ],
+            "scale": [
+              0.086,
+              0.086,
+              0.046
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "display",
+              "segments": 20
+            }
+          },
+          {
+            "id": "eye_right",
+            "translation": [
+              0.15,
+              -0.005,
+              0.34
+            ],
+            "scale": [
+              0.086,
+              0.086,
+              0.046
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "display",
+              "segments": 20
+            }
+          },
+          {
+            "id": "mast",
+            "translation": [
+              0.23,
+              0.31,
+              0
+            ],
+            "scale": [
+              0.045,
+              0.28,
+              0.045
+            ],
+            "primitive": {
+              "shape": "cylinder",
+              "material": "ochre"
+            }
+          },
+          {
+            "id": "antenna",
+            "translation": [
+              0.23,
+              0.46,
+              0
+            ],
+            "scale": [
+              0.14,
+              0.16,
+              0.14
+            ],
+            "primitive": {
+              "shape": "cone",
+              "material": "ember",
+              "segments": 20
+            }
+          }
+        ]
+      },
+      {
+        "id": "left_arm",
+        "translation": [
+          -0.55,
+          2.18,
+          0
+        ],
+        "rotation_deg": [
+          0,
+          0,
+          -13
+        ],
+        "children": [
+          {
+            "id": "shoulder",
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.38,
+              0.38,
+              0.39
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "ochre",
+              "segments": 20
+            }
+          },
+          {
+            "id": "upper",
+            "translation": [
+              0,
+              -0.22,
+              0
+            ],
+            "scale": [
+              0.24,
+              0.52,
+              0.26
+            ],
+            "primitive": {
+              "shape": "cylinder",
+              "material": "ice"
+            }
+          },
+          {
+            "id": "elbow",
+            "translation": [
+              0,
+              -0.51,
+              0
+            ],
+            "children": [
+              {
+                "id": "joint",
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.25,
+                  0.25,
+                  0.25
+                ],
+                "primitive": {
+                  "shape": "sphere",
+                  "material": "cobalt",
+                  "segments": 20
+                }
+              },
+              {
+                "id": "forearm",
+                "translation": [
+                  0,
+                  -0.23,
+                  0
+                ],
+                "scale": [
+                  0.22,
+                  0.38,
+                  0.23
+                ],
+                "primitive": {
+                  "shape": "cylinder",
+                  "material": "ochre"
+                }
+              },
+              {
+                "id": "palm",
+                "translation": [
+                  0,
+                  -0.45,
+                  0
+                ],
+                "scale": [
+                  0.23,
+                  0.2,
+                  0.27
+                ],
+                "primitive": {
+                  "shape": "box",
+                  "material": "graphite"
+                }
+              },
+              {
+                "id": "thumb",
+                "translation": [
+                  0.11,
+                  -0.42,
+                  0.075
+                ],
+                "scale": [
+                  0.11,
+                  0.15,
+                  0.11
+                ],
+                "primitive": {
+                  "shape": "sphere",
+                  "material": "ice",
+                  "segments": 20
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "right_arm",
+        "translation": [
+          0.55,
+          2.18,
+          0
+        ],
+        "rotation_deg": [
+          0,
+          0,
+          13
+        ],
+        "children": [
+          {
+            "id": "shoulder",
+            "translation": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              0.38,
+              0.38,
+              0.39
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "ochre",
+              "segments": 20
+            }
+          },
+          {
+            "id": "upper",
+            "translation": [
+              0,
+              -0.22,
+              0
+            ],
+            "scale": [
+              0.24,
+              0.52,
+              0.26
+            ],
+            "primitive": {
+              "shape": "cylinder",
+              "material": "ice"
+            }
+          },
+          {
+            "id": "elbow",
+            "translation": [
+              0,
+              -0.51,
+              0
+            ],
+            "children": [
+              {
+                "id": "joint",
+                "translation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.25,
+                  0.25,
+                  0.25
+                ],
+                "primitive": {
+                  "shape": "sphere",
+                  "material": "cobalt",
+                  "segments": 20
+                }
+              },
+              {
+                "id": "forearm",
+                "translation": [
+                  0,
+                  -0.23,
+                  0
+                ],
+                "scale": [
+                  0.22,
+                  0.38,
+                  0.23
+                ],
+                "primitive": {
+                  "shape": "cylinder",
+                  "material": "ochre"
+                }
+              },
+              {
+                "id": "palm",
+                "translation": [
+                  0,
+                  -0.45,
+                  0
+                ],
+                "scale": [
+                  0.23,
+                  0.2,
+                  0.27
+                ],
+                "primitive": {
+                  "shape": "box",
+                  "material": "graphite"
+                }
+              },
+              {
+                "id": "thumb",
+                "translation": [
+                  0.11,
+                  -0.42,
+                  0.075
+                ],
+                "scale": [
+                  0.11,
+                  0.15,
+                  0.11
+                ],
+                "primitive": {
+                  "shape": "sphere",
+                  "material": "ice",
+                  "segments": 20
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "left_leg",
+        "translation": [
+          -0.27,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "id": "shin",
+            "translation": [
+              0,
+              0.55,
+              0
+            ],
+            "scale": [
+              0.31,
+              0.87,
+              0.31
+            ],
+            "primitive": {
+              "shape": "cylinder",
+              "material": "graphite"
+            }
+          },
+          {
+            "id": "knee",
+            "translation": [
+              0,
+              0.68,
+              0.141
+            ],
+            "scale": [
+              0.26,
+              0.255,
+              0.192
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "ochre",
+              "segments": 20
+            }
+          },
+          {
+            "id": "boot",
+            "translation": [
+              0,
+              0.19,
+              0.115
+            ],
+            "scale": [
+              0.36,
+              0.28,
+              0.61
+            ],
+            "primitive": {
+              "shape": "box",
+              "material": "ice"
+            }
+          }
+        ]
+      },
+      {
+        "id": "right_leg",
+        "translation": [
+          0.27,
+          0,
+          0
+        ],
+        "children": [
+          {
+            "id": "shin",
+            "translation": [
+              0,
+              0.55,
+              0
+            ],
+            "scale": [
+              0.31,
+              0.87,
+              0.31
+            ],
+            "primitive": {
+              "shape": "cylinder",
+              "material": "graphite"
+            }
+          },
+          {
+            "id": "knee",
+            "translation": [
+              0,
+              0.68,
+              0.141
+            ],
+            "scale": [
+              0.26,
+              0.255,
+              0.192
+            ],
+            "primitive": {
+              "shape": "sphere",
+              "material": "ochre",
+              "segments": 20
+            }
+          },
+          {
+            "id": "boot",
+            "translation": [
+              0,
+              0.19,
+              0.115
+            ],
+            "scale": [
+              0.36,
+              0.28,
+              0.61
+            ],
+            "primitive": {
+              "shape": "box",
+              "material": "ice"
+            }
+          }
+        ]
+      }
+    ],
+    "beacon_post": [
+      {
+        "id": "housing",
+        "translation": [
+          0,
+          0.495,
+          0
+        ],
+        "scale": [
+          0.63,
+          0.98,
+          0.65
+        ],
+        "primitive": {
+          "shape": "box",
+          "material": "graphite"
+        }
+      },
+      {
+        "id": "trim",
+        "translation": [
+          0,
+          0.1,
+          0
+        ],
+        "scale": [
+          0.81,
+          0.14,
+          0.81
+        ],
+        "primitive": {
+          "shape": "cylinder",
+          "material": "ochre",
+          "segments": 28
+        }
+      },
+      {
+        "id": "collar",
+        "translation": [
+          0,
+          1.025,
+          0
+        ],
+        "scale": [
+          0.66,
+          0.15,
+          0.66
+        ],
+        "primitive": {
+          "shape": "cylinder",
+          "material": "ice",
+          "segments": 28
+        }
+      },
+      {
+        "id": "beacon",
+        "translation": [
+          0,
+          1.223,
+          0
+        ],
+        "scale": [
+          0.48,
+          0.48,
+          0.48
+        ],
+        "primitive": {
+          "shape": "sphere",
+          "material": "ember",
+          "segments": 32
+        }
+      },
+      {
+        "id": "faceplate",
+        "translation": [
+          0,
+          0.66,
+          0.344
+        ],
+        "scale": [
+          0.42,
+          0.26,
+          0.08
+        ],
+        "primitive": {
+          "shape": "box",
+          "material": "cobalt"
+        }
+      },
+      {
+        "id": "status",
+        "translation": [
+          0,
+          0.65,
+          0.39
+        ],
+        "scale": [
+          0.29,
+          0.05,
+          0.04
+        ],
+        "primitive": {
+          "shape": "box",
+          "material": "display"
+        }
+      }
+    ]
+  },
+  "nodes": [
+    {
+      "id": "floor",
+      "translation": [
+        0,
+        -0.25,
+        0
+      ],
+      "scale": [
+        70,
+        0.45,
+        70
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "ground"
+      }
+    },
+    {
+      "id": "stage",
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        5.1,
+        0.22,
+        4.8
+      ],
+      "primitive": {
+        "shape": "cylinder",
+        "material": "graphite",
+        "segments": 48
+      }
+    },
+    {
+      "id": "stage_trim",
+      "translation": [
+        0,
+        0.095,
+        0
+      ],
+      "scale": [
+        4.96,
+        0.1,
+        4.65
+      ],
+      "primitive": {
+        "shape": "cylinder",
+        "material": "cobalt",
+        "segments": 48
+      }
+    },
+    {
+      "id": "stage_top",
+      "translation": [
+        0,
+        0.15,
+        0
+      ],
+      "scale": [
+        4.73,
+        0.07,
+        4.44
+      ],
+      "primitive": {
+        "shape": "cylinder",
+        "material": "ground",
+        "segments": 48
+      }
+    },
+    {
+      "id": "keeper",
+      "translation": [
+        -0.81,
+        0.185,
+        0.13
+      ],
+      "rotation_deg": [
+        0,
+        10,
+        0
+      ],
+      "group": "keeper_rig"
+    },
+    {
+      "id": "beacon_near",
+      "translation": [
+        0.91,
+        0.185,
+        0.23
+      ],
+      "rotation_deg": [
+        0,
+        5,
+        0
+      ],
+      "group": "beacon_post"
+    },
+    {
+      "id": "beacon_far",
+      "translation": [
+        1.58,
+        0.185,
+        -1.15
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "group": "beacon_post"
+    },
+    {
+      "id": "deck_mark_1",
+      "translation": [
+        -0.96,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "deck_mark_2",
+      "translation": [
+        -0.71,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "deck_mark_3",
+      "translation": [
+        -0.45999999999999996,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "deck_mark_4",
+      "translation": [
+        -0.20999999999999996,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "deck_mark_5",
+      "translation": [
+        0.040000000000000036,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "deck_mark_6",
+      "translation": [
+        0.29000000000000004,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "deck_mark_7",
+      "translation": [
+        0.54,
+        0.197,
+        1.35
+      ],
+      "rotation_deg": [
+        0,
+        20,
+        0
+      ],
+      "scale": [
+        0.135,
+        0.013,
+        0.44
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stripe"
+      }
+    },
+    {
+      "id": "camera",
+      "translation": [
+        3.55,
+        3.55,
+        7.1
+      ],
+      "camera": {
+        "look_at": [
+          0.18,
+          1.36,
+          0.15
+        ],
+        "vertical_fov_deg": 35,
+        "far": 160.0
+      }
+    },
+    {
+      "id": "key",
+      "rotation_deg": [
+        -41,
+        -29,
+        0
+      ],
+      "light": {
+        "kind": "directional",
+        "color": [
+          1,
+          0.82,
+          0.62
+        ],
+        "intensity": 105
+      }
+    },
+    {
+      "id": "rim",
+      "rotation_deg": [
+        -33,
+        148,
+        0
+      ],
+      "light": {
+        "kind": "directional",
+        "color": [
+          0.46,
+          0.8,
+          1
+        ],
+        "intensity": 69
+      }
+    },
+    {
+      "id": "fill",
+      "translation": [
+        -1.5,
+        3.6,
+        4
+      ],
+      "light": {
+        "kind": "point",
+        "color": [
+          0.55,
+          0.78,
+          1
+        ],
+        "intensity": 105,
+        "range": 12
+      }
+    }
+  ],
+  "animations": {
+    "Signal": [
+      {
+        "target": "keeper/right_arm",
+        "property": "rotation_deg",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              0,
+              0,
+              13
+            ]
+          },
+          {
+            "time": 0.5,
+            "value": [
+              0,
+              0,
+              28
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              0,
+              0,
+              79
+            ]
+          },
+          {
+            "time": 1.5,
+            "value": [
+              0,
+              0,
+              83
+            ]
+          },
+          {
+            "time": 2,
+            "value": [
+              0,
+              0,
+              13
+            ]
+          }
+        ]
+      },
+      {
+        "target": "keeper/right_arm/elbow",
+        "property": "rotation_deg",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 0.5,
+            "value": [
+              0,
+              0,
+              12
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              0,
+              0,
+              39
+            ]
+          },
+          {
+            "time": 1.5,
+            "value": [
+              0,
+              0,
+              46
+            ]
+          },
+          {
+            "time": 2,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "target": "keeper/head",
+        "property": "rotation_deg",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 0.5,
+            "value": [
+              0,
+              7,
+              -3
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              0,
+              32,
+              -8
+            ]
+          },
+          {
+            "time": 1.5,
+            "value": [
+              0,
+              38,
+              -8
+            ]
+          },
+          {
+            "time": 2,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "target": "beacon_near/beacon",
+        "property": "scale",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              0.48,
+              0.48,
+              0.48
+            ]
+          },
+          {
+            "time": 0.75,
+            "value": [
+              0.48,
+              0.48,
+              0.48
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              0.55,
+              0.55,
+              0.55
+            ]
+          },
+          {
+            "time": 1.25,
+            "value": [
+              0.48,
+              0.48,
+              0.48
+            ]
+          },
+          {
+            "time": 1.5,
+            "value": [
+              0.53,
+              0.53,
+              0.53
+            ]
+          },
+          {
+            "time": 2,
+            "value": [
+              0.48,
+              0.48,
+              0.48
+            ]
+          }
+        ]
+      },
+      {
+        "target": "camera",
+        "property": "translation",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0,
+            "value": [
+              3.55,
+              3.55,
+              7.1
+            ]
+          },
+          {
+            "time": 1,
+            "value": [
+              3.37,
+              3.49,
+              6.9
+            ]
+          },
+          {
+            "time": 2,
+            "value": [
+              3.3,
+              3.46,
+              6.8
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

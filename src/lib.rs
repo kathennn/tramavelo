@@ -220,7 +220,11 @@ impl Asset {
     pub fn read(path: &Path) -> Result<Self> {
         Self::from_glb(&read_glb_file(path)?)
     }
-    fn from_glb(file: &[u8]) -> Result<Self> {
+    /// Read a self-contained binary glTF from memory using the same checks as `read`.
+    pub fn from_glb(file: &[u8]) -> Result<Self> {
+        if file.len() > 256 * 1024 * 1024 || !file.starts_with(b"glTF") {
+            return Err(err("expected a self-contained GLB under 256 MiB"));
+        }
         preflight(file)?;
         let (doc, buffers, images) = gltf::import_slice(file).map_err(|e| err(e.to_string()))?;
         Self::from_parts(doc, buffers, images)

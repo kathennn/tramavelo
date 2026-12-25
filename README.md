@@ -45,6 +45,14 @@ The default `reference` backend is scalar. Use `--backend auto` for runtime CPU 
 
 From v0.3.0, you can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. To install that optional backend, use `cargo install tramavelo --locked --features gpu`. The default installation does not require Vulkan.
 
+## Build a 3D scene without Blender (experimental)
+
+In current source builds, `tramavelo scene` builds a self-contained GLB from a versioned JSON description. This original Beacon Keeper example uses built-in primitives, a jointed arm, reusable beacon props and an animated camera. [Generate and render the example](docs/procedural-3d.md) · [Editable scene](examples/procedural/beacon-keeper.json).
+
+| Start (0 s) | Signal (1 s) | Return (2 s) |
+| --- | --- | --- |
+| [<img src="docs/media/beacon-keeper/frame-000000.png" alt="Beacon Keeper in its resting pose beside two orange beacons" width="232">](docs/media/beacon-keeper/frame-000000.png) | [<img src="docs/media/beacon-keeper/frame-000024.png" alt="Beacon Keeper raises its articulated arm toward the beacon" width="232">](docs/media/beacon-keeper/frame-000024.png) | [<img src="docs/media/beacon-keeper/frame-000048.png" alt="Beacon Keeper lowers its arm as the camera moves closer" width="232">](docs/media/beacon-keeper/frame-000048.png) |
+
 ## Experimental 2D motion graphics
 
 The `motion` command, included in the v0.3.0 crate, draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](https://github.com/kathennn/tramavelo/blob/v0.3.0/docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.
@@ -70,6 +78,7 @@ This produces a silent, two-second `signal.mp4` (60 frames), with timed captions
 Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and supported MP4 clips in a non-destructive project. Preview a frame or export a cut with one prepared audio track. [Timeline format and mixed 2D/3D example](docs/timeline.md). FFmpeg and ffprobe remain the default for MP4. The [experimental native media backend](docs/native-media.md) handles a narrower MP4 profile in-process when built from source with `--features native-media`.
 
 [Native captions](docs/captions.md) can draw plain SRT/WebVTT phrases and timed JSON words in 2D scenes or over 3D timeline shots, with a bundled English/Spanish font.
+
 [Align a known narration script](docs/narration-alignment.md) to editable caption cues with verified TTS marks or an optional local English/Spanish model. This path is experimental.
 
 ## Mix audio (experimental)
