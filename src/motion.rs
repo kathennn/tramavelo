@@ -1,7 +1,9 @@
 //! Experimental deterministic 2D motion graphics for local assets.
+mod captions;
 mod format;
 mod text;
 
+pub use captions::{convert_cues, CaptionOverlay, CaptionSpec, FONT_LICENSE};
 use format::*;
 use std::{
     collections::BTreeMap,
@@ -187,11 +189,7 @@ impl Project {
             "motion needs layers and at most 16 fonts",
         )?;
         let mut build = Builder::new(root, false);
-        for (id, file) in scene.fonts {
-            let path = build.asset(&file)?;
-            let data = build.read(&path, 32 << 20)?;
-            build.text.add_font(id, data)?;
-        }
+        build.fonts(&scene.fonts)?;
         let layers = build.layers(scene.layers, 0)?;
         let samples = scene
             .sampled_vectors
@@ -267,6 +265,33 @@ impl Builder {
             samples_only,
         }
     }
+    fn fonts(&mut self, fonts: &BTreeMap<String, String>) -> MotionResult<()> {
+        valid(
+            fonts.len() <= 16,
+            "motion and captions support at most 16 custom fonts",
+        )?;
+        for (name, file) in fonts {
+            let path = self.asset(file)?;
+            let data = self.read(&path, 32 << 20)?;
+            self.text.add_font(name.clone(), data)?;
+        }
+        Ok(())
+    }
+    fn captions(&mut self, spec: &CaptionSpec) -> MotionResult<text::Captions> {
+        let external;
+        let cues = match (&spec.cues, &spec.file) {
+            (Some(cues), None) => cues,
+            (None, Some(file)) => {
+                let path = self.asset(file)?;
+                external = captions::parse_file(&path, &self.read(&path, captions::MAX_CUE_FILE)?)?;
+                &external
+            }
+            _ => return Err("captions require exactly one of cues or file".into()),
+        };
+        self.text
+            .captions(&spec.style, spec.active, spec.highlight, spec.pad, cues)
+    }
+
     fn asset(&self, name: &str) -> MotionResult<PathBuf> {
         let rel = Path::new(name);
         valid(
@@ -436,13 +461,7 @@ impl Builder {
             }
             Content::Image { file } => Draw::Image(self.image(&file)?),
             Content::Text { text, style } => Draw::Text(self.text.label(&style, &text)?),
-            Content::Captions {
-                style,
-                active,
-                highlight,
-                pad,
-                cues,
-            } => Draw::Captions(self.text.captions(&style, active, highlight, pad, cues)?),
+            Content::Captions(spec) => Draw::Captions(self.captions(&spec)?),
             Content::Progress {
                 width,
                 height,

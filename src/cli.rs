@@ -1,4 +1,5 @@
 mod audio;
+mod captions;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
@@ -28,6 +29,7 @@ Commands:
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
+  captions import INPUT.srt|vtt|json --output NEW_CUES.json (experimental)
   audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)
   timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
@@ -68,6 +70,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "video"
                 | "timeline"
                 | "audio"
+                | "captions"
                 | "motion"
                 | "--help"
                 | "-h"
@@ -166,6 +169,9 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "captions" {
+        return captions::run(&a[1..]);
     }
     if cmd == "audio" {
         return audio::run(&a[1..]);
