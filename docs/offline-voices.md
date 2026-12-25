@@ -1,5 +1,7 @@
 # Offline narration and voice catalog (experimental)
 
+For schema 2 line-level direction and a separately installed voice audition, see [Directed Spanish narration](directed-narration.md).
+
 Tramavelo can read a script without a service, API key, network connection or separately installed speech program. The default source installation on **Linux x86-64 or Linux arm64** builds a small SVOX Pico engine into the binary and includes three selectable starter voices. Build from source with a C toolchain and the Rust version named in `Cargo.toml`. A built CLI needs no additional TTS executable, model paths or audio device. Linux little-endian x86-64 and arm64 are the supported voice targets; on other targets the rest of Tramavelo can still build, but `voices` returns an unsupported-platform error. The bundled voice data add 3,286,772 bytes before package compression. Synthesis uses one CPU thread, with a 4 MiB Pico arena and short PCM buffers. Budget up to about 83 MiB for 15 minutes of narration WAV plus about 1.4 MiB for temporary voice files.
 
 | Voice ID | Display name | Language | Availability |

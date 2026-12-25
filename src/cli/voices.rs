@@ -144,6 +144,10 @@ mod supported {
         text: String,
         #[serde(default)]
         pause_after_ms: u32,
+        #[serde(default)]
+        pace_percent: Option<u16>,
+        #[serde(default)]
+        intensity_percent: Option<u16>,
     }
     #[derive(Serialize)]
     struct SegmentMark {
@@ -152,12 +156,15 @@ mod supported {
         start_sample: u64,
         end_sample: u64,
         pause_after_samples: u64,
+        pace_percent: u16,
+        intensity_percent: u16,
     }
     #[derive(Serialize)]
     struct Report {
         voice: &'static str,
         language: &'static str,
         pack_version: &'static str,
+        direction_schema: u32,
         pace_percent: u16,
         samples: u64,
         sample_rate: u32,
@@ -204,7 +211,10 @@ mod supported {
             "voice project exceeds its byte budget",
         )?;
         let spec: Spec = serde_json::from_slice(&bytes)?;
-        ensure(spec.schema == 1, "voice project schema must be 1")?;
+        ensure(
+            matches!(spec.schema, 1 | 2),
+            "voice project schema must be 1 or 2",
+        )?;
         ensure(
             (60..=160).contains(&spec.pace_percent),
             "voice pace_percent must be 60..=160",
@@ -229,6 +239,21 @@ mod supported {
             ensure(
                 segment.pause_after_ms <= 10_000,
                 format!("segment {i} pause_after_ms must be 0..=10000"),
+            )?;
+            ensure(
+                spec.schema == 2
+                    || (segment.pace_percent.is_none() && segment.intensity_percent.is_none()),
+                format!("segment {i} pace and intensity overrides require voice project schema 2"),
+            )?;
+            ensure(
+                segment.pace_percent.is_none_or(|p| (60..=160).contains(&p)),
+                format!("segment {i} pace_percent must be 60..=160"),
+            )?;
+            ensure(
+                segment
+                    .intensity_percent
+                    .is_none_or(|p| (25..=100).contains(&p)),
+                format!("segment {i} intensity_percent must be 25..=100"),
             )?;
         }
         let voice = catalog::lookup(&spec.voice)?;
@@ -263,7 +288,9 @@ mod supported {
                 let mut audible = false;
                 // Pico returns mono 16 kHz PCM. Linear interpolation per segment yields
                 // three samples per input sample at 48 kHz, the mixer project rate.
-                engine.speak(segment.text.trim(), spec.pace_percent, |input| {
+                let pace = segment.pace_percent.unwrap_or(spec.pace_percent);
+                let intensity = segment.intensity_percent.unwrap_or(100);
+                engine.speak(segment.text.trim(), pace, intensity, |input| {
                     ensure(
                         position + input.len() as u64 * 3 <= MAX_OUTPUT,
                         "voice project exceeds 15 minutes of output",
@@ -306,6 +333,8 @@ mod supported {
                     start_sample: start,
                     end_sample: position,
                     pause_after_samples: pause,
+                    pace_percent: pace,
+                    intensity_percent: intensity,
                 });
                 for _ in 0..pause {
                     wav.write_sample(0i16)?;
@@ -329,6 +358,7 @@ mod supported {
             voice: voice.id,
             language: voice.language,
             pack_version: catalog::VERSION,
+            direction_schema: spec.schema,
             pace_percent: spec.pace_percent,
             samples: position,
             sample_rate: RATE,

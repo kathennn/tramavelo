@@ -1,0 +1,11 @@
+{
+  "schema": 2,
+  "voice": "pico-es-es",
+  "language": "es-ES",
+  "pace_percent": 107,
+  "segments": [
+    {"text": "¿Has oído el clic?", "pace_percent": 118, "pause_after_ms": 240},
+    {"text": "La señal azul vuelve.", "pace_percent": 94, "intensity_percent": 75, "pause_after_ms": 340},
+    {"text": "Ahora, la antena responde.", "pace_percent": 103}
+  ]
+}

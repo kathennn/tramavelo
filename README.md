@@ -113,6 +113,8 @@ Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, 
 
 ## Mix audio (experimental)
 
+[Direct Spanish narration and place reusable sound cues](docs/directed-narration.md), with separate editable speech, effects and music stems.
+
 Use [`tramavelo audio mix`](docs/audio-mix.md) to place and trim narration, music and effects, add fades and ducking, and export one measured PCM WAV for the timeline. Mixing does not require FFmpeg. Use [`tramavelo audio music`](docs/music-bed.md) to generate a simple instrumental bed offline from a seed, tempo, length and intensity.
 
 Generate narration with the [offline voice catalog](docs/offline-voices.md) on Linux x86-64 or arm64. The experimental starter voices cover English and Spanish without downloading a model or installing a separate speech tool.

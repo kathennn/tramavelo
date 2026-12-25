@@ -204,3 +204,95 @@ fn true_pace_adjustment_and_pack_validation() {
     assert!(!no_overwrite.status.success());
     assert_eq!(fs::read(dir.0.join("slow.wav")).unwrap(), original);
 }
+
+#[test]
+fn direction_controls_each_line_and_rejects_marks_from_an_earlier_take() {
+    let d = Dir::new();
+    let text = "¿Dónde está la señal? Ahora se oye mejor.";
+    let spec = json!({"schema":2,"voice":"pico-es-es","language":"es-ES","pace_percent":130,
+        "segments":[{"text":text,"pace_percent":75,"pause_after_ms":203},
+                    {"text":text,"pace_percent":75,"intensity_percent":55,"pause_after_ms":61},
+                    {"text":text}]});
+    let mark = d.render(&spec, "take.wav");
+    assert_eq!(mark["direction_schema"], 2);
+    let pcm = d.pcm("take.wav");
+    let blocks = mark["segments"].as_array().unwrap();
+    let samples = |i: usize| {
+        (
+            blocks[i]["start_sample"].as_u64().unwrap() as usize,
+            blocks[i]["end_sample"].as_u64().unwrap() as usize,
+        )
+    };
+    let power = |(lo, hi): (usize, usize)| {
+        pcm[lo..hi]
+            .iter()
+            .map(|&x| (f64::from(x) / 32768.).powi(2))
+            .sum::<f64>()
+            / (hi - lo) as f64
+    };
+    let (a, b, c) = (samples(0), samples(1), samples(2));
+    assert_eq!(blocks[0]["pace_percent"], 75);
+    assert_eq!(blocks[1]["intensity_percent"], 55);
+    assert_eq!(blocks[2]["pace_percent"], 130);
+    assert_eq!(b.0 - a.1, 203 * 48);
+    assert_eq!(c.0 - b.1, 61 * 48);
+    assert!(pcm[a.1..b.0].iter().chain(&pcm[b.1..c.0]).all(|x| *x == 0));
+    assert!(a.1 - a.0 > c.1 - c.0);
+    assert_eq!(a.1 - a.0, b.1 - b.0);
+    assert!(
+        power(b) < 0.7 * power(a),
+        "engine intensity must decrease the line RMS independently of speed"
+    );
+    fs::write(d.0.join("script.txt"), format!("{text}\n{text}\n{text}\n")).unwrap();
+    d.write("marks.json", &mark);
+    assert!(d
+        .cmd(&[
+            "captions",
+            "align",
+            "script.txt",
+            "--audio",
+            "take.wav",
+            "--marks",
+            "marks.json",
+            "--phrase-only",
+            "--output",
+            "cue.json"
+        ])
+        .status
+        .success());
+    let mut revised = spec.clone();
+    revised["segments"][1]["intensity_percent"] = json!(75);
+    let new = d.render(&revised, "take-two.wav");
+    assert_eq!(
+        new["samples"], mark["samples"],
+        "a new take may have the same clock"
+    );
+    assert_ne!(new["audio_sha256"], mark["audio_sha256"]);
+    let bad = d.cmd(&[
+        "captions",
+        "align",
+        "script.txt",
+        "--audio",
+        "take-two.wav",
+        "--marks",
+        "marks.json",
+        "--phrase-only",
+        "--output",
+        "stale.json",
+    ]);
+    assert!(
+        !bad.status.success()
+            && String::from_utf8_lossy(&bad.stderr).contains("do not match this WAV")
+    );
+    assert!(!d.0.join("stale.json").exists());
+    for (bad, message) in [
+        (json!(1), "require voice project schema 2"),
+        (json!(3), "schema must be 1 or 2"),
+    ] {
+        revised["schema"] = bad;
+        d.write("voice.json", &revised);
+        let r = d.cmd(&["voices", "render", "voice.json", "--output", "broken.wav"]);
+        assert!(!r.status.success() && String::from_utf8_lossy(&r.stderr).contains(message));
+        assert!(!d.0.join("broken.wav").exists());
+    }
+}

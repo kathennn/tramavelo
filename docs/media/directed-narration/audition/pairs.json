@@ -1,0 +1,26 @@
+[
+  {
+    "pair": 1,
+    "script": "¿Has oído el clic? La luz azul parpadea dos veces.",
+    "files": [
+      "01-A.wav",
+      "01-B.wav"
+    ]
+  },
+  {
+    "pair": 2,
+    "script": "El circuito quedó cerrado. En el jardín, la señal volvió.",
+    "files": [
+      "02-A.wav",
+      "02-B.wav"
+    ]
+  },
+  {
+    "pair": 3,
+    "script": "Atención: espera un segundo. Después, pulsa el botón.",
+    "files": [
+      "03-A.wav",
+      "03-B.wav"
+    ]
+  }
+]

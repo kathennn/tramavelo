@@ -111,9 +111,15 @@ impl Pico {
         &mut self,
         plain: &str,
         pace: u16,
+        intensity: u16,
         mut write: impl FnMut(&[i16]) -> R<()>,
     ) -> R<()> {
-        let text = CString::new(format!("<speed level='{pace}'>{plain}</speed>"))?;
+        // `volume` is Pico's engine-level loudness control. Raw script cannot contain markup.
+        let text = CString::new(if intensity == 100 {
+            format!("<speed level='{pace}'>{plain}</speed>")
+        } else {
+            format!("<speed level='{pace}'><volume level='{intensity}'>{plain}</volume></speed>")
+        })?;
         let bytes = text.as_bytes_with_nul();
         let _: i16 = bytes.len().try_into()?;
         // SAFETY: the engine belongs to self. Input and aligned PCM output buffers live

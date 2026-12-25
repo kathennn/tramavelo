@@ -499,3 +499,176 @@ fn intersample_peaks_matter_even_when_pcm_samples_are_below_the_ceiling() {
             <= -1.
     );
 }
+
+#[test]
+fn local_sound_cues_follow_edit_events_and_keep_three_peak_safe_stems() {
+    let d = TestDir::new();
+    d.wav("speech.wav", RATE, 96_000, 1, |i, _| {
+        if (8000..55_000).contains(&i) {
+            0.25 * (TAU * 210. * i as f64 / 48_000.).sin()
+        } else {
+            0.
+        }
+    });
+    d.wav("music.wav", RATE, 96_000, 1, |i, _| {
+        0.035 * (TAU * 90. * i as f64 / 48_000.).sin()
+    });
+    d.wav("hit.wav", RATE, 4800, 1, |i, _| {
+        0.6 * (TAU * 750. * (i + 1) as f64 / 48_000.).sin()
+    });
+    d.store(
+        "library.json",
+        &json!({"schema":1,"sounds":[{"id":"radio","path":"hit.wav"}]}),
+    );
+    let project = json!({"schema":1,"length_samples":96_000,"tracks":[{"path":"speech.wav","role":"speech"},{"path":"music.wav","role":"music"}],
+            "effects_duck":{"threshold_dbfs":-35,"amount_db":18,"attack_ms":3,"release_ms":55},
+            "sound_cues":{"library":"library.json","events":[{"id":"reveal","frame":20,"fps":25}],
+            "placements":[{"cue":"radio","event":"reveal","offset_samples":-11,"gain_db":-6},{"cue":"radio","at":75_001,"gain_db":-6}]}});
+    let r = d.mix(&project, "master.wav");
+    assert_eq!(
+        r["sound_cues"],
+        json!([
+             {"cue":"radio","event":"reveal","start_sample":38_389,"end_sample":43_189},
+             {"cue":"radio","event":null,"start_sample":75_001,"end_sample":79_801}
+        ])
+    );
+    assert_eq!(r["duration_seconds"], 2.);
+    let stem = |name: &str, out: &str| {
+        let v: Value = serde_json::from_slice(&ok(d.cmd(
+            &[
+                "audio", "mix", "mix.json", "--stem", name, "--output", out, "--format", "json",
+            ],
+            true,
+        )))
+        .unwrap();
+        assert_eq!(v["stem"], name);
+        assert_eq!(v["samples"], 96_000);
+        assert!(v["output_measurement"]["true_peak_dbtp"].as_f64().unwrap() <= -1.);
+        d.pcm(out)
+    };
+    let voice = stem("speech", "voice-track.wav");
+    let music = stem("music", "music-track.wav");
+    let effects = stem("effects", "fx-track.wav");
+    let master = d.pcm("master.wav");
+    assert!(r["output_measurement"]["true_peak_dbtp"].as_f64().unwrap() <= -1.);
+    assert!(effects
+        .iter()
+        .enumerate()
+        .all(
+            |(i, v)| ((38_389..43_189).contains(&i) || (75_001..79_801).contains(&i))
+                || *v == [0.; 2]
+        ));
+    assert_ne!(effects[38_389], [0.; 2]);
+    assert_ne!(effects[75_001], [0.; 2]);
+    let energy =
+        |range: std::ops::Range<usize>| effects[range].iter().map(|s| s[0] * s[0]).sum::<f64>();
+    assert!(
+        energy(38_389..43_189) * 40. < energy(75_001..79_801),
+        "the same cue stays below speech but remains audible in the clear"
+    );
+    assert!(master.iter().enumerate().all(|(i, v)| (v[0]
+        - voice[i][0]
+        - music[i][0]
+        - effects[i][0])
+        .abs()
+        < 4. / 8388608.));
+    assert!(voice[55_000..].iter().all(|v| *v == [0.; 2]));
+    assert!(music[55_000..].iter().any(|v| *v != [0.; 2]));
+    let mut bad = project.clone();
+    bad["sound_cues"]["placements"][0]["event"] = json!("absent");
+    d.store("bad.json", &bad);
+    fails(
+        d.cmd(&["audio", "mix", "bad.json", "--output", "bad.wav"], true),
+        "unknown edit event absent",
+    );
+    bad = project.clone();
+    bad["sound_cues"]["placements"][1]["at"] = json!(95_000);
+    d.store("bad.json", &bad);
+    fails(
+        d.cmd(&["audio", "mix", "bad.json", "--output", "bad.wav"], true),
+        "extends past the mix length",
+    );
+    d.store(
+        "library.json",
+        &json!({"schema":1,"sounds":[{"id":"radio","path":"../hit.wav"}]}),
+    );
+    fails(
+        d.cmd(&["audio", "mix", "mix.json", "--output", "bad.wav"], true),
+        "paths must be relative",
+    );
+    assert!(!d.0.join("bad.wav").exists());
+}
+
+#[cfg(tramavelo_pico)]
+#[test]
+fn spanish_portrait_fixture_locks_sound_events_to_actual_cuts() {
+    let d = TestDir::new();
+    let sample = d.0.join("portrait");
+    let make = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/directed-narration/make.py");
+    ok(Command::new("python3")
+        .arg(make)
+        .arg(&sample)
+        .arg("--tramavelo")
+        .arg(env!("CARGO_BIN_EXE_tramavelo"))
+        .output()
+        .unwrap());
+    let read = |file: &str| {
+        serde_json::from_slice::<Value>(&fs::read(sample.join(file)).unwrap()).unwrap()
+    };
+    let timeline = read("timeline-report.json");
+    let mix = read("mix-report.json");
+    assert_eq!(timeline["width"], 360);
+    assert_eq!(timeline["height"], 640);
+    assert_eq!(timeline["fps"], 25);
+    assert_eq!(timeline["audio"], true);
+    assert_eq!(timeline["captions"], true);
+    let n = mix["samples"].as_u64().unwrap();
+    assert_eq!(n, timeline["frames"].as_u64().unwrap() * 1920);
+    let cues = mix["sound_cues"].as_array().unwrap();
+    assert_eq!(cues[0]["start_sample"], 15360);
+    for i in [1, 2] {
+        assert_eq!(
+            cues[i]["start_sample"].as_u64().unwrap(),
+            timeline["clips"][i]["timeline_start"].as_u64().unwrap() * 1920
+        );
+        assert!(
+            cues[i]["start_sample"].as_u64().unwrap() < cues[i]["end_sample"].as_u64().unwrap()
+        );
+    }
+    let decode = |name: &str| {
+        let mut w = hound::WavReader::open(sample.join(name)).unwrap();
+        assert_eq!(u64::from(w.duration()), n);
+        w.samples::<i32>()
+            .step_by(2)
+            .map(Result::unwrap)
+            .collect::<Vec<_>>()
+    };
+    let v = decode("speech.wav");
+    let e = decode("effects.wav");
+    let lo = cues[1]["start_sample"].as_u64().unwrap() as usize;
+    let hi = cues[1]["end_sample"].as_u64().unwrap() as usize;
+    let energy = |p: &[i32]| p.iter().map(|&x| (x as f64).powi(2)).sum::<f64>();
+    assert!(energy(&e[lo..hi]) > 0.);
+    assert!(
+        energy(&v[lo..hi]) > 100. * energy(&e[lo..hi]),
+        "speech stays at least 20 dB above the coincident effect in this fixture"
+    );
+    let radio = cues[2]["start_sample"].as_u64().unwrap() as usize;
+    assert!(v[radio..].iter().all(|&x| x == 0));
+    assert!(e[radio..].iter().any(|&x| x != 0));
+    assert!(
+        mix["output_measurement"]["true_peak_dbtp"]
+            .as_f64()
+            .unwrap()
+            <= -1.
+    );
+    assert!(
+        (mix["output_measurement"]["integrated_lufs"]
+            .as_f64()
+            .unwrap()
+            .abs()
+            - 18.)
+            .abs()
+            < 0.2
+    );
+}
