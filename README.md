@@ -40,7 +40,7 @@ tramavelo video frames/ --fps 24 --count 96 --output orbital-relay.mp4
 
 `--frame N --output still.png` writes one still. A range is inclusive and names frames `frame-000000.png`, `frame-000001.png`, and so on. The command refuses to replace a file without `--overwrite`. A render interrupted by Ctrl-C can leave completed outputs and pending temp files; it does not automatically resume or certify that previous frames used the same settings.
 
-The default `reference` backend is scalar. The two opt-in SIMD backends (`--backend avx2` and `--backend avx512`) require the corresponding x86-64 features. They accelerate 25-sample coverage and, for supported scenes, surface shading. Unsupported shading materials can fall back to scalar. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
+The default `reference` backend is scalar. Use `--backend auto` for runtime CPU dispatch at 25 coverage samples, or choose `avx2`, `avx512` or `neon` explicitly. x86 paths can accelerate coverage and eligible shading, and ARM64 NEON accelerates coverage while keeping scalar shading. [Read the selected and effective backends](docs/usage.md#backend-selection) in the render output. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
 
 ## Examples
 

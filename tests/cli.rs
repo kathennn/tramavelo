@@ -372,3 +372,41 @@ fn invalid_quality_combinations_explain_the_error() {
         );
     }
 }
+
+#[test]
+fn auto_falls_back_for_small_coverage_but_explicit_incompatible_backend_errors() {
+    let args = [
+        "bench",
+        FIX,
+        "--size",
+        "80x80",
+        "--threads",
+        "1",
+        "--rest",
+        "--frame",
+        "0",
+        "--repeat",
+        "1",
+        "--warmup",
+        "0",
+        "--format",
+        "json",
+    ];
+    let x = run(&[&args[..], &["--backend", "auto", "--quality", "balanced"]].concat());
+    assert!(x.status.success(), "{}", String::from_utf8_lossy(&x.stderr));
+    let d: serde_json::Value = serde_json::from_slice(&x.stdout).unwrap();
+    assert_eq!(d["backend_requested"], "auto");
+    assert_eq!(d["backend_selected"], "reference");
+    assert_eq!(d["visibility_backends"], serde_json::json!(["scalar"]));
+    assert_eq!(d["shading_backends"], serde_json::json!(["scalar"]));
+    let unavailable = if cfg!(target_arch = "aarch64") {
+        "avx2"
+    } else {
+        "neon"
+    };
+    let error = run(&[&args[..], &["--backend", unavailable]].concat());
+    assert!(!error.status.success());
+    assert!(String::from_utf8_lossy(&error.stderr).contains(&format!(
+        "requested backend {unavailable} unavailable on this CPU"
+    )));
+}

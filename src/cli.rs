@@ -25,7 +25,7 @@ Render/bench options:
   --camera NAME or numeric index | --clip NAME or index | --rest
   --size 720x1280 | --fps 24 | --quality preview|balanced|max|custom
   --lighting manifest.json | --reference-settings exact.json --lut display.lut
-  --coverage-samples 4|9|25 | --shadows 0..4 | --backend reference|avx2|avx512
+  --coverage-samples 4|9|25 | --shadows 0..4 | --backend auto|reference|avx2|avx512|neon
   --exposure FACTOR (default 1.15, or 1.0 with --reference-settings)
   --threads auto|N | --jobs N | --timeline sample-times.json
   --format text|json | --progress jsonl | --profile | --overwrite
@@ -38,6 +38,7 @@ SIMD backends currently require 25 coverage samples.
 Without --lighting, the renderer uses supported glTF punctual lights plus its
 ambient term. A backend request may use the scalar shading fallback for an
 unsupported material/light combination. The render defaults to reference.
+Use --backend auto to select a supported accelerator at runtime.
 Video output uses a separate, optional FFmpeg installation.
 ";
 
@@ -216,14 +217,8 @@ pub fn run(a: &[String]) -> R<()> {
     if !matches!(spp, 4 | 9 | 25) {
         return Err("--coverage-samples must be 4, 9 or 25".into());
     }
-    let backend = o.get("backend").unwrap_or("reference");
-    if !matches!(backend, "reference" | "avx2" | "avx512") {
-        return Err("unknown backend".into());
-    }
-    if spp != 25 && backend != "reference" {
-        return Err("SIMD backends require 25 coverage samples (for example, --quality max)".into());
-    }
-    check_cpu(backend)?;
+    let backend_requested = o.get("backend").unwrap_or("reference");
+    let backend = select_backend(backend_requested, spp, CpuFeatures::detect())?;
     let shadows = o.val("shadows", 2usize)?;
     if shadows > 4 {
         return Err("--shadows must be 0..4".into());
@@ -292,17 +287,17 @@ pub fn run(a: &[String]) -> R<()> {
         ("AXIOM_SPP", spp.to_string()),
         (
             "AXIOM_EXACT_FAST",
-            u8::from(backend != "reference").to_string(),
+            u8::from(matches!(backend, "avx2" | "avx512")).to_string(),
         ),
         ("AXIOM_PACKET", u8::from(backend != "reference").to_string()),
         ("AXIOM_BATCH16", u8::from(backend == "avx512").to_string()),
         (
             "AXIOM_SHADE_PACKET",
-            u8::from(backend != "reference").to_string(),
+            u8::from(matches!(backend, "avx2" | "avx512")).to_string(),
         ),
         (
             "AXIOM_BATCH_TILE",
-            u8::from(backend != "reference").to_string(),
+            u8::from(matches!(backend, "avx2" | "avx512")).to_string(),
         ),
     ] {
         std::env::set_var(k, v);
@@ -367,7 +362,7 @@ pub fn run(a: &[String]) -> R<()> {
         pose.cameras.swap(0, cam);
         let pose_ms = ms(initial);
         let rt = Instant::now();
-        let rgb = render::frame_with_look(
+        let (rgb, paths) = render::frame_with_paths(
             &asset,
             &pose,
             &areas,
@@ -389,15 +384,10 @@ pub fn run(a: &[String]) -> R<()> {
             }
         }
         let png_ms = ms(save_time);
-        if prog.is_some() && write {
-            eprintln!(
-                "{}",
-                json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial)})
-            );
-        }
-        Ok(
-            json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial)}),
-        )
+        let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),
+                         "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency});
+        if prog.is_some() && write { eprintln!("{row}"); }
+        Ok(row)
     };
     for i in 0..warmup {
         pool.install(|| render_one(index[i % index.len()], false))?;
@@ -423,12 +413,22 @@ pub fn run(a: &[String]) -> R<()> {
     durations.sort_by(f64::total_cmp);
     let avg = durations.iter().sum::<f64>() / durations.len() as f64;
     let p95 = durations[((durations.len() as f64 * 0.95).ceil() as usize).saturating_sub(1)];
-    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
+    let paths_for = |key: &str| {
+        rows.iter().filter_map(|v| v[key].as_str()).collect::<std::collections::BTreeSet<_>>()
+    };
+    let visibility = paths_for("visibility_backend");
+    let shading = paths_for("shading_backend");
+    let transparency = paths_for("transparency_backend");
+    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend_requested,"backend_selected":backend,"visibility_backends":visibility,"shading_backends":shading,"transparency_backends":transparency,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
     if is_json {
         println!("{report}");
     } else {
         println!("{cmd}: {} frames at {w}x{h}, {fps} fps, mean {avg:.2} ms, p95 {p95:.2} ms, measured work {:.3} s",index.len(),working*0.001);
-        println!("quality={quality} coverage_samples={spp} shadow_setting={shadows} backend_requested={backend}");
+        println!("quality={quality} coverage_samples={spp} shadow_setting={shadows} backend_requested={backend_requested} backend_selected={backend}");
+        println!("visibility={} shading={} transparency={}",
+            visibility.into_iter().collect::<Vec<_>>().join(","),
+            shading.into_iter().collect::<Vec<_>>().join(","),
+            if transparency.is_empty() { "none".to_owned() } else { transparency.into_iter().collect::<Vec<_>>().join(",") });
     }
     Ok(())
 }
@@ -594,24 +594,67 @@ fn validation_times(tracks: &[(&str, f32, f32)], o: &Opt<'_>) -> R<Vec<(Option<u
         .collect())
 }
 
-fn check_cpu(backend: &str) -> R<()> {
-    let ok = match backend {
-        "reference" => true,
+#[derive(Clone, Copy, Default)]
+struct CpuFeatures {
+    avx2: bool,
+    avx512f_dq: bool,
+    neon: bool,
+}
+impl CpuFeatures {
+    fn detect() -> Self {
         #[cfg(target_arch = "x86_64")]
-        "avx2" => std::arch::is_x86_feature_detected!("avx2"),
-        #[cfg(target_arch = "x86_64")]
-        "avx512" => {
-            std::arch::is_x86_feature_detected!("avx512f")
-                && std::arch::is_x86_feature_detected!("avx512dq")
-        }
-        _ => false,
-    };
-    if ok {
-        Ok(())
-    } else {
-        Err("requested backend unavailable on this CPU".into())
+        return Self {
+            avx2: std::arch::is_x86_feature_detected!("avx2"),
+            avx512f_dq: std::arch::is_x86_feature_detected!("avx512f")
+                && std::arch::is_x86_feature_detected!("avx512dq"),
+            ..Self::default()
+        };
+        #[cfg(target_arch = "aarch64")]
+        return Self { neon: std::arch::is_aarch64_feature_detected!("neon"), ..Self::default() };
+        #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+        Self::default()
     }
 }
+
+fn select_backend(request: &str, coverage: usize, cpu: CpuFeatures) -> R<&'static str> {
+    match (request, coverage) {
+        ("reference", _) | ("auto", 4 | 9) => Ok("reference"),
+        ("auto", 25) if cpu.avx512f_dq && cpu.avx2 => Ok("avx512"),
+        ("auto", 25) if cpu.avx2 => Ok("avx2"),
+        ("auto", 25) if cpu.neon => Ok("neon"),
+        ("auto", 25) => Ok("reference"),
+        ("avx2", 25) if cpu.avx2 => Ok("avx2"),
+        ("avx512", 25) if cpu.avx512f_dq && cpu.avx2 => Ok("avx512"),
+        ("neon", 25) if cpu.neon => Ok("neon"),
+        ("avx2" | "avx512" | "neon", 25) => Err(format!("requested backend {request} unavailable on this CPU; use --backend auto or reference").into()),
+        ("avx2" | "avx512" | "neon", _) => Err("SIMD backends require 25 coverage samples (for example, --quality max)".into()),
+        _ => Err("--backend must be auto, reference, avx2, avx512 or neon".into()),
+    }
+}
+
+#[cfg(test)]
+mod backend_selection_tests {
+    use super::*;
+
+    #[test]
+    fn portable_auto_and_explicit_rejection() {
+        for (avx2, avx512f_dq, expected) in [(false, false, "reference"), (true, false, "avx2"),
+            (true, true, "avx512"), (false, true, "reference")] {
+            let cpu = CpuFeatures { avx2, avx512f_dq, ..CpuFeatures::default() };
+            assert_eq!(select_backend("auto", 25, cpu).unwrap(), expected);
+            for n in [4, 9] { assert_eq!(select_backend("auto", n, cpu).unwrap(), "reference"); }
+            assert_eq!(select_backend("avx2", 25, cpu).is_ok(), avx2);
+            assert_eq!(select_backend("avx512", 25, cpu).is_ok(), avx2 && avx512f_dq);
+            assert!(select_backend("avx2", 9, cpu).is_err());
+            assert!(select_backend("avx512", 9, cpu).is_err());
+        }
+        let arm = CpuFeatures { neon: true, ..CpuFeatures::default() };
+        assert_eq!(select_backend("auto", 25, arm).unwrap(), "neon");
+        assert_eq!(select_backend("neon", 25, arm).unwrap(), "neon");
+        assert!(select_backend("neon", 25, CpuFeatures::default()).is_err());
+    }
+}
+
 fn prepare_lights(o: &Opt<'_>) -> R<(Vec<render::Area>, Option<render::ReferenceLook>)> {
     let mut a = o
         .get("lighting")

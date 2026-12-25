@@ -138,7 +138,7 @@ fn compare(expected: &Path, actual: &Path, failed: &Path) -> Result<(), String> 
 }
 
 fn supported(backend: &str) -> bool {
-    if backend == "reference" {
+    if matches!(backend, "reference" | "auto") {
         return true;
     }
     #[cfg(target_arch = "x86_64")]
@@ -146,16 +146,28 @@ fn supported(backend: &str) -> bool {
         match backend {
             "avx2" => std::arch::is_x86_feature_detected!("avx2"),
             "avx512" => {
-                std::arch::is_x86_feature_detected!("avx512f")
+                std::arch::is_x86_feature_detected!("avx2")
+                    && std::arch::is_x86_feature_detected!("avx512f")
                     && std::arch::is_x86_feature_detected!("avx512dq")
             }
             _ => false,
         }
     }
-    #[cfg(not(target_arch = "x86_64"))]
+    #[cfg(target_arch = "aarch64")]
+    {
+        backend == "neon" && std::arch::is_aarch64_feature_detected!("neon")
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
     {
         false
     }
+}
+
+fn expected_auto() -> &'static str {
+    ["avx512", "avx2", "neon", "reference"]
+        .into_iter()
+        .find(|b| supported(b))
+        .unwrap()
 }
 
 fn goldens(backend: &str) {
@@ -201,19 +213,47 @@ fn goldens(backend: &str) {
             "{tag}"
         );
         assert_eq!(json["backend_requested"], backend, "{tag}");
+        let selected = if backend == "auto" {
+            expected_auto()
+        } else {
+            backend
+        };
+        assert_eq!(json["backend_selected"], selected, "{tag}");
+        let visibility = match selected {
+            "avx2" | "avx512" => "avx2",
+            "neon" => "neon",
+            _ => "scalar",
+        };
+        let shading = json["timings"][0]["shading_backend"].as_str().unwrap();
+        assert_eq!(
+            json["timings"][0]["visibility_backend"], visibility,
+            "{tag}"
+        );
+        assert_eq!(
+            json["visibility_backends"],
+            serde_json::json!([visibility]),
+            "{tag}"
+        );
+        assert_eq!(
+            json["shading_backends"],
+            serde_json::json!([shading]),
+            "{tag}"
+        );
         let effective = stderr
             .lines()
             .find(|x| x.starts_with("profile_backend "))
             .unwrap_or("profile backend missing");
+        assert_eq!(
+            effective,
+            format!("profile_backend visibility={visibility} shading={shading}"),
+            "{tag}"
+        );
         println!("{tag}: {effective}");
-        if backend == "reference" {
-            assert!(
-                effective.contains("visibility=scalar shading=scalar"),
-                "{tag}: {effective}"
-            );
+        if matches!(selected, "reference" | "neon") {
+            assert_eq!(shading, "scalar", "{tag}");
         } else if matches!(id, "shadow-cast" | "normals-uv" | "alpha-mask") {
             assert!(
-                effective.contains(&format!("shading={backend}_")),
+                shading.starts_with(selected),
                 "{tag}: silently fell back: {effective}"
             );
         }
@@ -259,6 +299,15 @@ fn goldens(backend: &str) {
 #[test]
 fn scalar_matches_golden() {
     goldens("reference");
+}
+#[test]
+fn auto_matches_golden() {
+    goldens("auto");
+}
+#[test]
+#[ignore = "requires AArch64 NEON; CI runs explicitly on capable hosts"]
+fn neon_matches_golden() {
+    goldens("neon");
 }
 #[test]
 #[ignore = "requires AVX2; CI runs explicitly on capable hosts"]
@@ -375,7 +424,7 @@ fn blend_composites_per_sample_in_linear_light() {
     assert_eq!(cut.pixel(52, 20), over(blue, base, 0.6).map(linear_to_byte));
     let checker = render_blend(&root, &work, "alpha-blend-checker.glb", "0", "reference");
     assert_ne!(checker.pixel(24, 24), checker.pixel(56, 24));
-    for backend in ["avx2", "avx512"] {
+    for backend in ["auto", "avx2", "avx512", "neon"] {
         if !supported(backend) {
             continue;
         }
