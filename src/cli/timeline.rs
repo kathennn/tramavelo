@@ -16,6 +16,7 @@ use std::{
 };
 use tramavelo::{
     motion::{CaptionOverlay, CaptionSpec},
+    presets::{Direction, ShotPreset, Transition, TransitionName},
     render,
 };
 
@@ -97,7 +98,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             if opt.json()? {
                 println!(
                     "{}",
-                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"captions":project.captions.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve})).collect::<Vec<_>>()})
+                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"captions":project.captions.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve,"transition":c.spec.transition,"motion":c.spec.motion})).collect::<Vec<_>>()})
                 );
             } else {
                 println!(
@@ -114,6 +115,12 @@ pub(super) fn run(args: &[String]) -> R<()> {
                         clip.at + clip.spec.count,
                         clip.spec.dissolve
                     );
+                    if let Some(transition) = &clip.spec.transition {
+                        println!(
+                            "   incoming {:?}: {} frames (reduced motion: {})",
+                            transition.name, transition.frames, transition.reduced_motion
+                        );
+                    }
                 }
             }
         }
@@ -363,6 +370,10 @@ struct Clip {
     count: usize,
     #[serde(default)]
     dissolve: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    transition: Option<Transition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    motion: Option<ShotPreset>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -384,6 +395,10 @@ fn edit(spec: &mut Spec, action: &str, i: usize, opt: &Opt<'_>) -> R<()> {
             let start = number(opt, "start")?;
             let count = number(opt, "count")?;
             ensure(
+                clip.motion.is_none() || (start == clip.start && count == clip.count),
+                "trim a clip before applying a named shot preset, or remove and reapply the preset",
+            )?;
+            ensure(
                 count > 0
                     && start >= clip.start
                     && start.checked_add(count).is_some_and(|end| {
@@ -401,10 +416,11 @@ fn edit(spec: &mut Spec, action: &str, i: usize, opt: &Opt<'_>) -> R<()> {
         }
         "split" => {
             let at = number(opt, "at")?;
+            ensure(clip.motion.is_none(),"split a clip before applying a named shot preset, or remove and reapply the preset")?;
             let outgoing = spec.clips.get(i + 1).map_or(0, |c| c.dissolve);
             ensure(
-                at > clip.dissolve && at < clip.count.saturating_sub(outgoing),
-                "split must leave at least one frame outside each dissolve",
+                at > clip.dissolve && at < clip.count.saturating_sub(outgoing) && clip.transition.as_ref().is_none_or(|t| at>=t.frames),
+                "split must leave at least one frame outside each dissolve and preserve the complete named transition",
             )?;
             spec.clips[i].count = at;
             spec.clips.insert(
@@ -413,6 +429,8 @@ fn edit(spec: &mut Spec, action: &str, i: usize, opt: &Opt<'_>) -> R<()> {
                     start: clip.start.checked_add(at).ok_or("source index overflow")?,
                     count: clip.count - at,
                     dissolve: 0,
+                    transition: None,
+                    motion: None,
                     ..clip
                 },
             );
@@ -486,6 +504,16 @@ impl<'a> Project<'a> {
                     && (i > 0 || c.dissolve == 0),
                 format!("clip {i}: invalid dissolve (no first-clip or three-way overlap)"),
             )?;
+            if let Some(preset) = &c.transition {
+                preset.validate().map_err(|e| format!("clip {i}: {e}"))?;
+                ensure(i>0 && c.dissolve==0 && preset.frames<=c.count-out,
+                    format!("clip {i}: named transition needs a preceding clip, cannot share an incoming dissolve, and must fit before any outgoing dissolve"))?;
+            }
+            if let Some(preset) = &c.motion {
+                preset
+                    .validate(c.count)
+                    .map_err(|e| format!("clip {i}: {e}"))?;
+            }
             let at = total - c.dissolve;
             total = at + c.count;
             ensure(total <= MAX_FRAMES, "timeline exceeds 10000 output frames")?;
@@ -637,6 +665,22 @@ impl<'a> Project<'a> {
             let end = hi - c.at + c.spec.start;
             let span = spans.entry(&c.spec.source).or_insert((start, end));
             *span = (span.0.min(start), span.1.max(end));
+        }
+        for pair in self.clips.windows(2) {
+            let [prev, now] = pair else { unreachable!() };
+            let Some(preset) = &now.spec.transition else {
+                continue;
+            };
+            if preset.reduced_motion
+                || now.at >= end
+                || now.at + preset.frames <= first
+                || !matches!(self.sources[prev.spec.source.as_str()], Source::Mp4(_))
+            {
+                continue;
+            }
+            let tail = prev.spec.start + prev.spec.count - 1;
+            let span = spans.entry(&prev.spec.source).or_insert((tail, tail + 1));
+            *span = (span.0.min(tail), span.1.max(tail + 1));
         }
         let bytes: u64 = spans.values().map(|&(a, b)| (b - a) as u64 * size).sum();
         ensure(bytes <= MAX_TEMP_RGB, "timeline MP4 decode scratch would exceed 2 GiB; use shorter sources, PNG renders or preview one frame")?;
@@ -807,18 +851,46 @@ impl Renderer<'_, '_> {
             }
         }
     }
+    fn picture(&self, c: &Placed<'_>, frame: usize) -> R<Vec<u8>> {
+        let mut rgb = self.source(c, frame)?;
+        if let Some(preset) = &c.spec.motion {
+            let pose = preset.transform(frame - c.at);
+            if pose != [0., 0., 1.] {
+                let p = self.project;
+                apply_shot(&mut rgb, [p.width as usize, p.height as usize], pose);
+            }
+        }
+        Ok(rgb)
+    }
     fn rgb(&self, frame: usize) -> R<Vec<u8>> {
         let p = self.project;
         let i = p.clips.partition_point(|c| c.at <= frame) - 1;
         let c = &p.clips[i];
-        let mut pixels = self.source(c, frame)?;
+        let mut pixels = self.picture(c, frame)?;
         let offset = frame - c.at;
         if offset < c.spec.dissolve {
-            let old = self.source(&p.clips[i - 1], frame)?;
+            let old = self.picture(&p.clips[i - 1], frame)?;
             let n = c.spec.dissolve + 1;
             let k = offset + 1;
             for (a, b) in pixels.iter_mut().zip(old) {
                 *a = ((usize::from(b) * (n - k) + usize::from(*a) * k + n / 2) / n) as u8;
+            }
+        }
+        if let Some(preset) = c
+            .spec
+            .transition
+            .as_ref()
+            .filter(|t| !t.reduced_motion && offset < t.frames)
+        {
+            if offset + 1 != preset.frames {
+                let from = self.picture(&p.clips[i - 1], c.at - 1)?;
+                apply_transition(
+                    &mut pixels,
+                    &from,
+                    [p.width as usize, p.height as usize],
+                    preset,
+                    offset,
+                );
             }
         }
         for title in &p.overlays {
@@ -854,5 +926,74 @@ impl Renderer<'_, '_> {
             self.save(&sequence::frame_path(out, i), i)?;
         }
         Ok(())
+    }
+}
+
+fn apply_transition(
+    to: &mut Vec<u8>,
+    from: &[u8],
+    dims: [usize; 2],
+    preset: &Transition,
+    offset: usize,
+) {
+    let t = preset.phase(offset);
+    match preset.name {
+        TransitionName::Dissolve => {
+            let k = (t * 65535.).round() as u32;
+            for (x, &prev) in to.iter_mut().zip(from) {
+                *x = ((u32::from(prev) * (65535 - k) + u32::from(*x) * k + 32767) / 65535) as u8;
+            }
+        }
+        TransitionName::DipToBlack => {
+            if t < 0.5 {
+                to.copy_from_slice(from);
+            }
+            let gain = (2. * (t - 0.5).abs() * 65535.).round() as u32;
+            for x in to {
+                *x = ((u32::from(*x) * gain + 32767) / 65535) as u8;
+            }
+        }
+        TransitionName::Slide => {
+            let [w, h] = dims;
+            let [dx, dy] = preset.direction.unwrap_or(Direction::Left).vector();
+            let shift_x = (dx * w as f32 * (1. - t)).round() as isize;
+            let shift_y = (dy * h as f32 * (1. - t)).round() as isize;
+            let incoming = std::mem::replace(to, from.to_vec());
+            for y in 0..h {
+                let sy = y as isize - shift_y;
+                if !(0..h as isize).contains(&sy) {
+                    continue;
+                }
+                let x = shift_x.max(0) as usize;
+                let sx = (-shift_x).max(0) as usize;
+                let width = w - x - sx;
+                let src = (sy as usize * w + sx) * 3;
+                let dst = (y * w + x) * 3;
+                to[dst..dst + width * 3].copy_from_slice(&incoming[src..src + width * 3]);
+            }
+        }
+    }
+}
+
+// Inverse-mapped bilinear sampling; edge extension preserves the original canvas.
+fn apply_shot(rgb: &mut [u8], [w, h]: [usize; 2], [dx, dy, scale]: [f32; 3]) {
+    let from = rgb.to_vec();
+    let axis = |dst: usize, n: usize, delta: f32| {
+        let center = (n - 1) as f32 / 2.;
+        let u = ((dst as f32 - center - delta) / scale + center).clamp(0., (n - 1) as f32);
+        let a = u.floor() as usize;
+        (a, (a + 1).min(n - 1), u - a as f32)
+    };
+    let cols: Vec<_> = (0..w).map(|x| axis(x, w, dx)).collect();
+    for y in 0..h {
+        let (ya, yb, ky) = axis(y, h, dy);
+        for (x, &(xa, xb, kx)) in cols.iter().enumerate() {
+            for c in 0..3 {
+                let value = |row, col| from[(row * w + col) * 3 + c] as f32;
+                let a = value(ya, xa) * (1. - kx) + value(ya, xb) * kx;
+                let b = value(yb, xa) * (1. - kx) + value(yb, xb) * kx;
+                rgb[(y * w + x) * 3 + c] = (a * (1. - ky) + b * ky).round() as u8;
+            }
+        }
     }
 }

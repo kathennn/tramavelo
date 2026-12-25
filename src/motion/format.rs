@@ -1,4 +1,6 @@
 use super::captions::CaptionSpec;
+pub(super) use crate::presets::Ease;
+use crate::presets::LayerPreset;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -27,10 +29,12 @@ pub(super) struct Layer {
     pub transform: Pose,
     #[serde(default)]
     pub keys: Vec<Key>,
+    #[serde(default)]
+    pub presets: Vec<LayerPreset>,
     pub content: Content,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub(super) struct Pose {
     pub x: f32,
@@ -53,24 +57,13 @@ impl Default for Pose {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Key {
     pub at_ms: u32,
     pub transform: Pose,
     #[serde(default)]
     pub ease: Ease,
-}
-
-#[derive(Clone, Copy, Default, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub(super) enum Ease {
-    #[default]
-    Linear,
-    Hold,
-    Smooth,
-    In,
-    Out,
 }
 
 pub(super) type Color = [u8; 4];

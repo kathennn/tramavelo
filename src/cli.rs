@@ -4,6 +4,7 @@ mod draft;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
+mod presets;
 mod procedural;
 mod sequence;
 mod templates;
@@ -37,6 +38,7 @@ Commands:
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   scene check|build PROJECT.json (experimental built-in 3D)
   templates list|check|import|create (experimental)
+  presets list|expand (experimental)
   captions import|align|font-license (experimental)
   voices list|render|pack|license (experimental, Linux)
   audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
@@ -84,6 +86,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "captions"
                 | "scene"
                 | "templates"
+                | "presets"
                 | "voices"
                 | "motion"
                 | "--help"
@@ -183,6 +186,9 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "presets" {
+        return presets::run(&a[1..]);
     }
     if cmd == "templates" {
         return templates::run(&a[1..]);

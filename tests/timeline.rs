@@ -419,4 +419,27 @@ fn mixed_workflow_fixture_imports_mp4_and_exports_frame_synced_audio() {
         "already exists",
     );
     assert_eq!(fs::read(work.join("timeline.mp4")).unwrap(), original);
+    let mut with_named: Value =
+        serde_json::from_slice(&fs::read(work.join("project.json")).unwrap()).unwrap();
+    with_named.as_object_mut().unwrap().remove("audio");
+    let clips = with_named["clips"].as_array_mut().unwrap();
+    let source = clips[1]["source"].clone();
+    clips.push(
+        json!({"source":source,"count":3,"transition":{"schema":1,"name":"dissolve","frames":3}}),
+    );
+    fs::write(
+        work.join("named.json"),
+        serde_json::to_vec(&with_named).unwrap(),
+    )
+    .unwrap();
+    ok(run(&[
+        "timeline",
+        "preview",
+        "named.json",
+        "--frame",
+        "12",
+        "--output",
+        "compressed-tail.png",
+    ]));
+    assert_eq!(rgb(&work.join("compressed-tail.png")), frame(&out, 11));
 }
