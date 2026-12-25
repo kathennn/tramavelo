@@ -1,5 +1,13 @@
 # Tramavelo
 
+## Watch the Tramavelo trailer
+
+**AI-generated promotional video (Muse Video AI). It was not rendered by Tramavelo.**
+
+[<img src="docs/media/promo/tramavelo-promo-cover.jpg" width="220" alt="Cover of the AI-generated Tramavelo promotional trailer">](docs/media/promo/tramavelo-promo.mp4?raw=true)
+
+[Download the 33-second trailer (MP4, 13 MB)](docs/media/promo/tramavelo-promo.mp4?raw=true) · [See examples made with Tramavelo](#examples)
+
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
 [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
