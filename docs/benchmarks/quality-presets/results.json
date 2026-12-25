@@ -1,0 +1,563 @@
+{
+  "system": "Linux",
+  "machine": "x86_64",
+  "logical_cpus_available": 2,
+  "timer": "busybox time",
+  "repeats": 5,
+  "cases": {
+    "geometry": {
+      "asset": "tests/golden/scenes/depth-clipping.glb",
+      "flags": [
+        "--camera",
+        "GoldenCamera",
+        "--rest",
+        "--size",
+        "640x640",
+        "--frame",
+        "0"
+      ],
+      "presets": {
+        "preview": {
+          "coverage_samples": 4,
+          "median_work_ms_per_png": 16.162287,
+          "median_raster_ms_per_frame": 15.079571999999999,
+          "max_peak_rss_kib": 23200,
+          "runs": [
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 16.410853,
+              "work_ms_per_png": 16.410853,
+              "raster_ms_per_frame": 15.245754,
+              "peak_rss_kib": 22736
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 16.253736,
+              "work_ms_per_png": 16.253736,
+              "raster_ms_per_frame": 15.079571999999999,
+              "peak_rss_kib": 22544
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 16.123523000000002,
+              "work_ms_per_png": 16.123523000000002,
+              "raster_ms_per_frame": 15.043193,
+              "peak_rss_kib": 23200
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 16.13029,
+              "work_ms_per_png": 16.13029,
+              "raster_ms_per_frame": 15.104128,
+              "peak_rss_kib": 22384
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 16.162287,
+              "work_ms_per_png": 16.162287,
+              "raster_ms_per_frame": 15.03575,
+              "peak_rss_kib": 22432
+            }
+          ]
+        },
+        "balanced": {
+          "coverage_samples": 9,
+          "median_work_ms_per_png": 21.424575,
+          "median_raster_ms_per_frame": 20.426443,
+          "max_peak_rss_kib": 24144,
+          "runs": [
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 21.495361000000003,
+              "work_ms_per_png": 21.495361000000003,
+              "raster_ms_per_frame": 20.426443,
+              "peak_rss_kib": 22320
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 21.424575,
+              "work_ms_per_png": 21.424575,
+              "raster_ms_per_frame": 20.465656,
+              "peak_rss_kib": 23712
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 21.363833,
+              "work_ms_per_png": 21.363833,
+              "raster_ms_per_frame": 20.260045,
+              "peak_rss_kib": 24144
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 21.262977999999997,
+              "work_ms_per_png": 21.262977999999997,
+              "raster_ms_per_frame": 20.14103,
+              "peak_rss_kib": 22624
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 21.723947,
+              "work_ms_per_png": 21.723947,
+              "raster_ms_per_frame": 20.598528,
+              "peak_rss_kib": 23408
+            }
+          ]
+        },
+        "max": {
+          "coverage_samples": 25,
+          "median_work_ms_per_png": 37.46433,
+          "median_raster_ms_per_frame": 36.364598,
+          "max_peak_rss_kib": 28576,
+          "runs": [
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 37.940847,
+              "work_ms_per_png": 37.940847,
+              "raster_ms_per_frame": 36.880511999999996,
+              "peak_rss_kib": 26256
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 37.296524,
+              "work_ms_per_png": 37.296524,
+              "raster_ms_per_frame": 36.273774,
+              "peak_rss_kib": 28336
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 37.46433,
+              "work_ms_per_png": 37.46433,
+              "raster_ms_per_frame": 36.350562000000004,
+              "peak_rss_kib": 28000
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 47.583006,
+              "work_ms_per_png": 47.583006,
+              "raster_ms_per_frame": 46.41393,
+              "peak_rss_kib": 26976
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 37.459949,
+              "work_ms_per_png": 37.459949,
+              "raster_ms_per_frame": 36.364598,
+              "peak_rss_kib": 28576
+            }
+          ]
+        }
+      }
+    },
+    "textures": {
+      "asset": "tests/golden/scenes/normals-uv.glb",
+      "flags": [
+        "--camera",
+        "GoldenCamera",
+        "--rest",
+        "--size",
+        "640x640",
+        "--frame",
+        "0",
+        "--lighting",
+        "tests/golden/scenes/key.lights.json"
+      ],
+      "presets": {
+        "preview": {
+          "coverage_samples": 4,
+          "median_work_ms_per_png": 60.217372999999995,
+          "median_raster_ms_per_frame": 58.129905,
+          "max_peak_rss_kib": 30528,
+          "runs": [
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 60.217372999999995,
+              "work_ms_per_png": 60.217372999999995,
+              "raster_ms_per_frame": 58.129905,
+              "peak_rss_kib": 30128
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 60.211824,
+              "work_ms_per_png": 60.211824,
+              "raster_ms_per_frame": 58.068227,
+              "peak_rss_kib": 30432
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 60.622344,
+              "work_ms_per_png": 60.622344,
+              "raster_ms_per_frame": 58.262843000000004,
+              "peak_rss_kib": 22352
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 59.838306,
+              "work_ms_per_png": 59.838306,
+              "raster_ms_per_frame": 57.757559,
+              "peak_rss_kib": 30528
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 61.065339,
+              "work_ms_per_png": 61.065339,
+              "raster_ms_per_frame": 58.143142000000005,
+              "peak_rss_kib": 30128
+            }
+          ]
+        },
+        "balanced": {
+          "coverage_samples": 9,
+          "median_work_ms_per_png": 67.52857900000001,
+          "median_raster_ms_per_frame": 65.43095,
+          "max_peak_rss_kib": 31424,
+          "runs": [
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 67.02027600000001,
+              "work_ms_per_png": 67.02027600000001,
+              "raster_ms_per_frame": 64.89663499999999,
+              "peak_rss_kib": 31152
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 67.52857900000001,
+              "work_ms_per_png": 67.52857900000001,
+              "raster_ms_per_frame": 65.43095,
+              "peak_rss_kib": 31344
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 67.789119,
+              "work_ms_per_png": 67.789119,
+              "raster_ms_per_frame": 65.585411,
+              "peak_rss_kib": 31424
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 66.560066,
+              "work_ms_per_png": 66.560066,
+              "raster_ms_per_frame": 64.47425199999999,
+              "peak_rss_kib": 31280
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 67.560898,
+              "work_ms_per_png": 67.560898,
+              "raster_ms_per_frame": 65.445713,
+              "peak_rss_kib": 30944
+            }
+          ]
+        },
+        "max": {
+          "coverage_samples": 25,
+          "median_work_ms_per_png": 87.947819,
+          "median_raster_ms_per_frame": 85.858535,
+          "max_peak_rss_kib": 34544,
+          "runs": [
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 87.609689,
+              "work_ms_per_png": 87.609689,
+              "raster_ms_per_frame": 85.527965,
+              "peak_rss_kib": 34464
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 87.432113,
+              "work_ms_per_png": 87.432113,
+              "raster_ms_per_frame": 85.277878,
+              "peak_rss_kib": 34384
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 87.947819,
+              "work_ms_per_png": 87.947819,
+              "raster_ms_per_frame": 85.858535,
+              "peak_rss_kib": 33984
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 90.084638,
+              "work_ms_per_png": 90.084638,
+              "raster_ms_per_frame": 87.890311,
+              "peak_rss_kib": 34400
+            },
+            {
+              "frame_numbers": [
+                0
+              ],
+              "work_ms": 88.484728,
+              "work_ms_per_png": 88.484728,
+              "raster_ms_per_frame": 86.35139799999999,
+              "peak_rss_kib": 34544
+            }
+          ]
+        }
+      }
+    },
+    "animation": {
+      "asset": "examples/orbital-relay.glb",
+      "flags": [
+        "--camera",
+        "Camera",
+        "--clip",
+        "Motion",
+        "--size",
+        "768x432",
+        "--frames",
+        "47..=49",
+        "--lighting",
+        "examples/orbital-relay.lights.json"
+      ],
+      "presets": {
+        "preview": {
+          "coverage_samples": 4,
+          "median_work_ms_per_png": 117.77374033333335,
+          "median_raster_ms_per_frame": 115.29507566666666,
+          "max_peak_rss_kib": 58032,
+          "runs": [
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 353.655595,
+              "work_ms_per_png": 117.88519833333334,
+              "raster_ms_per_frame": 115.39215433333334,
+              "peak_rss_kib": 53472
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 355.693086,
+              "work_ms_per_png": 118.564362,
+              "raster_ms_per_frame": 116.04372633333332,
+              "peak_rss_kib": 57024
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 351.97728700000005,
+              "work_ms_per_png": 117.32576233333334,
+              "raster_ms_per_frame": 114.88863099999999,
+              "peak_rss_kib": 48688
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 353.32122100000004,
+              "work_ms_per_png": 117.77374033333335,
+              "raster_ms_per_frame": 115.29507566666666,
+              "peak_rss_kib": 56880
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 352.807092,
+              "work_ms_per_png": 117.60236400000001,
+              "raster_ms_per_frame": 115.271621,
+              "peak_rss_kib": 58032
+            }
+          ]
+        },
+        "balanced": {
+          "coverage_samples": 9,
+          "median_work_ms_per_png": 169.55362333333335,
+          "median_raster_ms_per_frame": 167.177535,
+          "max_peak_rss_kib": 57376,
+          "runs": [
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 512.989757,
+              "work_ms_per_png": 170.99658566666668,
+              "raster_ms_per_frame": 168.481349,
+              "peak_rss_kib": 57168
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 506.987463,
+              "work_ms_per_png": 168.995821,
+              "raster_ms_per_frame": 166.576746,
+              "peak_rss_kib": 49872
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 507.40652600000004,
+              "work_ms_per_png": 169.13550866666668,
+              "raster_ms_per_frame": 166.62996033333334,
+              "peak_rss_kib": 56400
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 509.12884700000006,
+              "work_ms_per_png": 169.70961566666668,
+              "raster_ms_per_frame": 167.27858933333334,
+              "peak_rss_kib": 57376
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 508.66087000000005,
+              "work_ms_per_png": 169.55362333333335,
+              "raster_ms_per_frame": 167.177535,
+              "peak_rss_kib": 52560
+            }
+          ]
+        },
+        "max": {
+          "coverage_samples": 25,
+          "median_work_ms_per_png": 361.7791286666666,
+          "median_raster_ms_per_frame": 358.97835133333336,
+          "max_peak_rss_kib": 55440,
+          "runs": [
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 1082.287296,
+              "work_ms_per_png": 360.762432,
+              "raster_ms_per_frame": 358.28484333333336,
+              "peak_rss_kib": 51728
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 1090.622618,
+              "work_ms_per_png": 363.5408726666667,
+              "raster_ms_per_frame": 361.0217833333333,
+              "peak_rss_kib": 51376
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 1085.337386,
+              "work_ms_per_png": 361.7791286666666,
+              "raster_ms_per_frame": 358.97835133333336,
+              "peak_rss_kib": 51504
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 1129.044022,
+              "work_ms_per_png": 376.3480073333333,
+              "raster_ms_per_frame": 373.9535766666667,
+              "peak_rss_kib": 51440
+            },
+            {
+              "frame_numbers": [
+                47,
+                48,
+                49
+              ],
+              "work_ms": 1078.861535,
+              "work_ms_per_png": 359.6205116666667,
+              "raster_ms_per_frame": 357.1883083333334,
+              "peak_rss_kib": 55440
+            }
+          ]
+        }
+      }
+    }
+  }
+}

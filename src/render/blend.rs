@@ -38,7 +38,7 @@ pub(super) fn fragments<const N: usize>(
     asset: &Asset,
 ) -> Result<Vec<Fragment>, String> {
     let (x0, y0, w, h) = tile_box(tile, view.w, view.h);
-    let jitters: &[Vec2] = if N == 25 { &OFFSETS25 } else { &OFFSETS };
+    let jitters = coverage_offsets::<N>();
     let mut fragments = Vec::new();
     for &id in ids {
         let tri = &tris[id];

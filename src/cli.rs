@@ -23,11 +23,17 @@ Commands:
 
 Render/bench options:
   --camera NAME or numeric index | --clip NAME or index | --rest
-  --size 720x1280 | --fps 24 | --quality preview|max
+  --size 720x1280 | --fps 24 | --quality preview|balanced|max|custom
   --lighting manifest.json | --reference-settings exact.json --lut display.lut
-  --shadows 0..4 | --exposure 1.0 | --backend reference|avx2|avx512
+  --coverage-samples 4|9|25 | --shadows 0..4 | --backend reference|avx2|avx512
+  --exposure FACTOR (default 1.15, or 1.0 with --reference-settings)
   --threads auto|N | --jobs N | --timeline sample-times.json
   --format text|json | --progress jsonl | --profile | --overwrite
+
+Quality defaults to max (25 coverage samples). preview is 4; balanced is 9.
+All presets default to shadow setting 2; --shadows overrides it.
+--coverage-samples overrides the named preset and is required for custom.
+SIMD backends currently require 25 coverage samples.
 
 Without --lighting, the renderer uses supported glTF punctual lights plus its
 ambient term. A backend request may use the scalar shading fallback for an
@@ -139,6 +145,7 @@ pub fn run(a: &[String]) -> R<()> {
             "fps",
             "size",
             "quality",
+            "coverage-samples",
             "lighting",
             "reference-settings",
             "lut",
@@ -196,17 +203,25 @@ pub fn run(a: &[String]) -> R<()> {
     if !fps.is_finite() || !(1.0..=240.).contains(&fps) {
         return Err("--fps must be 1..240".into());
     }
-    let spp = match o.get("quality").unwrap_or("max") {
-        "max" => 25,
+    let quality = o.get("quality").unwrap_or("max");
+    let preset_spp = match quality {
         "preview" => 4,
-        _ => return Err("--quality must be preview or max".into()),
+        "balanced" => 9,
+        "max" => 25,
+        "custom" if o.has("coverage-samples") => 25,
+        "custom" => return Err("--quality custom requires --coverage-samples 4, 9 or 25".into()),
+        _ => return Err("--quality must be preview, balanced, max or custom".into()),
     };
+    let spp = o.val("coverage-samples", preset_spp)?;
+    if !matches!(spp, 4 | 9 | 25) {
+        return Err("--coverage-samples must be 4, 9 or 25".into());
+    }
     let backend = o.get("backend").unwrap_or("reference");
     if !matches!(backend, "reference" | "avx2" | "avx512") {
         return Err("unknown backend".into());
     }
     if spp != 25 && backend != "reference" {
-        return Err("SIMD backends require --quality max".into());
+        return Err("SIMD backends require 25 coverage samples (for example, --quality max)".into());
     }
     check_cpu(backend)?;
     let shadows = o.val("shadows", 2usize)?;
@@ -408,11 +423,12 @@ pub fn run(a: &[String]) -> R<()> {
     durations.sort_by(f64::total_cmp);
     let avg = durations.iter().sum::<f64>() / durations.len() as f64;
     let p95 = durations[((durations.len() as f64 * 0.95).ceil() as usize).saturating_sub(1)];
-    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
+    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
     if is_json {
         println!("{report}");
     } else {
         println!("{cmd}: {} frames at {w}x{h}, {fps} fps, mean {avg:.2} ms, p95 {p95:.2} ms, measured work {:.3} s",index.len(),working*0.001);
+        println!("quality={quality} coverage_samples={spp} shadow_setting={shadows} backend_requested={backend}");
     }
     Ok(())
 }
