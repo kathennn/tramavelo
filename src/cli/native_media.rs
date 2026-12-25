@@ -1,18 +1,19 @@
 //! Experimental native H.264/AAC/MP4 backend. No external media processes.
-//! This WIP module is not yet reachable from the CLI.
-#![allow(dead_code)]
-use super::R;
+mod profile;
+
+use super::{ms, R};
 use rff_codec::{CodecParams, CodecRegistry, Decoder, Encoder};
 use rff_core::{
     CodecId, ColorInfo, ColorRange, Dictionary, Error as MediaError, Frame, MediaType, Packet,
     PixelFormat, Rational, VideoFrame,
 };
 use rff_format::{avc, Demuxer, EditEntry, FormatRegistry, Muxer, Stream};
-use rusty_aac::{audio_specific_config_bytes, AacEncoder, AacEncoderConfig};
+use rusty_aac::{audio_specific_config_bytes, AacDecoder, AacEncoder, AacEncoderConfig};
 use std::{
     fs::{self, File},
-    io::{BufReader, BufWriter, Write},
+    io::{self, BufReader, BufWriter, Seek, SeekFrom, Write},
     path::Path,
+    time::Instant,
 };
 
 const MAX_PIXELS: u64 = 8_294_400;
@@ -39,14 +40,25 @@ fn codecs() -> CodecRegistry {
     codecs
 }
 fn open(path: &Path) -> R<(Box<dyn Demuxer>, Vec<Stream>)> {
-    let file = File::open(path)?;
+    let metadata = fs::metadata(path)?;
+    ensure(
+        metadata.is_file(),
+        "native MP4 input must be a regular file",
+    )?;
+    let mut file = File::open(path)?;
     let meta = file.metadata()?;
     ensure(
         meta.is_file() && meta.len() <= MAX_INPUT_BYTES,
         "native MP4 input must be a regular file at most 1 GiB",
     )?;
+    let mdat = profile::layout(&mut file, meta.len())?;
     let mut d = formats().open_demuxer_seekable("mp4", Box::new(BufReader::new(file)))?;
     let streams = d.read_header()?;
+    profile::check_index(&mut *d, &streams, mdat)?;
+    ensure(
+        d.set_raw_samples(true),
+        "native MP4 raw sample mode unavailable",
+    )?;
     Ok((d, streams))
 }
 #[derive(Clone, Copy, Debug)]
@@ -70,6 +82,11 @@ impl Settings {
         )
     }
 }
+pub(super) fn inspect_audio(path: &Path, s: Settings) -> R<()> {
+    s.check()?;
+    Audio::load(path, s)?;
+    Ok(())
+}
 struct Audio {
     path: std::path::PathBuf,
     rate: u32,
@@ -80,6 +97,10 @@ struct Audio {
 impl Audio {
     fn load(path: &Path, s: Settings) -> R<Self> {
         let path = fs::canonicalize(path)?;
+        ensure(
+            fs::metadata(&path)?.is_file(),
+            "native PCM input must be a regular WAV file",
+        )?;
         let file = File::open(&path)?;
         let meta = file.metadata()?;
         ensure(
@@ -188,17 +209,63 @@ fn drain_aac(enc: &mut AacEncoder, mux: &mut dyn Muxer, rate: u32) -> R<()> {
     Ok(())
 }
 
+// Stop growth at the same cap we enforce when we reopen the staged MP4.
+struct LimitedWriter<W> {
+    file: W,
+    cursor: u64,
+    length: u64,
+}
+impl<W: Write> Write for LimitedWriter<W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() as u64 > MAX_INPUT_BYTES - self.cursor {
+            return Err(io::Error::other("native MP4 output exceeds 1 GiB"));
+        }
+        let n = self.file.write(bytes)?;
+        self.cursor += n as u64;
+        self.length = self.length.max(self.cursor);
+        Ok(n)
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        self.file.flush()
+    }
+}
+impl<W: Seek> Seek for LimitedWriter<W> {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        let offset = match pos {
+            SeekFrom::Start(i) => Some(i),
+            SeekFrom::Current(i) => self.cursor.checked_add_signed(i),
+            SeekFrom::End(i) => self.length.checked_add_signed(i),
+        }
+        .filter(|&p| p <= MAX_INPUT_BYTES)
+        .ok_or_else(|| io::Error::other("native MP4 seek exceeds its output budget"))?;
+        self.cursor = self.file.seek(SeekFrom::Start(offset))?;
+        Ok(self.cursor)
+    }
+}
+
+pub(super) struct Verified {
+    pub(super) encode_ms: f64,
+    pub(super) verify_ms: f64,
+    pub(super) duration: f64,
+}
+
+// The caller owns atomic publication. This only writes to a staging path.
 pub(super) fn write_mp4(
     path: &Path,
     s: Settings,
     audio: Option<&Path>,
     mut rgb: impl FnMut(usize) -> R<Vec<u8>>,
-) -> R<()> {
+) -> R<Verified> {
+    let started = Instant::now();
     s.check()?;
     let audio = audio.map(|p| Audio::load(p, s)).transpose()?;
     let scale = audio.as_ref().map_or(s.fps, |a| a.rate * s.fps);
-    let mut mux =
-        formats().open_muxer_seekable("mp4", Box::new(BufWriter::new(File::create(path)?)))?;
+    let file = LimitedWriter {
+        file: BufWriter::new(File::create(path)?),
+        cursor: 0,
+        length: 0,
+    };
+    let mut mux = formats().open_muxer_seekable("mp4", Box::new(file))?;
     ensure(
         mux.set_option("movie_timescale", &scale.to_string()),
         "native MP4 muxer did not accept the movie time scale",
@@ -247,7 +314,14 @@ pub(super) fn write_mp4(
     }
     mux.write_trailer()?;
     drop(mux);
-    verify(path, s, audio.as_ref())
+    let encode_ms = ms(started);
+    let checking = Instant::now();
+    verify(path, s, audio.as_ref())?;
+    Ok(Verified {
+        encode_ms,
+        verify_ms: ms(checking),
+        duration: s.count as f64 / f64::from(s.fps),
+    })
 }
 fn drain_h264(
     enc: &mut dyn Encoder,
@@ -265,6 +339,11 @@ fn drain_h264(
             pkt.pts == Some(*emitted as i64) && *emitted < s.count,
             "native H.264 codec returned an unexpected timestamp",
         )?;
+        if *emitted == 0 {
+            let sps =
+                avc::find_sps_annexb(&pkt.data).ok_or("native H.264 encoder omitted the SPS")?;
+            profile::check_sps(sps, s)?;
+        }
         pkt.dts = pkt.pts;
         pkt.time_base = Rational::new(1, s.fps as i32);
         pkt.duration = 1;
@@ -325,10 +404,16 @@ fn video_index(d: &mut dyn Demuxer, t: &Stream, s: Settings) -> R<(usize, i64)> 
             && t.pixel_aspect.is_none_or(|(a, b)| a > 0 && a == b)
             && t.clean_aperture.is_none()
             && t.mastering_display.is_none()
+            && t.content_light.is_none()
             && t.field_order.is_none_or(|v| v <= 1),
         "native MP4 import does not support transformed, interlaced or HDR video",
     )?;
     let idx = d.sample_index().ok_or("native MP4 has no sample index")?;
+    ensure(
+        idx.edit_list(t.index).is_empty(),
+        "native MP4 video does not support edit lists; use --media ffmpeg",
+    )?;
+    profile::Avc::parse(t, s)?;
     let count = usize::try_from(idx.sample_count(t.index))?;
     ensure(
         (1..=MAX_SAMPLES).contains(&count),
@@ -354,6 +439,10 @@ fn video_index(d: &mut dyn Demuxer, t: &Stream, s: Settings) -> R<(usize, i64)> 
         ensure(item.pts==i as i64*step && item.pts==item.dts && item.duration==step && (1..=MAX_PACKET_BYTES).contains(&item.size),
             "native MP4 import supports CFR with no reordered frames; use the FFmpeg backend for other profiles")?;
     }
+    ensure(
+        t.duration == Some(count as i64 * step),
+        "native MP4 video duration disagrees with its frame grid",
+    )?;
     Ok((count, step))
 }
 fn verify(path: &Path, s: Settings, audio: Option<&Audio>) -> R<()> {
@@ -371,51 +460,98 @@ fn verify(path: &Path, s: Settings, audio: Option<&Audio>) -> R<()> {
     // Decode every sample in-process, checking the same presentation grid.
     decode_yuv(&mut *d, t, s, 0, count, step, |_, _| Ok(()))?;
     if let Some(audio) = audio {
-        let t = &streams[1];
-        ensure(
-            t.codec_id == CodecId::Aac
-                && t.channels == audio.channels
-                && t.sample_rate == audio.rate
-                && t.time_base == Rational::new(1, audio.rate as i32),
-            "staged native MP4 audio metadata disagrees",
-        )?;
-        let idx = d
-            .sample_index()
-            .ok_or("staged native MP4 lacks an audio sample index")?;
-        let edits = idx.edit_list(1);
-        let scale = i64::from(
-            idx.movie_timescale()
-                .ok_or("staged native MP4 lacks a movie time scale")?,
-        );
-        ensure(
-            edits.len() == 1
-                && edits[0].media_time == 1024
-                && edits[0].media_rate == 0x10000
-                && i128::from(edits[0].segment_duration) * i128::from(audio.rate)
-                    == i128::from(scale) * i128::from(audio.samples),
-            "staged native MP4 AAC trim or duration disagrees",
-        )?;
-        let count = idx.raw_sample_count(1);
-        let expected = (u64::from(audio.samples).div_ceil(1024)) + 1;
-        ensure(
-            count == expected,
-            "staged native MP4 AAC packet count disagrees",
-        )?;
-        for i in 0..count {
-            let p = idx
-                .raw_sample_info(1, i)
-                .ok_or("native MP4 missing an indexed AAC sample")?;
-            ensure(
-                p.dts == i as i64 * 1024
-                    && p.pts == p.dts
-                    && p.duration == 1024
-                    && (1..=MAX_PACKET_BYTES).contains(&p.size),
-                "staged native MP4 AAC packet timing disagrees",
-            )?;
-        }
+        check_aac(&mut *d, &streams[1], audio, |_, _| Ok(()))?;
     }
     Ok(())
 }
+fn check_aac(
+    d: &mut dyn Demuxer,
+    t: &Stream,
+    audio: &Audio,
+    mut visit: impl FnMut(u64, &[f32]) -> R<()>,
+) -> R<()> {
+    const BLOCK: u64 = 1024;
+    const MAX_AAC_PACKET: u32 = 64 << 10;
+    let channels = usize::from(audio.channels);
+    ensure(
+        t.codec_id == CodecId::Aac
+            && t.channels == audio.channels
+            && t.sample_rate == audio.rate
+            && t.time_base == Rational::new(1, audio.rate as i32)
+            && t.extradata == audio_specific_config_bytes(audio.rate, audio.channels),
+        "staged native MP4 audio metadata or AAC-LC configuration disagrees",
+    )?;
+    let idx = d
+        .sample_index()
+        .ok_or("staged native MP4 lacks an audio sample index")?;
+    let edits = idx.edit_list(t.index);
+    let scale = i64::from(
+        idx.movie_timescale()
+            .ok_or("staged native MP4 lacks a movie time scale")?,
+    );
+    let wanted = u64::from(audio.samples);
+    ensure(
+        edits.len() == 1
+            && edits[0].media_time == BLOCK as i64
+            && edits[0].media_rate == 0x10000
+            && scale > 0
+            && i128::from(edits[0].segment_duration) * i128::from(audio.rate)
+                == i128::from(scale) * i128::from(wanted),
+        "staged native MP4 AAC trim or duration disagrees",
+    )?;
+    let start = edits[0].media_time as u64;
+    let end = start + wanted;
+    let count = idx.raw_sample_count(t.index);
+    ensure(
+        count == wanted.div_ceil(BLOCK) + 1,
+        "staged native MP4 AAC packet count disagrees",
+    )?;
+    let mut decoder = AacDecoder::with_config_bytes(&t.extradata)?;
+    let mut presented = 0;
+    for i in 0..count {
+        let p = idx
+            .raw_sample_info(t.index, i)
+            .ok_or("native MP4 missing an indexed AAC sample")?;
+        let clock = i * BLOCK;
+        ensure(
+            p.dts == clock as i64
+                && p.pts == p.dts
+                && p.duration == BLOCK as i64
+                && (1..=MAX_AAC_PACKET).contains(&p.size),
+            "staged native MP4 AAC packet timing or size disagrees",
+        )?;
+        let packet = idx.read_raw_sample(t.index, i)?;
+        let pcm = decoder.decode(&packet.data, packet.pts)?;
+        ensure(
+            pcm.pts == Some(p.pts)
+                && pcm.channels == audio.channels
+                && pcm.sample_rate == audio.rate
+                && pcm.samples.len() == BLOCK as usize * channels
+                && pcm.samples.iter().all(|sample| sample.is_finite()),
+            "staged native MP4 decoded AAC does not match its sample grid",
+        )?;
+        // Intersect the decoded block with the presentation edit. The first block
+        // is decoded for its overlap state but not presented; tail padding is cut.
+        let from = clock.max(start);
+        let to = (clock + BLOCK).min(end);
+        if from < to {
+            ensure(
+                from - start == presented,
+                "native AAC presentation has a gap",
+            )?;
+            visit(
+                presented,
+                &pcm.samples[(from - clock) as usize * channels..(to - clock) as usize * channels],
+            )?;
+            presented += to - from;
+        }
+    }
+    ensure(
+        presented == wanted,
+        "staged native MP4 decoded AAC duration disagrees",
+    )
+}
+
 fn decode_yuv(
     d: &mut dyn Demuxer,
     t: &Stream,
@@ -432,7 +568,8 @@ fn decode_yuv(
         .sync_at_or_before(t.index, first as i64 * step)
         .ok_or("native MP4 has no keyframe at or before the selected range")?;
     let mut decoder = codecs().find_decoder(CodecId::H264)?;
-    // The MP4 reader emits Annex-B and prepends SPS/PPS on the sync sample.
+    let config = profile::Avc::parse(t, s)?;
+    // Validate AVCC packet framing and prepend SPS/PPS on each sync sample.
     decoder.configure(&CodecParams {
         codec_id: t.codec_id,
         width: t.width,
@@ -465,15 +602,12 @@ fn decode_yuv(
         Ok(())
     };
     for i in start..end as u64 {
-        let pkt = idx.read_sample(t.index, i)?;
-        for nal in avc::split_annexb(&pkt.data) {
-            if nal.first().is_some_and(|v| v & 31 == 7) {
-                ensure(
-                    avc::sps_dimensions(nal) == Some((s.width, s.height)),
-                    "native H.264 parameter sets disagree with the project dimensions",
-                )?;
-            }
-        }
+        let sync = idx
+            .sample_info(t.index, i)
+            .ok_or("native MP4 sample disappeared")?
+            .sync;
+        let mut pkt = idx.read_sample(t.index, i)?;
+        config.annexb(&mut pkt, sync)?;
         decoder.send_packet(&pkt)?;
         pictures(&mut *decoder)?;
     }
@@ -529,15 +663,6 @@ pub(super) fn decode_clip(
         end <= total,
         "native MP4 selected range is outside the stream",
     )?;
-    let (kr, kb) = match t.color.matrix {
-        1 => (0.2126, 0.0722),
-        2 | 5 | 6 => (0.299, 0.114),
-        _ => return Err("native MP4 import supports SDR BT.709 or BT.601 only".into()),
-    };
-    ensure(
-        matches!(t.color.transfer, 1 | 2 | 6 | 13),
-        "native MP4 import supports SDR transfer only",
-    )?;
     let mut out = BufWriter::new(
         fs::OpenOptions::new()
             .write(true)
@@ -545,17 +670,12 @@ pub(super) fn decode_clip(
             .open(out)?,
     );
     decode_yuv(&mut *d, t, s, start, end, step, |_, picture| {
-        out.write_all(&yuv_to_rgb(
-            &picture,
-            kr,
-            kb,
-            t.color_range == ColorRange::Full,
-        )?)
-        .map_err(Into::into)
+        out.write_all(&yuv_to_rgb(&picture)?).map_err(Into::into)
     })?;
     Ok(out.flush()?)
 }
-fn yuv_to_rgb(f: &VideoFrame, kr: f32, kb: f32, full: bool) -> R<Vec<u8>> {
+fn yuv_to_rgb(f: &VideoFrame) -> R<Vec<u8>> {
+    let (kr, kb) = (0.2126, 0.0722);
     let (w, h) = (f.width as usize, f.height as usize);
     ensure(
         f.planes.len() == 3
@@ -576,11 +696,7 @@ fn yuv_to_rgb(f: &VideoFrame, kr: f32, kb: f32, full: bool) -> R<Vec<u8>> {
             let val = f32::from(f.planes[0][i * f.strides[0] + j]);
             let cb = f32::from(f.planes[1][i / 2 * f.strides[1] + j / 2]) - 128.;
             let cr = f32::from(f.planes[2][i / 2 * f.strides[2] + j / 2]) - 128.;
-            let (y, u, v) = if full {
-                (val / 255., cb / 255., cr / 255.)
-            } else {
-                ((val - 16.) / 219., cb / 224., cr / 224.)
-            };
+            let (y, u, v) = ((val - 16.) / 219., cb / 224., cr / 224.);
             let r = y + 2. * (1. - kr) * v;
             let b = y + 2. * (1. - kb) * u;
             let g = (y - kr * r - kb * b) / (1. - kr - kb);
@@ -593,6 +709,83 @@ fn yuv_to_rgb(f: &VideoFrame, kr: f32, kb: f32, full: bool) -> R<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aac_edits_keep_cues_and_stereo_separate() -> R<()> {
+        use std::f32::consts::TAU;
+        let dir = crate::cli::timeline::Scratch::new(&std::env::temp_dir())?;
+        for (rate, channels, frames, bits) in [
+            (48_000, 2, 16, 24),
+            (44_100, 2, 30, 32),
+            (44_100, 1, 12, 16),
+        ] {
+            let s = Settings {
+                width: 32,
+                height: 32,
+                fps: 30,
+                count: frames,
+            };
+            let count = frames * rate as usize / 30;
+            let cue = count / 2;
+            let wav = dir.0.join("score.wav");
+            let mut writer = hound::WavWriter::create(
+                &wav,
+                hound::WavSpec {
+                    channels,
+                    sample_rate: rate,
+                    bits_per_sample: bits,
+                    sample_format: hound::SampleFormat::Int,
+                },
+            )?;
+            for i in 0..count {
+                for ch in 0..channels {
+                    let active = if ch == 0 {
+                        cue..cue + count / 8
+                    } else {
+                        cue + count / 8..cue + count / 4
+                    };
+                    let amp = if active.contains(&i) {
+                        0.4 * (TAU * 1000. * i as f32 / rate as f32).sin()
+                    } else {
+                        0.
+                    };
+                    writer.write_sample((amp * (1u64 << (bits - 1)) as f32) as i32)?;
+                }
+            }
+            writer.finalize()?;
+            let mp4 = dir.0.join("encoded.mp4");
+            write_mp4(&mp4, s, Some(&wav), |i| {
+                Ok(vec![if i < frames / 2 { 24 } else { 230 }; 32 * 32 * 3])
+            })?;
+            let (mut d, streams) = open(&mp4)?;
+            let mut decoded = Vec::new();
+            let audio = Audio::load(&wav, s)?;
+            check_aac(&mut *d, &streams[1], &audio, |first, samples| {
+                assert_eq!(first as usize * usize::from(channels), decoded.len());
+                decoded.extend_from_slice(samples);
+                Ok(())
+            })?;
+            let channels = usize::from(channels);
+            assert_eq!(decoded.len(), count * channels);
+            for c in 0..channels {
+                let size = (rate as usize) / 1000;
+                let onset = decoded[c..]
+                    .iter()
+                    .step_by(channels)
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .chunks_exact(size)
+                    .position(|x| x.iter().map(|v| v * v).sum::<f32>() / size as f32 > 0.01)
+                    .expect("decoded channel must contain its cue")
+                    * size;
+                assert!(
+                    onset.abs_diff(cue + c * count / 8) <= 3 * size,
+                    "wrong AAC onset: {onset}"
+                );
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn portrait_av_fixture() -> R<()> {
         let dir = crate::cli::timeline::Scratch::new(&std::env::temp_dir())?;

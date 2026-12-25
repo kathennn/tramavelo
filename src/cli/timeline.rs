@@ -1,7 +1,7 @@
 //! Experimental, non-destructive editing on a single integer frame timebase.
 mod media;
 
-use super::{atomic, sequence, video, Opt, R, SERIAL};
+use super::{atomic, sequence, video, MediaBackend, Opt, R, SERIAL};
 use fontdue::{
     layout::{CoordinateSystem, Layout, LayoutSettings, TextStyle},
     Font, FontSettings,
@@ -21,13 +21,13 @@ const MAX_FRAMES: usize = 10_000;
 const MAX_FRAME_PIXELS: u64 = 8_294_400;
 const MAX_TEMP_RGB: u64 = 2 << 30;
 const HELP: &str = "Experimental timeline editor
-  timeline inspect PROJECT.json [--format json]
-  timeline preview PROJECT.json --frame N --output still.png
-  timeline render PROJECT.json --output NEW_FRAME_DIR
-  timeline export PROJECT.json --output NEW_FILE.mp4
-  timeline trim PROJECT.json --clip I --start SOURCE_FRAME --count N --output NEW_PROJECT.json [--drop-audio]
-  timeline split PROJECT.json --clip I --at CLIP_OFFSET --output NEW_PROJECT.json
-  timeline move PROJECT.json --clip I --to NEW_INDEX --output NEW_PROJECT.json
+  timeline inspect PROJECT.json [--format json] [--media ffmpeg|native]
+  timeline preview PROJECT.json --frame N --output still.png [--media ffmpeg|native]
+  timeline render PROJECT.json --output NEW_FRAME_DIR [--media ffmpeg|native]
+  timeline export PROJECT.json --output NEW_FILE.mp4 [--media ffmpeg|native]
+  timeline trim PROJECT.json --clip I --start SOURCE_FRAME --count N --output NEW_PROJECT.json [--media ffmpeg|native] [--drop-audio]
+  timeline split PROJECT.json --clip I --at CLIP_OFFSET --output NEW_PROJECT.json [--media ffmpeg|native]
+  timeline move PROJECT.json --clip I --to NEW_INDEX --output NEW_PROJECT.json [--media ffmpeg|native]
 Frame and clip indices start at zero. See docs/timeline.md.
 ";
 
@@ -42,15 +42,19 @@ pub(super) fn run(args: &[String]) -> R<()> {
             .ok_or("timeline expects an input project JSON")?,
     );
     let (names, switches): (&[&str], &[&str]) = match action {
-        "inspect" => (&["format"], &[]),
-        "preview" => (&["output", "frame"], &[]),
-        "render" | "export" => (&["output"], &[]),
-        "trim" => (&["output", "clip", "start", "count"], &["drop-audio"]),
-        "split" => (&["output", "clip", "at"], &[]),
-        "move" => (&["output", "clip", "to"], &[]),
+        "inspect" => (&["format", "media"], &[]),
+        "preview" => (&["output", "frame", "media"], &[]),
+        "render" | "export" => (&["output", "media"], &[]),
+        "trim" => (
+            &["output", "clip", "start", "count", "media"],
+            &["drop-audio"],
+        ),
+        "split" => (&["output", "clip", "at", "media"], &[]),
+        "move" => (&["output", "clip", "to", "media"], &[]),
         _ => return Err(format!("unknown timeline action {action}; run timeline help").into()),
     };
     let opt = Opt::parse(&args[2..], names, switches)?;
+    let backend = MediaBackend::parse(&opt)?;
     let path = fs::canonicalize(input)?;
     let root = path
         .parent()
@@ -64,7 +68,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             fs::canonicalize(parent(out))? == root,
             "edited project must stay next to the original so asset paths stay relative",
         )?;
-        Project::compile(&spec, root)?;
+        Project::compile(&spec, root, backend)?;
         atomic(out, false, |tmp| {
             let mut bytes = serde_json::to_vec_pretty(&spec)?;
             bytes.push(b'\n');
@@ -73,13 +77,13 @@ pub(super) fn run(args: &[String]) -> R<()> {
         println!("Saved edited timeline to {}", out.display());
         return Ok(());
     }
-    let project = Project::compile(&spec, root)?;
+    let project = Project::compile(&spec, root, backend)?;
     match action {
         "inspect" => {
             if opt.json()? {
                 println!(
                     "{}",
-                    json!({"command":"timeline","experimental":true,"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve})).collect::<Vec<_>>()})
+                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve})).collect::<Vec<_>>()})
                 );
             } else {
                 println!(
@@ -130,6 +134,23 @@ pub(super) fn run(args: &[String]) -> R<()> {
             )?;
             let scratch = Scratch::new(&std::env::temp_dir())?;
             let renderer = project.prepare(&scratch.0, 0, project.total)?;
+            #[cfg(feature = "native-media")]
+            if backend == MediaBackend::Native {
+                atomic(out, false, |tmp| {
+                    super::native_media::write_mp4(
+                        tmp,
+                        project.media_settings(),
+                        project.audio.as_deref(),
+                        |i| renderer.rgb(i),
+                    )?;
+                    Ok(())
+                })?;
+                println!(
+                    "Exported verified timeline to {} (experimental native media)",
+                    out.display()
+                );
+                return Ok(());
+            }
             let frames = scratch.0.join("frames");
             renderer.save_all(&frames)?;
             let staged = scratch.0.join("staged.mp4");
@@ -374,6 +395,9 @@ enum Source {
     Mp4(PathBuf),
 }
 struct Project<'a> {
+    backend: MediaBackend,
+    #[cfg(feature = "native-media")]
+    fps: u32,
     width: u32,
     height: u32,
     total: usize,
@@ -390,7 +414,7 @@ struct Overlay {
 }
 
 impl<'a> Project<'a> {
-    fn compile(s: &'a Spec, root: &Path) -> R<Self> {
+    fn compile(s: &'a Spec, root: &Path, backend: MediaBackend) -> R<Self> {
         ensure(s.schema == 1, "unsupported timeline schema; expected 1")?;
         ensure((2..=4096).contains(&s.width) && (2..=4096).contains(&s.height)
             && s.width % 2 == 0 && s.height % 2 == 0 && u64::from(s.width)*u64::from(s.height) <= MAX_FRAME_PIXELS
@@ -460,7 +484,16 @@ impl<'a> Project<'a> {
                         "timeline MP4 sources must use .mp4",
                     )?;
                     let path = asset(root, path, false)?;
-                    let count = media::video_frames(&path, s.width, s.height, s.fps)?;
+                    let count = match backend {
+                        MediaBackend::Ffmpeg => {
+                            media::video_frames(&path, s.width, s.height, s.fps)
+                        }
+                        #[cfg(feature = "native-media")]
+                        MediaBackend::Native => {
+                            super::native_media::inspect_clip(&path, s.width, s.height, s.fps)
+                        }
+                    }
+                    .map_err(|e| format!("MP4 source {id} ({}): {e}", path.display()))?;
                     ensure(
                         indices.last().is_some_and(|&last| last < count),
                         format!("MP4 source {id} range exceeds its {count} frames"),
@@ -493,11 +526,26 @@ impl<'a> Project<'a> {
                     "timeline audio must use .wav",
                 )?;
                 let p = asset(root, p, false)?;
-                media::audio(&p, total, s.fps)?;
+                match backend {
+                    MediaBackend::Ffmpeg => media::audio(&p, total, s.fps)?,
+                    #[cfg(feature = "native-media")]
+                    MediaBackend::Native => super::native_media::inspect_audio(
+                        &p,
+                        super::native_media::Settings {
+                            width: s.width,
+                            height: s.height,
+                            fps: s.fps,
+                            count: total,
+                        },
+                    )?,
+                }
                 Ok(p)
             })
             .transpose()?;
         Ok(Self {
+            backend,
+            #[cfg(feature = "native-media")]
+            fps: s.fps,
             width: s.width,
             height: s.height,
             total,
@@ -506,6 +554,16 @@ impl<'a> Project<'a> {
             overlays,
             audio,
         })
+    }
+
+    #[cfg(feature = "native-media")]
+    fn media_settings(&self) -> super::native_media::Settings {
+        super::native_media::Settings {
+            width: self.width,
+            height: self.height,
+            fps: self.fps,
+            count: self.total,
+        }
     }
 
     fn prepare(&self, scratch: &Path, first: usize, end: usize) -> R<Renderer<'_, 'a>> {
@@ -533,7 +591,19 @@ impl<'a> Project<'a> {
                 unreachable!()
             };
             let out = scratch.join(format!("clip-{i}.rgb"));
-            media::decode(path, &out, start, end - start, size)?;
+            match self.backend {
+                MediaBackend::Ffmpeg => media::decode(path, &out, start, end - start, size)?,
+                #[cfg(feature = "native-media")]
+                MediaBackend::Native => super::native_media::decode_clip(
+                    path,
+                    &out,
+                    self.width,
+                    self.height,
+                    self.fps,
+                    start,
+                    end - start,
+                )?,
+            }
             videos.insert(id, (start, out));
         }
         Ok(Renderer {
@@ -560,7 +630,7 @@ fn png_header(path: &Path, width: u32, height: u32) -> R<()> {
         ),
     )
 }
-fn png_rgb(path: &Path, width: u32, height: u32) -> R<Vec<u8>> {
+pub(super) fn png_rgb(path: &Path, width: u32, height: u32) -> R<Vec<u8>> {
     png_header(path, width, height)?;
     let mut decoder = png::Decoder::new(BufReader::new(File::open(path)?));
     decoder.set_transformations(png::Transformations::normalize_to_color8());
@@ -682,7 +752,7 @@ impl Renderer<'_, '_> {
             }
         }
     }
-    fn save(&self, out: &Path, frame: usize) -> R<()> {
+    fn rgb(&self, frame: usize) -> R<Vec<u8>> {
         let p = self.project;
         let i = p.clips.partition_point(|c| c.at <= frame) - 1;
         let c = &p.clips[i];
@@ -708,6 +778,11 @@ impl Renderer<'_, '_> {
                 }
             }
         }
+        Ok(pixels)
+    }
+    fn save(&self, out: &Path, frame: usize) -> R<()> {
+        let pixels = self.rgb(frame)?;
+        let p = self.project;
         atomic(out, false, |tmp| {
             render::save(tmp, p.width as usize, p.height as usize, &pixels)
         })

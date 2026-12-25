@@ -1,5 +1,5 @@
 //! Validate a frame sequence before FFmpeg, then verify the staged MP4 before publishing it.
-use super::{atomic, ms, sequence, size, Opt, R};
+use super::{atomic, ms, sequence, size, MediaBackend, Opt, R};
 use serde_json::{json, Value};
 use std::{
     fs,
@@ -137,6 +137,23 @@ fn encode(c: &mut Command, show: bool, total: usize) -> R<()> {
     Ok(())
 }
 
+fn reject_alias(output: &Path, input: &Path) -> R<()> {
+    if let Ok(current) = fs::canonicalize(output) {
+        let same = current == input;
+        #[cfg(unix)]
+        let same = {
+            use std::os::unix::fs::MetadataExt;
+            let a = fs::metadata(&current)?;
+            let b = fs::metadata(input)?;
+            same || (a.dev() == b.dev() && a.ino() == b.ino())
+        };
+        if same {
+            return Err(format!("MP4 output aliases input {}", input.display()).into());
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn run(root: &Path, o: &Opt<'_>) -> R<()> {
     run_inner(root, o, true)
 }
@@ -148,6 +165,13 @@ pub(super) fn run_silent(root: &Path, o: &Opt<'_>) -> R<()> {
 fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
     let total_time = Instant::now();
     let json = o.json()?;
+    let backend = MediaBackend::parse(o)?;
+    if backend != MediaBackend::Ffmpeg && o.has("subtitles") {
+        return Err(
+            "--subtitles is not supported with experimental --media native; use --media ffmpeg"
+                .into(),
+        );
+    }
     let show = match o.get("progress") {
         None => false,
         Some("jsonl") => true,
@@ -258,6 +282,21 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
     }
     let audio = o.get("audio").map(fs::canonicalize).transpose()?;
     let subtitles = o.get("subtitles").map(fs::canonicalize).transpose()?;
+    if o.has("overwrite") && sequence::exists(out)? {
+        for input in audio.iter().chain(subtitles.iter()) {
+            reject_alias(out, input)?;
+        }
+        if let Some(target) = fs::canonicalize(out)
+            .ok()
+            .filter(|path| path.starts_with(&dir))
+        {
+            for i in start..=last {
+                if sequence::frame_path(&dir, i) == target {
+                    return Err("MP4 output aliases an input PNG".into());
+                }
+            }
+        }
+    }
     let filter = subtitles
         .as_ref()
         .map(|s| -> R<String> {
@@ -277,6 +316,37 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
     let (mut encode_ms, mut verify_ms, mut duration) = (0., 0., 0.);
     atomic(out, o.has("overwrite"), |tmp| {
         let tmp = fs::canonicalize(tmp)?;
+        #[cfg(feature = "native-media")]
+        if backend == MediaBackend::Native {
+            if fps.fract() != 0. || fps > 120. {
+                return Err("experimental --media native requires integer FPS in 1..=120".into());
+            }
+            progress(show, "encode", 0, count);
+            let result = super::native_media::write_mp4(
+                &tmp,
+                super::native_media::Settings {
+                    width: u32::try_from(w)?,
+                    height: u32::try_from(h)?,
+                    fps: fps as u32,
+                    count,
+                },
+                audio.as_deref(),
+                |i| {
+                    let data = super::timeline::png_rgb(
+                        &sequence::frame_path(&dir, start + i),
+                        w as u32,
+                        h as u32,
+                    )?;
+                    if (i + 1) % 100 == 0 || i + 1 == count {
+                        progress(show, "encode", i + 1, count);
+                    }
+                    Ok(data)
+                },
+            )?;
+            (encode_ms, verify_ms, duration) =
+                (result.encode_ms, result.verify_ms, result.duration);
+            return Ok(());
+        }
         let mut c = Command::new("ffmpeg");
         // Only the known basename is an FFmpeg image-sequence pattern. User paths
         // with percent signs or spaces stay literal as the working directory.
@@ -341,12 +411,12 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
     if json {
         println!(
             "{}",
-            json!({"command":"video","output":out,"manifest_verified":manifest.is_some(),"preflight_ms":preflight_ms,
+            json!({"command":"video","media_backend":backend.name(),"output":out,"manifest_verified":manifest.is_some(),"preflight_ms":preflight_ms,
             "encode_ms":encode_ms,"verify_ms":verify_ms,"total_ms":ms(total_time),"fps":fps,"count":count,"frame_first":start,"frame_last":last,
             "width":w,"height":h,"codec":"h264","pixel_format":"yuv420p","duration_seconds":duration})
         );
     } else {
-        println!("{}: {count} frames, {w}x{h}, {fps} fps, H.264, {duration:.3} s (verified; {:.3} s encode)",out.display(),encode_ms*0.001);
+        println!("{}: {count} frames, {w}x{h}, {fps} fps, H.264, {duration:.3} s ({}; verified; {:.3} s encode)",out.display(),backend.name(),encode_ms*0.001);
     }
     Ok(())
 }

@@ -83,3 +83,30 @@ jobs:
           name: tramavelo-vulkan-golden-failures
           path: ${{ runner.temp }}/tramavelo-vulkan-goldens
           if-no-files-found: ignore
+
+  native-media:
+    name: Native media (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    env:
+      RUST_TOOLCHAIN: '1.89.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust and the independent media test oracle
+        run: |
+          rustup toolchain install 1.89.0 --profile minimal --no-self-update
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
+      - name: Check native AAC and MP4 verification
+        run: cargo test --release --locked --features native-media --bin tramavelo native_media::tests
+      - name: Exercise the CLI without FFmpeg or ffprobe on its PATH
+        run: |
+          cargo build --release --locked --features native-media --bin tramavelo
+          python3 tests/native-media/run.py target/release/tramavelo
