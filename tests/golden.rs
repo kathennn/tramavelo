@@ -1,0 +1,333 @@
+use serde_json::Value;
+use std::{
+    collections::BTreeMap,
+    env, fs,
+    io::BufReader,
+    path::{Path, PathBuf},
+    process::Command,
+    time::{SystemTime, UNIX_EPOCH},
+};
+
+const BIN: &str = env!("CARGO_BIN_EXE_tramavelo");
+
+fn fixture_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden")
+}
+
+fn scratch(label: &str) -> PathBuf {
+    let root = env::var_os("TRAMAVELO_GOLDEN_ARTIFACTS")
+        .map(PathBuf::from)
+        .unwrap_or_else(env::temp_dir);
+    fs::create_dir_all(&root).unwrap();
+    let stamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir = root.canonicalize().unwrap().join(format!(
+        "tramavelo-golden-{label}-{}-{stamp}",
+        std::process::id()
+    ));
+    fs::create_dir(&dir).unwrap();
+    dir
+}
+
+fn manifest(root: &Path) -> Value {
+    let value: Value =
+        serde_json::from_reader(fs::File::open(root.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(value["schema"], 1);
+    value
+}
+
+fn args(v: &Value) -> impl Iterator<Item = &str> {
+    v.as_array().unwrap().iter().map(|x| x.as_str().unwrap())
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Rgb {
+    width: u32,
+    height: u32,
+    data: Vec<u8>,
+}
+
+impl Rgb {
+    fn read(path: &Path) -> Self {
+        let file = fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let mut dec = png::Decoder::new(BufReader::new(file));
+        dec.set_transformations(png::Transformations::normalize_to_color8());
+        let mut reader = dec.read_info().unwrap();
+        let mut bytes = vec![0; reader.output_buffer_size().unwrap()];
+        let f = reader.next_frame(&mut bytes).unwrap();
+        assert_eq!(f.bit_depth, png::BitDepth::Eight);
+        let data = match f.color_type {
+            png::ColorType::Rgb => bytes[..f.buffer_size()].to_vec(),
+            png::ColorType::Rgba => bytes[..f.buffer_size()]
+                .chunks_exact(4)
+                .flat_map(|p| [p[0], p[1], p[2]])
+                .collect(),
+            other => panic!("expected RGB PNG at {}, got {other:?}", path.display()),
+        };
+        Self {
+            width: f.width,
+            height: f.height,
+            data,
+        }
+    }
+    fn pixel(&self, x: usize, y: usize) -> [u8; 3] {
+        let offset = 3 * (y * self.width as usize + x);
+        self.data[offset..offset + 3].try_into().unwrap()
+    }
+}
+
+fn compare(expected: &Path, actual: &Path, failed: &Path) -> Result<(), String> {
+    let a = Rgb::read(expected);
+    let b = Rgb::read(actual);
+    if a == b {
+        return Ok(());
+    }
+    fs::create_dir_all(failed).unwrap();
+    fs::copy(expected, failed.join("expected.png")).unwrap();
+    fs::copy(actual, failed.join("actual.png")).unwrap();
+    if (a.width, a.height) != (b.width, b.height) {
+        let strip: Vec<_> = (0..(a.width * a.height))
+            .flat_map(|_| [255, 0, 255])
+            .collect();
+        tramavelo::render::save(
+            &failed.join("diff.png"),
+            a.width as usize,
+            a.height as usize,
+            &strip,
+        )
+        .unwrap();
+        return Err(format!(
+            "dimensions {}x{} vs {}x{}; diff is magenta because images do not align; artifacts {}",
+            a.width,
+            a.height,
+            b.width,
+            b.height,
+            failed.display()
+        ));
+    }
+    let mut changed = 0;
+    let mut max_delta = 0;
+    let heat: Vec<_> = a
+        .data
+        .chunks_exact(3)
+        .zip(b.data.chunks_exact(3))
+        .flat_map(|(p, q)| {
+            let delta = p.iter().zip(q).map(|(x, y)| x.abs_diff(*y)).max().unwrap();
+            changed += usize::from(delta != 0);
+            max_delta = max_delta.max(delta);
+            if delta != 0 {
+                [255, 255 - delta.saturating_mul(4), 255]
+            } else {
+                [0, 0, 0]
+            }
+        })
+        .collect();
+    tramavelo::render::save(
+        &failed.join("diff.png"),
+        a.width as usize,
+        a.height as usize,
+        &heat,
+    )
+    .unwrap();
+    Err(format!(
+        "{changed} changed pixels, max channel delta {max_delta}; artifacts {}",
+        failed.display()
+    ))
+}
+
+fn supported(backend: &str) -> bool {
+    if backend == "reference" {
+        return true;
+    }
+    #[cfg(target_arch = "x86_64")]
+    {
+        match backend {
+            "avx2" => std::arch::is_x86_feature_detected!("avx2"),
+            "avx512" => {
+                std::arch::is_x86_feature_detected!("avx512f")
+                    && std::arch::is_x86_feature_detected!("avx512dq")
+            }
+            _ => false,
+        }
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    {
+        false
+    }
+}
+
+fn goldens(backend: &str) {
+    assert!(
+        supported(backend),
+        "backend {backend} unavailable; do not explicitly select this test on unsupported hardware"
+    );
+    let root = fixture_root();
+    let m = manifest(&root);
+    let work = scratch(backend);
+    let mut errors = Vec::new();
+    let mut images = BTreeMap::new();
+    for case in m["cases"].as_array().unwrap() {
+        let id = case["id"].as_str().unwrap();
+        let seconds = case["seconds"].as_f64().unwrap();
+        let golden = case["golden"].as_str().unwrap_or(id);
+        let expected = root.join("expected").join(format!("{golden}.png"));
+        let actual = work.join(format!("{id}.png"));
+        let failure = work.join(id);
+        let output = Command::new(BIN)
+            .current_dir(&root)
+            .arg("render")
+            .arg(root.join("scenes").join(case["scene"].as_str().unwrap()))
+            .args(args(&m["common_args"]))
+            .args(args(&case["args"]))
+            .args(["--backend", backend, "--profile", "--overwrite", "--output"])
+            .arg(&actual)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let tag = format!("{id} @ {seconds}s ({backend})");
+        if !output.status.success() {
+            fs::create_dir_all(&failure).unwrap();
+            fs::copy(&expected, failure.join("expected.png")).unwrap();
+            fs::write(failure.join("render.stderr.txt"), &output.stderr).unwrap();
+            errors.push(format!("{tag}: render failed: {stderr}"));
+            continue;
+        }
+        let json: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            json["timings"][0]["sample_time"].as_f64(),
+            Some(seconds),
+            "{tag}"
+        );
+        assert_eq!(json["backend_requested"], backend, "{tag}");
+        let effective = stderr
+            .lines()
+            .find(|x| x.starts_with("profile_backend "))
+            .unwrap_or("profile backend missing");
+        println!("{tag}: {effective}");
+        if backend == "reference" {
+            assert!(
+                effective.contains("visibility=scalar shading=scalar"),
+                "{tag}: {effective}"
+            );
+        } else if matches!(id, "shadow-cast" | "normals-uv" | "alpha-mask") {
+            assert!(
+                effective.contains(&format!("shading={backend}_")),
+                "{tag}: silently fell back: {effective}"
+            );
+        }
+        match compare(&expected, &actual, &failure) {
+            Ok(()) => {
+                images.insert(id, Rgb::read(&actual));
+            }
+            Err(error) => errors.push(format!("{tag}: {error}")),
+        }
+    }
+    assert!(
+        errors.is_empty(),
+        "{}\n{}",
+        work.display(),
+        errors.join("\n")
+    );
+    assert_eq!(
+        images["shadow-lit-only"],
+        images["shadow-per-light-disabled"]
+    );
+    assert_ne!(
+        images["shadow-lit-only"].pixel(60, 60),
+        images["shadow-cast"].pixel(60, 60)
+    );
+    assert_eq!(
+        images["shadow-lit-only"].pixel(20, 20),
+        images["shadow-cast"].pixel(20, 20)
+    );
+    let depth = &images["depth-clipping"];
+    let [r, g, b] = depth.pixel(42, 48);
+    assert!(r > g && r > b, "middle red occluder must be visible");
+    let [r, g, b] = depth.pixel(18, 39);
+    assert!(g > r && g > b, "near-clipped triangle must survive");
+    let [r, g, b] = depth.pixel(20, 66);
+    assert!(b > r && b > g, "far-clipped triangle must survive");
+    assert_eq!(images["skin-mid"], images["skin-mid-repeat"]);
+    assert_ne!(images["skin-start"], images["skin-mid"]);
+    assert_ne!(images["skin-mid"], images["skin-end"]);
+    assert_ne!(images["skin-start"], images["skin-end"]);
+    fs::remove_dir_all(work).unwrap();
+}
+
+#[test]
+fn scalar_matches_golden() {
+    goldens("reference");
+}
+#[test]
+#[ignore = "requires AVX2; CI runs explicitly on capable hosts"]
+fn avx2_matches_golden() {
+    goldens("avx2");
+}
+#[test]
+#[ignore = "requires AVX-512F/DQ; CI runs explicitly on capable hosts"]
+fn avx512_matches_golden() {
+    goldens("avx512");
+}
+
+#[test]
+fn blend_is_rejected_with_clear_diagnostic() {
+    let root = fixture_root();
+    let m = manifest(&root);
+    let entry = &m["rejected"];
+    let asset = root.join("scenes").join(entry["scene"].as_str().unwrap());
+    let expected = entry["validate_diagnostic"].as_str().unwrap();
+    let validate = Command::new(BIN)
+        .arg("validate")
+        .arg(&asset)
+        .output()
+        .unwrap();
+    assert!(!validate.status.success());
+    assert!(String::from_utf8_lossy(&validate.stderr).contains(expected));
+    let work = scratch("reject-blend");
+    let dest = work.join("unexpected.png");
+    let render = Command::new(BIN)
+        .arg("render")
+        .arg(&asset)
+        .args(args(&m["common_args"]))
+        .args(["--rest", "--backend", "reference", "--output"])
+        .arg(&dest)
+        .output()
+        .unwrap();
+    assert!(!render.status.success());
+    assert!(
+        String::from_utf8_lossy(&render.stderr)
+            .contains(entry["render_diagnostic"].as_str().unwrap()),
+        "{}",
+        String::from_utf8_lossy(&render.stderr)
+    );
+    assert!(!dest.exists());
+    fs::remove_dir_all(work).unwrap();
+}
+
+#[test]
+fn changed_pixel_fails_and_writes_diff() {
+    let work = scratch("check-mismatch");
+    let expected = work.join("a.png");
+    let actual = work.join("b.png");
+    let failed = work.join("failure");
+    tramavelo::render::save(&expected, 2, 1, &[5, 20, 90, 0, 0, 0]).unwrap();
+    tramavelo::render::save(&actual, 2, 1, &[6, 20, 90, 0, 0, 0]).unwrap();
+    let error = compare(&expected, &actual, &failed).unwrap_err();
+    assert!(error.contains("1 changed pixels, max channel delta 1"));
+    assert_eq!(
+        Rgb::read(&failed.join("expected.png")).pixel(0, 0),
+        [5, 20, 90]
+    );
+    assert_eq!(
+        Rgb::read(&failed.join("actual.png")).pixel(0, 0),
+        [6, 20, 90]
+    );
+    assert_eq!(
+        Rgb::read(&failed.join("diff.png")).pixel(0, 0),
+        [255, 251, 255]
+    );
+    assert_eq!(Rgb::read(&failed.join("diff.png")).pixel(1, 0), [0, 0, 0]);
+    fs::remove_dir_all(work).unwrap();
+}

@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "reference_revision": "1ec0eb4584f216c65342794b6e52fff14c8ed288",
+  "reference_build": "Portable cargo +stable build --release --locked, rustc 1.101.0, Linux x86_64",
+  "command": "tramavelo render {scene} {common_args} {case_args} --backend {backend} --output {png}",
+  "comparison": "Exact decoded 8-bit RGB; no platform or backend exceptions",
+  "color": "Built-in neutral film curve and sRGB output, exposure 1. No external LUT.",
+  "common_args": [
+    "--size",
+    "80x80",
+    "--camera",
+    "GoldenCamera",
+    "--fps",
+    "4",
+    "--quality",
+    "max",
+    "--exposure",
+    "1",
+    "--threads",
+    "1",
+    "--jobs",
+    "1",
+    "--format",
+    "json"
+  ],
+  "cases": [
+    {
+      "id": "depth-clipping",
+      "scene": "depth-clipping.glb",
+      "seconds": 0,
+      "args": [
+        "--rest",
+        "--frame",
+        "0",
+        "--shadows",
+        "0"
+      ]
+    },
+    {
+      "id": "shadow-lit-only",
+      "scene": "shadow.glb",
+      "seconds": 0,
+      "args": [
+        "--rest",
+        "--frame",
+        "0",
+        "--shadows",
+        "0",
+        "--lighting",
+        "scenes/key.lights.json"
+      ]
+    },
+    {
+      "id": "shadow-cast",
+      "scene": "shadow.glb",
+      "seconds": 0,
+      "args": [
+        "--rest",
+        "--frame",
+        "0",
+        "--shadows",
+        "4",
+        "--lighting",
+        "scenes/key.lights.json"
+      ]
+    },
+    {
+      "id": "shadow-per-light-disabled",
+      "golden": "shadow-lit-only",
+      "scene": "shadow.glb",
+      "seconds": 0,
+      "args": [
+        "--rest",
+        "--frame",
+        "0",
+        "--shadows",
+        "4",
+        "--lighting",
+        "scenes/key-shadowless.lights.json"
+      ]
+    },
+    {
+      "id": "normals-uv",
+      "scene": "normals-uv.glb",
+      "seconds": 0,
+      "args": [
+        "--rest",
+        "--frame",
+        "0",
+        "--shadows",
+        "0",
+        "--lighting",
+        "scenes/key.lights.json"
+      ]
+    },
+    {
+      "id": "alpha-mask",
+      "scene": "alpha-mask.glb",
+      "seconds": 0,
+      "args": [
+        "--rest",
+        "--frame",
+        "0",
+        "--shadows",
+        "0",
+        "--lighting",
+        "scenes/key.lights.json"
+      ]
+    },
+    {
+      "id": "skin-start",
+      "scene": "skinning.glb",
+      "seconds": 0,
+      "args": [
+        "--clip",
+        "Bend",
+        "--frame",
+        "0",
+        "--shadows",
+        "0"
+      ]
+    },
+    {
+      "id": "skin-mid",
+      "scene": "skinning.glb",
+      "seconds": 0.5,
+      "args": [
+        "--clip",
+        "Bend",
+        "--frame",
+        "2",
+        "--shadows",
+        "0"
+      ]
+    },
+    {
+      "id": "skin-end",
+      "scene": "skinning.glb",
+      "seconds": 1,
+      "args": [
+        "--clip",
+        "Bend",
+        "--frame",
+        "4",
+        "--shadows",
+        "0"
+      ]
+    },
+    {
+      "id": "skin-mid-repeat",
+      "scene": "skinning.glb",
+      "seconds": 0.5,
+      "args": [
+        "--clip",
+        "Bend",
+        "--frame",
+        "2",
+        "--shadows",
+        "0"
+      ],
+      "golden": "skin-mid"
+    }
+  ],
+  "rejected": {
+    "scene": "alpha-blend-unsupported.glb",
+    "validate_diagnostic": "BLEND material not supported",
+    "render_diagnostic": "alpha blending not yet rendered"
+  }
+}

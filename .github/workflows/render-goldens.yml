@@ -1,0 +1,27 @@
+name: Render goldens
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  exact-rgb:
+    runs-on: ubuntu-latest
+    env:
+      RUST_TOOLCHAIN: '1.89.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.89.0
+        run: rustup toolchain install 1.89.0 --profile minimal --no-self-update
+      - name: Check scalar and available SIMD backends
+        env:
+          TRAMAVELO_GOLDEN_ARTIFACTS: ${{ runner.temp }}/tramavelo-render-goldens
+        run: bash tests/golden/run-linux-ci.sh
+      - name: Preserve expected, actual, and diff images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tramavelo-render-golden-failures
+          path: ${{ runner.temp }}/tramavelo-render-goldens
+          if-no-files-found: ignore
