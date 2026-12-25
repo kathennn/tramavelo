@@ -81,9 +81,11 @@ Synthetic benchmark and test scenes, plus a contributed showcase.
 
 ### Kinetic sculpture by Manus AI
 
-[<img src="docs/media/kinetic-sculpture-manus.jpg" alt="A kinetic sculpture with neon-lit rings and moving arms, rendered with Tramavelo" width="320">](docs/media/kinetic-sculpture-manus.mp4?raw=true)
+https://github.com/user-attachments/assets/510b6564-d656-4e24-9daf-f52480d83c9e
 
-[Watch the video (16 s, MP4)](docs/media/kinetic-sculpture-manus.mp4?raw=true). Made by Manus AI with Blender and Tramavelo.
+[Download the repository MP4 (16 s)](docs/media/kinetic-sculpture-manus.mp4?raw=true) · [Reported sandbox timings](docs/sandbox-timings.md#manus-ai-kinetic-sculpture)
+
+Made by Manus AI with Blender and Tramavelo.
 
 ### Motion Stage Textured
 
