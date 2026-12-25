@@ -17,6 +17,8 @@ Try `portrait-2d.json` for an all-2D edit or `portrait-3d.json` for a 3D beacon,
 
 `--safe-area LEFT,TOP,RIGHT,BOTTOM` takes percentages of the picture. The dashed rectangle is a visual guide, not a guarantee about a social platform's interface. It never enters final PNGs or exports. To compare placement, open a checkpoint and its numbered final frame side by side. The portrait case has six named checkpoints: first frame (0), first reveal (4), first cut (13), second caption group (15), second cut (25) and final card (31). Some are off the lower-rate playback grid. Checkpoint JSON is an array of `{"name":"first reveal","frame":4}` entries on the original project clock; each requires a unique name and a frame inside the selected range. The integration test compares checkpoint pixels against the same final frame resized to the review canvas, with differences confined to the guides. It also compares the cropped WAV sample-for-sample with the original mix and tests cut/caption timing on a non-divisor rate.
 
+![Four synthetic portrait checkpoints above their corresponding final frames. Dashed safe-area guides are visible only in the top row.](media/draft/portrait-checkpoints.png)
+
 ### Short ranges and standalone scenes
 
 ```sh
