@@ -712,7 +712,7 @@ mod tests {
     #[test]
     fn aac_edits_keep_cues_and_stereo_separate() -> R<()> {
         use std::f32::consts::TAU;
-        let dir = crate::cli::timeline::Scratch::new(&std::env::temp_dir())?;
+        let dir = crate::cli::Scratch::new(&std::env::temp_dir(), "native-media")?;
         for (rate, channels, frames, bits) in [
             (48_000, 2, 16, 24),
             (44_100, 2, 30, 32),
@@ -788,7 +788,7 @@ mod tests {
 
     #[test]
     fn portrait_av_fixture() -> R<()> {
-        let dir = crate::cli::timeline::Scratch::new(&std::env::temp_dir())?;
+        let dir = crate::cli::Scratch::new(&std::env::temp_dir(), "native-media")?;
         let dir = std::env::var_os("TRAMAVELO_MEDIA_FIXTURE_DIR")
             .map(std::path::PathBuf::from)
             .unwrap_or_else(|| dir.0.clone());

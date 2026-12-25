@@ -14,7 +14,7 @@ include = ["/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/src/**", "/
 [features]
 default = []
 gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
-native-media = ["dep:hound", "dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-format", "dep:rff-format-mp4", "dep:rusty_aac"]
+native-media = ["dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-format", "dep:rff-format-mp4", "dep:rusty_aac"]
 
 [dependencies]
 gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }
@@ -30,7 +30,8 @@ pollster = { version = "0.4", optional = true }
 wgpu = { version = "26.0.1", default-features = false, features = ["std", "vulkan", "wgsl"], optional = true }
 tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
 fontdue = "0.9.3"
-hound = { version = "=3.5.1", optional = true }
+hound = "=3.5.1"
+ebur128 = "=0.1.11"
 rff-core = { version = "=0.9.15", optional = true }
 rff-codec = { version = "=0.9.15", optional = true }
 rff-codec-h264 = { version = "=0.3.39", features = ["asm"], optional = true }
