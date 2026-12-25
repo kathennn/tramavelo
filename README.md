@@ -127,6 +127,12 @@ A 40.3-second portrait explainer **generated with Blender and Tramavelo v0.3.0**
 
 https://github.com/user-attachments/assets/adad59ed-595c-4d9e-bc86-f2348ce55f52
 
+### Tramavelo feature reel
+
+Originally posted on Instagram (@tramavelo). The feature-demo frames were rendered with Tramavelo; the edit and added text were made separately. The desktop editor shown is a design mockup, not a released app.
+
+[Full video gallery](docs/media/README.md#tramavelo-feature-reel).
+
 ### Other examples
 
 **[Orbital Relay](examples/orbital-relay.glb):** nested rotating copper rings around a blue core.
