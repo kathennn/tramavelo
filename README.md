@@ -77,7 +77,13 @@ Tramavelo and Mitsuba figures are medians of three runs; Cycles is one run. This
 
 ## Render gallery
 
-These are original synthetic scenes, rendered for the benchmarks and regression tests.
+Synthetic benchmark and test scenes, plus a contributed showcase.
+
+### Kinetic sculpture by Manus AI
+
+[<img src="docs/media/kinetic-sculpture-manus.jpg" alt="A kinetic sculpture with neon-lit rings and moving arms, rendered with Tramavelo" width="320">](docs/media/kinetic-sculpture-manus.mp4?raw=true)
+
+[Watch the video (16 s, MP4)](docs/media/kinetic-sculpture-manus.mp4?raw=true). Made by Manus AI with Blender and Tramavelo.
 
 ### Motion Stage Textured
 
