@@ -257,3 +257,118 @@ fn shadowless_area_is_still_luminous_and_modes_agree() {
         }
     }
 }
+
+#[test]
+fn quality_presets_report_requested_and_effective_settings() {
+    use serde_json::Value;
+    let t = Temp::new("presets");
+    let scene = "tests/golden/scenes/depth-clipping.glb";
+    let path = t.0.join("preset.png");
+    let out = path.to_str().unwrap();
+    let render = |extra: &[&str]| {
+        let mut a = vec![
+            "render",
+            scene,
+            "--camera",
+            "GoldenCamera",
+            "--size",
+            "80x80",
+            "--threads",
+            "1",
+            "--format",
+            "json",
+            "--output",
+            out,
+            "--overwrite",
+        ];
+        a.extend(extra);
+        let x = run(&a);
+        assert!(x.status.success(), "{}", String::from_utf8_lossy(&x.stderr));
+        let d: Value = serde_json::from_slice(&x.stdout).unwrap();
+        (d, fs::read(&path).unwrap())
+    };
+    let (def, def_png) = render(&[]);
+    assert_eq!(def["quality"], "max");
+    assert_eq!(def["coverage_samples"], 25);
+    assert_eq!(def["shadow_setting"], 2);
+    assert_eq!(def_png, render(&["--quality", "max"]).1);
+    let (preview, pre_png) = render(&["--quality", "preview"]);
+    assert_eq!(preview["coverage_samples"], 4);
+    assert_eq!(preview["shadow_setting"], 2);
+    let (balanced, bal_png) = render(&["--quality", "balanced"]);
+    assert_eq!(balanced["coverage_samples"], 9);
+    assert_eq!(balanced["shadow_setting"], 2);
+    assert_ne!(bal_png, pre_png);
+    assert_ne!(bal_png, def_png);
+    let (custom, custom_png) = render(&[
+        "--quality",
+        "custom",
+        "--coverage-samples",
+        "9",
+        "--shadows",
+        "0",
+    ]);
+    assert_eq!(custom["quality"], "custom");
+    assert_eq!(custom["coverage_samples"], 9);
+    assert_eq!(custom["shadow_setting"], 0);
+    assert_eq!(bal_png, custom_png); // The fixture has no shadow-casting area lights.
+    let (over, over_png) = render(&["--quality", "preview", "--coverage-samples", "25"]);
+    assert_eq!(over["quality"], "preview");
+    assert_eq!(over["coverage_samples"], 25);
+    assert_eq!(over_png, def_png);
+    let x = run(&[
+        "bench",
+        scene,
+        "--camera",
+        "GoldenCamera",
+        "--size",
+        "80x80",
+        "--threads",
+        "1",
+        "--rest",
+        "--frame",
+        "0",
+        "--quality",
+        "balanced",
+        "--warmup",
+        "0",
+        "--repeat",
+        "1",
+    ]);
+    assert!(x.status.success(), "{}", String::from_utf8_lossy(&x.stderr));
+    assert!(String::from_utf8_lossy(&x.stdout).contains(
+        "quality=balanced coverage_samples=9 shadow_setting=2 backend_requested=reference"
+    ));
+}
+
+#[test]
+fn invalid_quality_combinations_explain_the_error() {
+    for (flags, expected) in [
+        (
+            &["--quality", "custom"][..],
+            "--quality custom requires --coverage-samples",
+        ),
+        (
+            &["--coverage-samples", "16"][..],
+            "--coverage-samples must be 4, 9 or 25",
+        ),
+        (
+            &["--quality", "balanced", "--backend", "avx2"][..],
+            "SIMD backends require 25 coverage samples",
+        ),
+        (
+            &["--quality", "fast"][..],
+            "--quality must be preview, balanced, max or custom",
+        ),
+    ] {
+        let mut args = vec!["bench", FIX, "--size", "80x80", "--threads", "1"];
+        args.extend(flags);
+        let x = run(&args);
+        assert!(!x.status.success());
+        assert!(
+            String::from_utf8_lossy(&x.stderr).contains(expected),
+            "{}",
+            String::from_utf8_lossy(&x.stderr)
+        );
+    }
+}

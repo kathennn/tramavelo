@@ -5,12 +5,27 @@
 - Materials: opaque and alpha-mask, base colors and glTF texture samplers, metallic/roughness, occlusion, emissive, and tangent-space normals. Check the export visually. Rendering does not promise feature-for-feature or color parity with Cycles.
 - Out of scope: orthographic rendering, morph targets, Draco/Meshopt, volumes, motion blur, path-traced indirect light and arbitrary Blender shader nodes. Export physically based materials and bake unsupported nodes where appropriate.
 - Output: sRGB PNG; optional H.264 MP4 via `tramavelo video` and FFmpeg/libx264. Optional `--audio` and `--subtitles` are FFmpeg inputs. A timed sequence has no audio unless supplied.
-- `--quality preview` uses 4 coverage samples; `--quality max` uses 25. Interior hits of the same triangle share one shade evaluation at their mean. This is not path-tracing spp. `--shadows` sets the shadow sampling configuration (0 to disable; default 2). The reference and SIMD modes preserve the defined coverage settings.
+- `--quality` controls coverage sampling. The earlier `preview` and default `max` settings are unchanged; see [Render quality](#render-quality).
 - Explicit selections: a camera/clip can be selected by name or numeric index. If there is more than one candidate, select it explicitly. `--rest` disables animation. A JSON `--timeline` can provide an array of animation sample times in seconds. Output stays at the given FPS.
 - Diagnostics: `inspect` reports what the loader sees; `validate` checks supported structure and pose samples but cannot promise every animation time or material will look right. `validate --asset-only` does not require a camera. `bench` renders without writing images, reports warmups and work time, and accepts `--format json`. `--progress jsonl` streams per-frame data to stderr during rendering; `--profile` adds internal phase timing.
 - Input budgets: GLB at most 256 MiB; up to 8,192 nodes and meshes, 128 clips and embedded images, 2M source vertices, 3M source triangles, 64 MP total embedded images and 8,192 pixels maximum per image edge. The render limits output to 8.3M pixels, at most 10,000 frames per invocation and 4 frames in flight. Large scenes can still consume significant memory, especially with instancing.
 
-### Material transparency
+## Render quality
+
+| Preset | Coverage per pixel | Default shadow setting | When to use it |
+| --- | ---: | ---: | --- |
+| `preview` | 4 (2×2) | 2 | Checking camera, framing, timing or major lighting changes. Thin edges can shimmer or look jagged. |
+| `balanced` | 9 (3×3) | 2 | Reviewing motion or materials with smoother edges than `preview`, without paying for 25 coverage samples. |
+| `max` (default) | 25 (5×5) | 2 | Final raster output or checks that require the existing 25-sample coverage. |
+| `custom` | Set with required `--coverage-samples` with `4`, `9` or `25` | 2 | Setting the coverage count explicitly, optionally with a different shadow setting. |
+
+`--coverage-samples` overrides any named preset. `--shadows 0..4` overrides its shadow setting. `0` disables area-light visibility tests; `1` makes one shadow map per shadow-casting area light; settings `2` to `4` increase the map count only for warm, upward-facing area lights (blue channel below 0.18 and positive world-space Z direction). Other casting area lights still use one. A per-light `casts_shadow: false` is respected at every setting.
+
+Coverage finds visible surfaces at subpixel positions. The renderer can shade a pixel interior once when all samples hit the same triangle; coverage samples are not independent path-tracing samples. Changing coverage can change the appearance of edges, thin geometry, alpha details and highlights. Presets do not change output resolution, textures, material models, exposure, FPS or the camera. AVX2 and AVX-512 currently require effective coverage 25; use `reference` for 4 or 9.
+
+Render and bench print the requested `quality` and effective `coverage_samples` and `shadow_setting` in both text and `--format json`. `backend_requested` is the requested backend, not a guarantee of SIMD shading. Use `--profile` to see the actual visibility and shading paths on stderr. Use [the matched preset benchmark](benchmarks/quality-presets/README.md) to see examples; these intentional pixel differences are separate from performance changes tested against identical RGB.
+
+## Material transparency
 
 `OPAQUE` and `MASK` write depth as before. `BLEND` uses base-color factor alpha, vertex-color alpha and base-color texture alpha multiplied together. It keeps only fragments in front of the nearest opaque or mask sample, composites them back-to-front at each coverage sample in linear light, then averages samples and applies the display transform. Output is an RGB PNG flattened over the existing background, not a transparent PNG. The per-sample order handles intersecting layers without sorting entire objects. An opaque sample wins depth ties (including a small floating-point tolerance); at identical transparent depth, the later traversed triangle composites on top. Shared triangle edges have a single owner.
 

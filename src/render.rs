@@ -18,16 +18,32 @@ const OFFSETS: [Vec2; 4] = [
     Vec2::new(0.25, 0.75),
     Vec2::new(0.75, 0.75),
 ];
-const fn offsets25() -> [Vec2; 25] {
-    let mut a = [Vec2::ZERO; 25];
+const fn grid_offsets<const N: usize>(side: usize) -> [Vec2; N] {
+    let mut a = [Vec2::ZERO; N];
     let mut i = 0;
-    while i < 25 {
-        a[i] = Vec2::new(((i % 5) as f32 + 0.5) / 5., ((i / 5) as f32 + 0.5) / 5.);
+    while i < N {
+        a[i] = Vec2::new(
+            ((i % side) as f32 + 0.5) / side as f32,
+            ((i / side) as f32 + 0.5) / side as f32,
+        );
         i += 1;
     }
     a
 }
-const OFFSETS25: [Vec2; 25] = offsets25();
+const OFFSET_CENTER: [Vec2; 1] = [Vec2::splat(0.5)];
+const OFFSETS9: [Vec2; 9] = grid_offsets(3);
+const OFFSETS25: [Vec2; 25] = grid_offsets(5);
+
+fn coverage_offsets<const N: usize>() -> &'static [Vec2; N] {
+    let offsets: &[Vec2] = match N {
+        1 => &OFFSET_CENTER,
+        4 => &OFFSETS,
+        9 => &OFFSETS9,
+        25 => &OFFSETS25,
+        _ => unreachable!("unsupported coverage grid"),
+    };
+    offsets.try_into().expect("coverage grid has N samples")
+}
 #[derive(Clone, Copy)]
 struct View {
     world: Mat4,
@@ -772,13 +788,7 @@ fn tile_vis<const N: usize>(
 ) -> Vec<Hit> {
     let (x0, y0, w, h) = tile_box(tile, view.w, view.h);
     let mut hits = vec![Hit::default(); w * h * N];
-    let jitters: &[Vec2] = if N == 1 {
-        &[Vec2::splat(0.5)]
-    } else if N == 25 {
-        &OFFSETS25
-    } else {
-        &OFFSETS
-    };
+    let jitters = coverage_offsets::<N>();
     for &id in ids {
         let tri = &tris[id];
         let [a, b, c] = tri.pos;
@@ -1470,6 +1480,26 @@ pub fn frame_with_look(
             exposure,
             reference,
         ),
+        (9, false) => frame_variant::<9, false>(
+            asset,
+            pose,
+            areas,
+            w,
+            h,
+            shadow_samples,
+            exposure,
+            reference,
+        ),
+        (9, true) => frame_variant::<9, true>(
+            asset,
+            pose,
+            areas,
+            w,
+            h,
+            shadow_samples,
+            exposure,
+            reference,
+        ),
         (25, false) => frame_variant::<25, false>(
             asset,
             pose,
@@ -1490,7 +1520,7 @@ pub fn frame_with_look(
             exposure,
             reference,
         ),
-        _ => Err("supported coverage counts: 4 or 25".into()),
+        _ => Err("supported coverage counts: 4, 9 or 25".into()),
     }
 }
 fn frame_variant<const N: usize, const FAST: bool>(
@@ -1656,7 +1686,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
                 } else if let Some(c) = &batched {
                     c[pixel]
                 } else if s[0].inv > 0. && s.iter().all(|r| r.inv > 0. && r.id == s[0].id) {
-                    // Interior color is shaded at the mean of the four covered subsamples once.
+                    // Interior color is shaded at the mean of the covered subsamples once.
                     let tr = &tris[s[0].id as usize];
                     let mut u = 0.;
                     let mut v = 0.;

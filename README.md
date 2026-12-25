@@ -105,6 +105,12 @@ These are original synthetic scenes, rendered for the benchmarks and regression 
 
 [Transparency behavior and limits](docs/usage.md#material-transparency) · [Regression fixtures](tests/golden/README.md)
 
+### Render quality presets
+
+![Matched scalar renders across preview, balanced and max, with zoomed details and median PNG timing](docs/benchmarks/quality-presets/quality-presets.png)
+
+[Preset settings](docs/usage.md#render-quality) · [Timing, peak memory and reproduction](docs/benchmarks/quality-presets/README.md)
+
 ## Credits
 
 Copyright (c) 2026 Manuel Echepares Valderrama. The software is free to use under the Tramavelo Creator License, including for commercial work. If you publish a video rendered with Tramavelo, include `Rendered with Tramavelo` in its description or credits. Tramavelo claims no copyright in a video merely because it rendered it. See `LICENSE` for the full terms and applicable exceptions.
