@@ -9,7 +9,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Instant,
 };
-use tramavelo::{render, Asset, Pose, Projection};
+use tramavelo::{compatibility::Report, render, Asset, Pose, Projection};
 type R<T> = Result<T, Box<dyn Error>>;
 type WorkerResult<T> = std::result::Result<T, String>;
 const HELP: &str = "Tramavelo, a CPU GLB renderer
@@ -178,63 +178,14 @@ pub fn run(a: &[String]) -> R<()> {
         }
     }
     let is_json = o.json()?;
+    if matches!(cmd, "inspect" | "validate") {
+        return report_compatibility(cmd, path, &o, is_json);
+    }
     let start = Instant::now();
     let asset = Asset::read(path)?;
     let decode_ms = ms(start);
     let eps = asset.pose(None, 0.)?;
     let clips: Vec<_> = asset.clips().collect();
-    if cmd == "inspect" || cmd == "validate" {
-        if cmd == "validate" {
-            if asset
-                .materials
-                .iter()
-                .any(|m| matches!(m.alpha, tramavelo::Alpha::Blend))
-            {
-                return Err("BLEND material not supported".into());
-            }
-            if !o.has("asset-only") {
-                select_camera(&eps, o.get("camera"))?;
-            }
-            let (_, _) = prepare_lights(&o)?;
-            if o.has("clip") || o.has("rest") {
-                let clip = choose_clip(&clips, &o)?;
-                let t = clip.map(|i| clips[i].1).unwrap_or(0.);
-                let _ = asset.pose(clip, t)?;
-            } else {
-                for (i, (_, lo, hi)) in clips.iter().enumerate() {
-                    for t in [*lo, (*lo + *hi) * 0.5, *hi] {
-                        let _ = asset.pose(Some(i), t)?;
-                    }
-                }
-            }
-        }
-        let cams:Vec<_>=eps.cameras.iter().enumerate().map(|(i,(n,c,_))|json!({"index":i,"name":n,"projection":match c {Projection::Perspective{..}=>"perspective",Projection::Orthographic{..}=>"orthographic"}})).collect();
-        let anims: Vec<_> = clips
-            .iter()
-            .enumerate()
-            .map(|(i, (n, lo, hi))| json!({"index":i,"name":n,"start":lo,"end":hi}))
-            .collect();
-        let triangles: usize = eps
-            .instances
-            .iter()
-            .flat_map(|m| m.primitives.iter())
-            .map(|p| p.indices.len() / 3)
-            .sum();
-        if is_json {
-            println!(
-                "{}",
-                json!({"command":cmd,"asset":path,"ok":true,"decode_ms":decode_ms,"triangles":triangles,"summary":asset.summary(),"cameras":cams,"clips":anims})
-            );
-        } else {
-            println!(
-                "{cmd}: {}\n{} triangles; decode {:.2} ms",
-                asset.summary(),
-                triangles,
-                decode_ms
-            );
-        }
-        return Ok(());
-    }
     let cam = select_camera(&eps, o.get("camera"))?;
     let camera = eps.cameras[cam].0.clone();
     let clip = choose_clip(&clips, &o)?;
@@ -469,6 +420,164 @@ pub fn run(a: &[String]) -> R<()> {
 fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1000.
 }
+fn report_compatibility(cmd: &str, path: &Path, o: &Opt<'_>, is_json: bool) -> R<()> {
+    let start = Instant::now();
+    let mut report = Report::inspect(path, !o.has("asset-only"));
+    let (mut cameras, mut clips) = (Vec::new(), Vec::new());
+    let mut triangles = None;
+    let mut summary = None;
+    let mut decode_ms = None;
+    if report.blocking_message().is_none() {
+        let decode_start = Instant::now();
+        match report.read_asset() {
+            Err(error) => report.block("import_failed", "", None, &error.to_string(),
+                "Check exporter settings and the loader message; export embedded triangle meshes with supported materials."),
+            Ok(asset) => {
+                decode_ms = Some(ms(decode_start));
+                summary = Some(asset.summary());
+                let tracks: Vec<_> = asset.clips().collect();
+                clips = tracks.iter().enumerate().map(|(index,(name,lo,hi))|
+                    json!({"index":index,"name":name,"start":lo,"end":hi})).collect();
+                match asset.pose(None,0.) {
+                    Err(error) => report.block("rest_pose_failed", "/nodes", None, &error.to_string(),
+                        "Check node transforms and skin binds in the exported rest pose."),
+                    Ok(rest) => {
+                        cameras = rest.cameras.iter().enumerate().map(|(index,(name,projection,_))|
+                            json!({"index":index,"name":name,"projection":match projection {
+                                Projection::Perspective{..}=>"perspective",Projection::Orthographic{..}=>"orthographic"
+                            }})).collect();
+                        triangles = Some(rest.instances.iter().flat_map(|m|m.primitives.iter())
+                            .map(|p|p.indices.len()/3).sum::<usize>());
+                        if cmd == "validate" {
+                            if !o.has("asset-only") {
+                                if let Err(error) = select_camera(&rest,o.get("camera")) {
+                                    report.block("camera_selection", "/cameras", o.get("camera"), &error.to_string(),
+                                        "Choose one exported perspective camera with --camera NAME or an index from inspect.");
+                                }
+                            }
+                            if let Err(error) = prepare_lights(o) {
+                                report.block("lighting_settings", "", None, &error.to_string(),
+                                    "Check the area-light manifest, matching reference settings and LUT flags.");
+                            }
+                            match validation_times(&tracks,o) {
+                                Err(error) => report.block("clip_selection", "/animations", o.get("clip"), &error.to_string(),
+                                    "Use a clip name or index from inspect, or use --rest by itself."),
+                                Ok(samples) => for (clip,t) in samples {
+                                    if let Err(error) = asset.pose(clip,t) {
+                                        let location = clip.map(|i| format!("/animations/{i}")).unwrap_or_else(||"/nodes".into());
+                                        report.block("pose_failed", &location, clip.map(|i|tracks[i].0), &format!("Pose at {t}s: {error}"),
+                                            "Check the rig and transforms at this time, then bake or re-export the relevant clip.");
+                                    }
+                                },
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let ok = report.blocking_message().is_none();
+    if is_json {
+        println!(
+            "{}",
+            json!({"command":cmd,"asset":path,"ok":ok,"decode_ms":decode_ms,"triangles":triangles,
+            "summary":summary,"cameras":cameras,"clips":clips,"inventory":report.inventory,
+            "diagnostics":report.notes,"omitted_diagnostics":report.omitted_notes,
+            "compatibility_schema":1,"report_ms":ms(start)})
+        );
+    } else {
+        println!(
+            "{cmd}: {}",
+            if ok {
+                "checks passed"
+            } else {
+                "blocking checks failed"
+            }
+        );
+        if let Some(summary) = &summary {
+            println!("{summary}");
+        }
+        if let Some(count) = triangles {
+            println!("{count} rendered-scene triangles (rest pose)");
+        }
+        for group in [
+            "scenes",
+            "nodes",
+            "meshes",
+            "materials",
+            "textures",
+            "images",
+            "lights",
+            "cameras",
+            "animations",
+            "skins",
+        ] {
+            let data = &report.inventory[group];
+            if let Some(count) = data["count"].as_u64() {
+                println!(
+                    "{group}: {count}{}",
+                    if data["entries_truncated"] == true {
+                        " (first 128 shown)"
+                    } else {
+                        ""
+                    }
+                );
+                if let Some(entries) = data["entries"].as_array() {
+                    for e in entries {
+                        println!("  {e}");
+                    }
+                }
+            }
+        }
+        if let Some(ext) = report.inventory["extensions"].as_array() {
+            println!("extensions: {}", report.inventory["extension_count"]);
+            for e in ext {
+                println!("  {e}");
+            }
+        }
+        for d in &report.notes {
+            let text = |k| d[k].as_str().unwrap_or("");
+            let name = if text("name").is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", text("name"))
+            };
+            println!(
+                "{} [{}] {}{}: {}. {}",
+                text("severity"),
+                text("code"),
+                text("path"),
+                name,
+                text("message"),
+                text("hint")
+            );
+        }
+        if report.omitted_notes > 0 {
+            println!("{} further diagnostics omitted", report.omitted_notes);
+        }
+        println!("No frames written. These checks do not certify lighting or every animated pose.");
+    }
+    match report.blocking_message() {
+        Some(e) => Err(e.to_owned().into()),
+        None => Ok(()),
+    }
+}
+
+fn validation_times(tracks: &[(&str, f32, f32)], o: &Opt<'_>) -> R<Vec<(Option<usize>, f32)>> {
+    if o.has("clip") || o.has("rest") {
+        let selected = choose_clip(tracks, o)?;
+        return Ok(vec![(
+            selected,
+            selected.map(|i| tracks[i].1).unwrap_or(0.),
+        )]);
+    }
+    Ok(tracks
+        .iter()
+        .enumerate()
+        .flat_map(|(i, (_, lo, hi))| [*lo, lo + (hi - lo) * 0.5, *hi].map(|time| (Some(i), time)))
+        .collect())
+}
+
 fn check_cpu(backend: &str) -> R<()> {
     let ok = match backend {
         "reference" => true,

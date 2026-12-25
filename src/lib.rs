@@ -1,3 +1,4 @@
+pub mod compatibility;
 pub mod render;
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3, Vec4};
 use gltf::{
@@ -197,23 +198,30 @@ pub struct Instance {
     pub primitives: Vec<Primitive>,
 }
 
+fn read_glb_file(path: &Path) -> Result<Vec<u8>> {
+    const MAX_FILE: u64 = 256 * 1024 * 1024;
+    let before = fs::metadata(path).map_err(|e| err(format!("{}: {e}", path.display())))?;
+    if !before.is_file() || before.len() > MAX_FILE {
+        return Err(err("input must be a regular GLB file under 256 MiB"));
+    }
+    use std::io::Read;
+    let mut file = Vec::with_capacity(before.len() as usize);
+    fs::File::open(path)
+        .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut file))
+        .map_err(|e| err(e.to_string()))?;
+    if file.len() as u64 > MAX_FILE || !file.starts_with(b"glTF") {
+        return Err(err("expected a self-contained GLB under 256 MiB"));
+    }
+    Ok(file)
+}
+
 impl Asset {
     pub fn read(path: &Path) -> Result<Self> {
-        const MAX_FILE: u64 = 256 * 1024 * 1024;
-        let before = fs::metadata(path).map_err(|e| err(format!("{}: {e}", path.display())))?;
-        if !before.is_file() || before.len() > MAX_FILE {
-            return Err(err("input must be a regular GLB file under 256 MiB"));
-        }
-        use std::io::Read;
-        let mut file = Vec::with_capacity(before.len() as usize);
-        fs::File::open(path)
-            .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut file))
-            .map_err(|e| err(e.to_string()))?;
-        if file.len() as u64 > MAX_FILE || !file.starts_with(b"glTF") {
-            return Err(err("expected a self-contained GLB under 256 MiB"));
-        }
-        preflight(&file)?;
-        let (doc, buffers, images) = gltf::import_slice(&file).map_err(|e| err(e.to_string()))?;
+        Self::from_glb(&read_glb_file(path)?)
+    }
+    fn from_glb(file: &[u8]) -> Result<Self> {
+        preflight(file)?;
+        let (doc, buffers, images) = gltf::import_slice(file).map_err(|e| err(e.to_string()))?;
         Self::from_parts(doc, buffers, images)
     }
     fn from_parts(
