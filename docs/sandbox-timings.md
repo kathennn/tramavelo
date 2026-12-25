@@ -1,6 +1,10 @@
 # Reported sandbox timings
 
-These are sandbox runs reported by the maintainer. They are observations on specific workloads, not general performance targets or controlled comparisons between machines.
+These are sandbox runs reported by the maintainer or the people who ran them. They are observations on specific workloads, not general performance targets or controlled comparisons between machines.
+
+## Instinct: AXIOM #24 production run
+
+[El tiovivo que cambiaba de sitio los escaparates](production/axiom-24/README.md) went from request to verified 30-second MP4 in **13 min 52.9 s** using a release build directly from Tramavelo `main`. The report includes the production timeline, a comparison with the previous Short, and 15 same-shot RGB controls. The two Shorts are not a controlled engine comparison.
 
 ## Muse: 15-second MP4
 
