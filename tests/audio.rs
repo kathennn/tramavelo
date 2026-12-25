@@ -67,6 +67,16 @@ impl TestDir {
         )))
         .unwrap()
     }
+    fn music(&self, config: &Value, output: &str) -> Value {
+        self.store("bed.json", config);
+        serde_json::from_slice(&ok(self.cmd(
+            &[
+                "audio", "music", "bed.json", "--output", output, "--format", "json",
+            ],
+            true,
+        )))
+        .unwrap()
+    }
     fn pcm(&self, basename: &str) -> Vec<[f64; 2]> {
         let mut reader = hound::WavReader::open(self.0.join(basename)).unwrap();
         let spec = reader.spec();
@@ -351,13 +361,56 @@ fn silent_short_mix_is_finite_and_failures_do_not_publish() {
 }
 
 #[test]
+fn music_wav_is_exact_repeatable_and_keeps_headroom() {
+    let dir = TestDir::new();
+    let mut config = json!({"schema":1,"seed":7361,"tempo_bpm":113,"length_samples":432017,
+        "intensity":100,"fade_in_samples":14000,"fade_out_samples":25000});
+    let report = dir.music(&config, "bed.wav");
+    let repeated = dir.music(&config, "repeat.wav");
+    let bytes = fs::read(dir.0.join("bed.wav")).unwrap();
+    assert_eq!(bytes, fs::read(dir.0.join("repeat.wav")).unwrap());
+    assert_eq!(report, repeated);
+    let track = dir.pcm("bed.wav");
+    assert_eq!(track.len(), 432017);
+    assert_eq!(report["samples"], track.len());
+    assert_eq!(track[0], [0.; 2]);
+    assert_eq!(track[track.len() - 1], [0.; 2]);
+    assert!(track.iter().any(|p| p[0] != p[1]));
+    let peak = track.iter().flatten().map(|x| x.abs()).fold(0., f64::max);
+    assert!(peak > 0.05 && peak <= 0.2);
+    assert!((20. * peak.log10() - report["peak_dbfs"].as_f64().unwrap()).abs() < 0.00001);
+    assert!(rms(&track, 100, 1500, 0) < rms(&track, 14000, 15400, 0) / 3.);
+    assert!(
+        rms(&track, track.len() - 1500, track.len(), 0)
+            < rms(&track, track.len() - 30000, track.len() - 28500, 0) / 3.
+    );
+    config["seed"] = json!(7362);
+    dir.music(&config, "another.wav");
+    assert_ne!(bytes, fs::read(dir.0.join("another.wav")).unwrap());
+    let run = |target| dir.cmd(&["audio", "music", "bed.json", "--output", target], true);
+    fails(run("bed.wav"), "already exists");
+    assert_eq!(bytes, fs::read(dir.0.join("bed.wav")).unwrap());
+    config["fade_out_samples"] = json!(432017);
+    dir.store("bed.json", &config);
+    fails(run("bad.wav"), "leave at least one un-faded sample");
+    assert!(!dir.0.join("bad.wav").exists());
+}
+
+#[test]
 fn one_mix_is_usable_by_the_timeline() {
     let dir = TestDir::new();
     dir.wav("note.wav", 44100, 44100, 1, |i, _| {
         0.15 * (TAU * 1000. * i as f64 / 44_100.).sin()
     });
+    dir.music(
+        &json!({"schema":1,"seed":27,"tempo_bpm":98,"length_samples":48000,"intensity":45}),
+        "bed.wav",
+    );
     dir.mix(
-        &json!({"schema":1,"length_samples":48000,"tracks":[{"path":"note.wav","role":"speech"}]}),
+        &json!({"schema":1,"length_samples":48000,"tracks":[
+            {"path":"note.wav","role":"speech"},
+            {"path":"bed.wav","role":"music","gain_db":-3.}
+        ], "duck":{"amount_db":6.}}),
         "mix.wav",
     );
     tramavelo::render::save(

@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "seed": 27,
+  "length_samples": 576000,
+  "tempo_bpm": 104,
+  "intensity": 45,
+  "fade_in_samples": 4800,
+  "fade_out_samples": 24000
+}

@@ -1,5 +1,6 @@
-//! Sample-accurate WAV mixing. Media export and speech generation are separate.
+//! Sample-accurate WAV mixing and procedural music. Media export and speech generation are separate.
 mod meter;
+mod music;
 mod source;
 
 use super::{atomic, sequence, Opt, Scratch, R};
@@ -17,7 +18,7 @@ const MAX_SAMPLES: u64 = RATE as u64 * 60 * 15;
 const MAX_TRACK_SAMPLES: u64 = RATE as u64 * 60 * 60;
 const BLOCK: usize = 4096;
 type Stereo = [f32; 2];
-const HELP: &str = "Experimental audio mixer\n  audio mix PROJECT.json --output NEW_MIX.wav [--format json]\nStereo 24-bit PCM at 48 kHz. See docs/audio-mix.md.\n";
+const HELP: &str = "Experimental audio tools\n  audio music PROJECT.json --output NEW_BED.wav [--format json]\n  audio mix PROJECT.json --output NEW_MIX.wav [--format json]\nStereo 24-bit PCM at 48 kHz. See docs/music-bed.md and docs/audio-mix.md.\n";
 
 pub(super) fn run(args: &[String]) -> R<()> {
     match args.first().map(String::as_str) {
@@ -25,6 +26,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             print!("{HELP}");
             return Ok(());
         }
+        Some("music") => return music::run(&args[1..]),
         Some("mix") => {}
         _ => return Err("unknown audio action; run audio help".into()),
     }

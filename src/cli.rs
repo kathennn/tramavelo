@@ -30,6 +30,7 @@ Commands:
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   captions import INPUT.srt|vtt|json --output NEW_CUES.json (experimental)
+  audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
   audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)
   timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
