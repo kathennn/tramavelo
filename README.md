@@ -57,6 +57,8 @@ In current source builds, `tramavelo scene` builds a self-contained GLB from a v
 
 [Reuse cast, props and sets across shots](docs/asset-catalog.md) with a project-local catalog and editable 3D gestures.
 
+[Frame and light a vertical 3D sequence](docs/cinematic-shots.md) with editable camera presets, manual exposure and cuts on exact frames.
+
 ## Experimental 2D motion graphics
 
 The `motion` command, included in the v0.3.0 crate, draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](https://github.com/kathennn/tramavelo/blob/v0.3.0/docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.

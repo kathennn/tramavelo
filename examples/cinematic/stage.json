@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "materials": {
+    "platform": {"base_color": [0.038, 0.10, 0.18], "emissive": [0.012, 0.025, 0.044], "roughness": 0.75},
+    "gold": {"base_color": [0.91, 0.55, 0.16], "emissive": [0.07, 0.032, 0.006], "roughness": 0.65},
+    "glass": {"base_color": [0.37, 0.75, 0.78], "emissive": [0.065, 0.12, 0.125], "roughness": 0.45},
+    "neutral": {"base_color": [0.78, 0.78, 0.72], "emissive": [0.03, 0.03, 0.025], "roughness": 0.65},
+    "flag": {"base_color": [0.28, 0.36, 0.53], "emissive": [0.043, 0.056, 0.088], "roughness": 0.7},
+    "indicator": {"base_color": [0.90, 0.90, 0.88], "emissive": [0.38, 0.38, 0.31], "roughness": 0.5}
+  },
+  "nodes": [
+    {"id":"floor","translation":[0,-0.20,0],"scale":[9,0.3,9],"primitive":{"shape":"box","material":"platform"}},
+    {"id":"table","translation":[0,0.24,0],"scale":[2.23,0.56,1.60],"primitive":{"shape":"box","material":"platform"}},
+    {"id":"plinth","translation":[0,0.60,0],"scale":[1.04,0.25,1.04],"primitive":{"shape":"cylinder","material":"neutral","segments":32}},
+    {"id":"beacon","translation":[0,0.96,0],"children":[
+      {"id":"body","scale":[0.62,0.48,0.58],"primitive":{"shape":"box","material":"gold"}},
+      {"id":"panel","translation":[0,0,0.299],"scale":[0.44,0.31,0.035],"primitive":{"shape":"box","material":"neutral"}},
+      {"id":"badge","translation":[0.12,0,0.33],"scale":[0.11,0.10,0.025],"primitive":{"shape":"box","material":"platform"}},
+      {"id":"lens","translation":[0,0.355,0],"scale":[0.39,0.34,0.39],"primitive":{"shape":"sphere","material":"glass","segments":32}},
+      {"id":"ring","translation":[0,0.225,0],"scale":[0.48,0.085,0.48],"primitive":{"shape":"cylinder","material":"platform","segments":24}}
+    ]},
+    {"id":"foreground_flag","translation":[-0.43,1.00,0.88],"scale":[0.18,2.10,0.165],"primitive":{"shape":"box","material":"flag"}},
+    {"id":"practical_case","translation":[0.83,1.03,0.04],"scale":[0.13,0.45,0.17],"primitive":{"shape":"box","material":"flag"}},
+    {"id":"practical_face","translation":[0.76,1.24,0.16],"scale":[0.16,0.16,0.16],"primitive":{"shape":"sphere","material":"indicator","segments":20}},
+    {"id":"practical","translation":[0.63,1.24,0.51],"light":{"kind":"point","color":[1,0.66,0.18],"intensity":16,"range":4}},
+    {"id":"fill","translation":[-2.4,3.4,2.8],"light":{"kind":"point","color":[0.60,0.82,1],"intensity":105}},
+    {"id":"rim","translation":[0.3,1.8,-1.4],"light":{"kind":"point","color":[0.45,0.70,1],"intensity":36}},
+    {"id":"first_person","translation":[0.52,1.43,3.2],"camera":{"look_at":[0,0.94,0.08],"vertical_fov_deg":42}},
+    {"id":"wide","translation":[2.45,2.01,4.17],"camera":{"look_at":[0,0.85,0],"vertical_fov_deg":41}},
+    {"id":"close","translation":[0.68,1.35,2.65],"camera":{"look_at":[0,1.03,0.10],"vertical_fov_deg":38}}
+  ],
+  "animations":{"Signal":[{"target":"beacon","property":"rotation_deg","keys":[{"time":0,"value":[0,-7,0]},{"time":2,"value":[0,11,0]},{"time":4,"value":[0,-5,0]}]}]}
+}
