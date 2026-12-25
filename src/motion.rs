@@ -3,7 +3,7 @@ mod captions;
 mod format;
 mod text;
 
-pub use captions::{convert_cues, CaptionOverlay, CaptionSpec, FONT_LICENSE};
+pub use captions::{convert_cues, validate_cue_json, CaptionOverlay, CaptionSpec, FONT_LICENSE};
 use format::*;
 use std::{
     collections::BTreeMap,

@@ -30,7 +30,7 @@ Commands:
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
-  captions import INPUT.srt|vtt|json --output NEW_CUES.json (experimental)
+  captions import|align|font-license (experimental)
   voices list|render|pack|license (experimental, Linux)
   audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
   audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)

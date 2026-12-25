@@ -30,6 +30,7 @@ mod supported {
     use super::{catalog, pico::Pico, R};
     use crate::cli::{atomic, sequence, Opt, Scratch};
     use serde::{Deserialize, Serialize};
+    use sha2::{Digest, Sha256};
     use std::{fs::File, io::Read, path::Path};
 
     const RATE: u32 = 48_000;
@@ -147,6 +148,7 @@ mod supported {
     #[derive(Serialize)]
     struct SegmentMark {
         index: usize,
+        text_sha256: String,
         start_sample: u64,
         end_sample: u64,
         pause_after_samples: u64,
@@ -159,6 +161,7 @@ mod supported {
         pace_percent: u16,
         samples: u64,
         sample_rate: u32,
+        audio_sha256: String,
         word_marks_available: bool,
         segments: Vec<SegmentMark>,
     }
@@ -251,6 +254,7 @@ mod supported {
         };
         let mut marks = Vec::with_capacity(spec.segments.len());
         let mut position = 0u64;
+        let mut audio_sha256 = String::new();
         atomic(output, false, |stage| {
             let mut wav = hound::WavWriter::create(stage, wav_spec)?;
             for (index, segment) in spec.segments.iter().enumerate() {
@@ -298,6 +302,7 @@ mod supported {
                 )?;
                 marks.push(SegmentMark {
                     index,
+                    text_sha256: format!("{:x}", Sha256::digest(segment.text.trim().as_bytes())),
                     start_sample: start,
                     end_sample: position,
                     pause_after_samples: pause,
@@ -312,7 +317,13 @@ mod supported {
             ensure(
                 reader.spec() == wav_spec && u64::from(reader.duration()) == position,
                 "staged narration has an incorrect WAV header or duration",
-            )
+            )?;
+            if json {
+                let mut hash = Sha256::new();
+                std::io::copy(&mut File::open(stage)?, &mut hash)?;
+                audio_sha256 = format!("{:x}", hash.finalize());
+            }
+            Ok(())
         })?;
         let report = Report {
             voice: voice.id,
@@ -321,6 +332,7 @@ mod supported {
             pace_percent: spec.pace_percent,
             samples: position,
             sample_rate: RATE,
+            audio_sha256,
             word_marks_available: false,
             segments: marks,
         };
