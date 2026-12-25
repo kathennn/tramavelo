@@ -131,6 +131,8 @@ https://github.com/user-attachments/assets/adad59ed-595c-4d9e-bc86-f2348ce55f52
 
 Originally posted on Instagram (@tramavelo). The feature-demo frames were rendered with Tramavelo; the edit and added text were made separately. The desktop editor shown is a design mockup, not a released app.
 
+https://github.com/user-attachments/assets/de55bce5-0345-44ee-8a03-c9201fcaadb5
+
 [Full video gallery](docs/media/README.md#tramavelo-feature-reel).
 
 ### Other examples
