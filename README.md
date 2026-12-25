@@ -1,6 +1,6 @@
 # Tramavelo
 
-[Tramavelo on crates.io](https://crates.io/crates/tramavelo)
+[Tramavelo on crates.io](https://crates.io/crates/tramavelo) · [v0.2.0 release notes](docs/release-v0.2.0.md) · [Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
