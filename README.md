@@ -99,6 +99,14 @@ Generate narration with the [offline voice catalog](docs/offline-voices.md) on L
 
 ## Examples
 
+### MicroLupa EP-002: El camarón pistola
+
+[<img src="docs/media/microlupa/cavitation-frame.png" width="230" alt="A MicroLupa frame with a lit 3D cavitation model and Spanish captions">](docs/media/microlupa/microlupa-tramavelo-v0.3.0.mp4?raw=true)
+
+A 40.3-second portrait explainer **generated with Blender and Tramavelo v0.3.0**. The episode uses MicroLupa Style B: a staged 3D walkthrough. [Watch the original MP4](docs/media/microlupa/microlupa-tramavelo-v0.3.0.mp4?raw=true) · [Format and version details](docs/showcase/microlupa.md).
+
+### Other examples
+
 - [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)
 - [Prism Steps](examples/prism-steps.glb): staggered iridescent shutters in a dark architectural setting. [Video](docs/media/prism-steps.mp4)
 
