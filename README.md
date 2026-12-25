@@ -49,6 +49,10 @@ Unreleased source builds can opt into [experimental Vulkan visibility](docs/expe
 
 The unreleased `motion` command draws flat vector scenes, animated layers, labels, and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. [Try the synthetic Signal demo](examples/motion/) or read the [scene format and integration guide](docs/motion-2d.md).
 
+[![Rendered frame from the metal and wood motion graphics demo](docs/benchmarks/motion-2d/conduction.jpg)](docs/benchmarks/motion-2d/metal-wood.mp4?raw=true)
+
+**Why does metal feel colder than wood?** [Watch the 41-second vertical demo](docs/benchmarks/motion-2d/metal-wood.mp4?raw=true) · [Scene, gallery and measured results](docs/benchmarks/motion-2d/README.md). Tramavelo drew all 1,226 frames, from the vector illustrations to the active-word subtitles and progress bars. FFmpeg encoded the result and attached the prepared audio.
+
 ## Examples
 
 - [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)

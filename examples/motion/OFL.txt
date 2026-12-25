@@ -1,4 +1,4 @@
-Copyright 2015 Google Inc. All Rights Reserved.
+Copyright 2015 Google Inc. and Google LLC. All Rights Reserved.
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 
