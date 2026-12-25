@@ -25,7 +25,7 @@ For development, run this from the root of a local checkout:
 cargo install --path . --locked
 ```
 
-FFmpeg is optional and used only to turn frames into a video.
+FFmpeg with libx264 and ffprobe is optional and used only to turn frames into a verified MP4.
 
 ## Render a scene
 
@@ -34,11 +34,12 @@ tramavelo inspect examples/orbital-relay.glb --format json
 tramavelo validate examples/orbital-relay.glb --camera Camera --clip Motion
 tramavelo render examples/orbital-relay.glb --camera Camera --clip Motion \
   --frames '0..=95' --fps 24 --size 768x432 --quality max \
-  --lighting examples/orbital-relay.lights.json --output frames/
-tramavelo video frames/ --fps 24 --count 96 --output orbital-relay.mp4
+  --lighting examples/orbital-relay.lights.json --manifest --output frames/
+tramavelo video frames/ --manifest --fps 24 --size 768x432 --codec h264 \
+  --output orbital-relay.mp4
 ```
 
-`--frame N --output still.png` writes one still. A range is inclusive and names frames `frame-000000.png`, `frame-000001.png`, and so on. The command refuses to replace a file without `--overwrite`. A render interrupted by Ctrl-C can leave completed outputs and pending temp files; it does not automatically resume or certify that previous frames used the same settings.
+`--frame N --output still.png` writes one still. A range is inclusive and names frames `frame-000000.png`, `frame-000001.png`, and so on. The command refuses to replace a file without `--overwrite`. For a managed sequence, start with `--manifest` in an empty directory. After interruption, repeat the same render command with `--resume` instead. It checks the original inputs and reuses only verified frames. See [the animation and MP4 workflow](docs/usage.md#resumable-animation-and-video) for recovery and encoding options.
 
 The default `reference` backend is scalar. Use `--backend auto` for runtime CPU dispatch at 25 coverage samples, or choose `avx2`, `avx512` or `neon` explicitly. x86 paths can accelerate coverage and eligible shading, and ARM64 NEON accelerates coverage while keeping scalar shading. [Read the selected and effective backends](docs/usage.md#backend-selection) in the render output. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
 
@@ -93,6 +94,12 @@ Made by Manus AI with Blender and Tramavelo.
 [<img src="docs/media/kinetic-sculpture-manus.jpg" alt="A kinetic sculpture with neon-lit rings and moving arms, rendered with Tramavelo" width="230">](docs/media/kinetic-sculpture-manus.mp4?raw=true)
 
 </details>
+
+### Orbital Relay: resumable animation workflow
+
+[![Orbital Relay frame 32, rendered in BALANCED at 640×360](docs/benchmarks/animation-video/orbital-relay-workflow.png)](docs/benchmarks/animation-video/orbital-relay-workflow.mp4?raw=true)
+
+[Download the verified 2-second MP4](docs/benchmarks/animation-video/orbital-relay-workflow.mp4?raw=true) · [End-to-end measurements](docs/benchmarks/animation-video/README.md)
 
 ### Motion Stage Textured
 

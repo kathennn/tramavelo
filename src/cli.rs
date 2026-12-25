@@ -1,3 +1,5 @@
+mod sequence;
+mod video;
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::{
@@ -5,7 +7,6 @@ use std::{
     error::Error,
     fs, io,
     path::{Path, PathBuf},
-    process::Command,
     sync::atomic::{AtomicU64, Ordering},
     time::Instant,
 };
@@ -19,7 +20,10 @@ Commands:
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
   render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
   bench SCENE.glb [--frames 0..=23] [--warmup 2] [--repeat 3]
-  video FRAME_DIR --output clip.mp4 [--fps 24] [--start 0] [--count 720]
+  video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
+        [--size WxH] [--codec h264] [--progress jsonl]
+
+Managed render: --manifest starts a verified frame directory; --resume reopens it.
 
 Render/bench options:
   --camera NAME or numeric index | --clip NAME or index | --rest
@@ -39,7 +43,7 @@ Without --lighting, the renderer uses supported glTF punctual lights plus its
 ambient term. A backend request may use the scalar shading fallback for an
 unsupported material/light combination. The render defaults to reference.
 Use --backend auto to select a supported accelerator at runtime.
-Video output uses a separate, optional FFmpeg installation.
+Video output uses a separate, optional FFmpeg installation with ffprobe.
 ";
 
 pub fn is_command(a: &[String]) -> bool {
@@ -108,17 +112,13 @@ pub fn run(a: &[String]) -> R<()> {
         return Ok(());
     }
     if cmd == "--version" {
-        println!(
-            "{} {}",
-            env!("CARGO_PKG_NAME"),
-            env!("CARGO_PKG_VERSION")
-        );
+        println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     let path = Path::new(a.get(1).ok_or("expected input path")?);
     let args = &a[2..];
     if cmd == "video" {
-        return video(
+        return video::run(
             path,
             &Opt::parse(
                 args,
@@ -129,9 +129,12 @@ pub fn run(a: &[String]) -> R<()> {
                     "count",
                     "audio",
                     "subtitles",
+                    "size",
+                    "codec",
+                    "progress",
                     "format",
                 ],
-                &["overwrite"],
+                &["overwrite", "manifest"],
             )?,
         );
     }
@@ -161,7 +164,14 @@ pub fn run(a: &[String]) -> R<()> {
             "warmup",
             "repeat",
         ],
-        &["overwrite", "profile", "asset-only", "rest"],
+        &[
+            "overwrite",
+            "profile",
+            "asset-only",
+            "rest",
+            "manifest",
+            "resume",
+        ],
     )?;
     for key in o.flags.keys().copied() {
         let valid = match cmd {
@@ -177,7 +187,10 @@ pub fn run(a: &[String]) -> R<()> {
                     | "lut"
                     | "asset-only"
             ),
-            "bench" => !matches!(key, "asset-only" | "output" | "overwrite"),
+            "bench" => !matches!(
+                key,
+                "asset-only" | "output" | "overwrite" | "manifest" | "resume"
+            ),
             "render" => !matches!(key, "asset-only" | "warmup" | "repeat"),
             _ => false,
         };
@@ -189,9 +202,32 @@ pub fn run(a: &[String]) -> R<()> {
     if matches!(cmd, "inspect" | "validate") {
         return report_compatibility(cmd, path, &o, is_json);
     }
+    let managed = o.has("manifest") || o.has("resume");
+    if managed && o.has("overwrite") {
+        return Err(
+            "--overwrite is incompatible with --manifest and --resume; use a new frame directory"
+                .into(),
+        );
+    }
+    let prog = o.get("progress");
+    if prog.is_some_and(|x| x != "jsonl") {
+        return Err("--progress must be jsonl".into());
+    }
+    let inputs = [
+        ("lighting", o.get("lighting")),
+        ("reference_settings", o.get("reference-settings")),
+        ("lut", o.get("lut")),
+        ("timeline", o.get("timeline")),
+    ];
     let start = Instant::now();
+    let before = if managed {
+        Some(sequence::input_fingerprints(path, &inputs)?)
+    } else {
+        None
+    };
+    let decode = Instant::now();
     let asset = Asset::read(path)?;
-    let decode_ms = ms(start);
+    let decode_ms = ms(decode);
     let eps = asset.pose(None, 0.)?;
     let clips: Vec<_> = asset.clips().collect();
     let cam = select_camera(&eps, o.get("camera"))?;
@@ -327,6 +363,62 @@ pub fn run(a: &[String]) -> R<()> {
             }
         })
     };
+    if managed
+        && output
+            .as_ref()
+            .and_then(|p| p.extension())
+            .is_some_and(|x| x.eq_ignore_ascii_case("png"))
+    {
+        return Err(
+            "--manifest and --resume require a frame directory, not a .png output path".into(),
+        );
+    }
+    let sequence = if let Some(before) = before {
+        if sequence::input_fingerprints(path, &inputs)? != before {
+            return Err(
+                "render input changed while it was being read; rerun with stable inputs".into(),
+            );
+        }
+        let spec = sequence::Manifest {
+            schema: sequence::Manifest::schema(),
+            renderer_package: env!("CARGO_PKG_VERSION").to_owned(),
+            renderer_binary: sequence::fingerprint(&std::env::current_exe()?)?,
+            input_files: before,
+            camera: camera.clone(),
+            camera_index: cam,
+            clip: clip.map(|n| clips[n].0.to_owned()),
+            clip_index: clip,
+            frames: index.clone(),
+            settings: sequence::Settings {
+                width: w,
+                height: h,
+                fps,
+                coverage_samples: spp,
+                shadows,
+                exposure,
+                backend_requested: backend_requested.to_owned(),
+                backend_selected: backend.to_owned(),
+                png_format: "rgb8".to_owned(),
+            },
+        };
+        Some(sequence::Sequence::start(
+            output
+                .as_ref()
+                .ok_or("managed render requires a directory")?,
+            spec,
+            o.has("resume"),
+        )?)
+    } else {
+        None
+    };
+    let verified: Vec<bool> = if let Some(s) = &sequence {
+        index
+            .iter()
+            .map(|&(i, _)| s.verified(i))
+            .collect::<R<Vec<_>>>()?
+    } else {
+        Vec::new()
+    };
     if let Some(root) = output.as_ref() {
         if single {
             let p = root
@@ -337,7 +429,7 @@ pub fn run(a: &[String]) -> R<()> {
         } else {
             fs::create_dir_all(root)?;
         }
-        if !o.has("overwrite") {
+        if !managed && !o.has("overwrite") {
             for (i, _) in &index {
                 let p = name_for(*i).unwrap();
                 if p.symlink_metadata().is_ok() {
@@ -346,14 +438,17 @@ pub fn run(a: &[String]) -> R<()> {
             }
         }
     }
-    let prog = o.get("progress");
-    if prog.is_some_and(|x| x != "jsonl") {
-        return Err("--progress must be jsonl".into());
-    }
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
     let render_one = |(i, t): (usize, f32), write: bool| -> WorkerResult<Value> {
+        if verified.get(i - first).copied().unwrap_or(false) {
+            let row = json!({"frame":i,"sample_time":t,"status":"reused"});
+            if prog.is_some() && write {
+                eprintln!("{row}");
+            }
+            return Ok(row);
+        }
         let initial = Instant::now();
         let mut pose = asset.pose(clip, t).map_err(|e| e.to_string())?;
         if cam >= pose.cameras.len() {
@@ -376,7 +471,9 @@ pub fn run(a: &[String]) -> R<()> {
         let render_ms = ms(rt);
         let save_time = Instant::now();
         if write {
-            if let Some(path) = name_for(i) {
+            if let Some(s) = &sequence {
+                s.save(i, &rgb).map_err(|e| e.to_string())?;
+            } else if let Some(path) = name_for(i) {
                 atomic(&path, o.has("overwrite"), |tmp| {
                     render::save(tmp, w, h, &rgb)
                 })
@@ -384,9 +481,11 @@ pub fn run(a: &[String]) -> R<()> {
             }
         }
         let png_ms = ms(save_time);
-        let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),
+        let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
                          "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency});
-        if prog.is_some() && write { eprintln!("{row}"); }
+        if prog.is_some() && write {
+            eprintln!("{row}");
+        }
         Ok(row)
     };
     for i in 0..warmup {
@@ -406,29 +505,49 @@ pub fn run(a: &[String]) -> R<()> {
         }
     }
     let working = ms(real);
-    let mut durations: Vec<_> = rows
-        .iter()
-        .map(|r| r["frame_ms"].as_f64().unwrap())
-        .collect();
+    let mut durations: Vec<_> = rows.iter().filter_map(|r| r["frame_ms"].as_f64()).collect();
     durations.sort_by(f64::total_cmp);
-    let avg = durations.iter().sum::<f64>() / durations.len() as f64;
-    let p95 = durations[((durations.len() as f64 * 0.95).ceil() as usize).saturating_sub(1)];
+    let avg =
+        (!durations.is_empty()).then(|| durations.iter().sum::<f64>() / durations.len() as f64);
+    let p95 = durations
+        .get(((durations.len() as f64 * 0.95).ceil() as usize).saturating_sub(1))
+        .copied();
+    let reused_frames = verified.iter().filter(|v| **v).count();
+    let rendered_frames = if cmd == "render" {
+        index.len() - reused_frames
+    } else {
+        0
+    };
     let paths_for = |key: &str| {
-        rows.iter().filter_map(|v| v[key].as_str()).collect::<std::collections::BTreeSet<_>>()
+        rows.iter()
+            .filter_map(|v| v[key].as_str())
+            .collect::<std::collections::BTreeSet<_>>()
     };
     let visibility = paths_for("visibility_backend");
     let shading = paths_for("shading_backend");
     let transparency = paths_for("transparency_backend");
-    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend_requested,"backend_selected":backend,"visibility_backends":visibility,"shading_backends":shading,"transparency_backends":transparency,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
+    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"rendered_frames":rendered_frames,"reused_frames":reused_frames,"manifest":sequence.as_ref().and_then(|_| output.as_ref()).map(|p|p.join(sequence::MANIFEST)),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend_requested,"backend_selected":backend,"visibility_backends":visibility,"shading_backends":shading,"transparency_backends":transparency,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
     if is_json {
         println!("{report}");
     } else {
-        println!("{cmd}: {} frames at {w}x{h}, {fps} fps, mean {avg:.2} ms, p95 {p95:.2} ms, measured work {:.3} s",index.len(),working*0.001);
+        match (avg,p95) {
+            (Some(avg),Some(p95)) => println!("{cmd}: {} frames at {w}x{h}, {fps} fps, mean {avg:.2} ms, p95 {p95:.2} ms, measured work {:.3} s",index.len(),working*0.001),
+            _ => println!("{cmd}: {} verified frames at {w}x{h}, {fps} fps; nothing to render",index.len()),
+        }
+        if managed {
+            println!("rendered={rendered_frames} reused={reused_frames}");
+        }
         println!("quality={quality} coverage_samples={spp} shadow_setting={shadows} backend_requested={backend_requested} backend_selected={backend}");
-        println!("visibility={} shading={} transparency={}",
+        println!(
+            "visibility={} shading={} transparency={}",
             visibility.into_iter().collect::<Vec<_>>().join(","),
             shading.into_iter().collect::<Vec<_>>().join(","),
-            if transparency.is_empty() { "none".to_owned() } else { transparency.into_iter().collect::<Vec<_>>().join(",") });
+            if transparency.is_empty() {
+                "none".to_owned()
+            } else {
+                transparency.into_iter().collect::<Vec<_>>().join(",")
+            }
+        );
     }
     Ok(())
 }
@@ -610,7 +729,10 @@ impl CpuFeatures {
             ..Self::default()
         };
         #[cfg(target_arch = "aarch64")]
-        return Self { neon: std::arch::is_aarch64_feature_detected!("neon"), ..Self::default() };
+        return Self {
+            neon: std::arch::is_aarch64_feature_detected!("neon"),
+            ..Self::default()
+        };
         #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
         Self::default()
     }
@@ -626,8 +748,13 @@ fn select_backend(request: &str, coverage: usize, cpu: CpuFeatures) -> R<&'stati
         ("avx2", 25) if cpu.avx2 => Ok("avx2"),
         ("avx512", 25) if cpu.avx512f_dq && cpu.avx2 => Ok("avx512"),
         ("neon", 25) if cpu.neon => Ok("neon"),
-        ("avx2" | "avx512" | "neon", 25) => Err(format!("requested backend {request} unavailable on this CPU; use --backend auto or reference").into()),
-        ("avx2" | "avx512" | "neon", _) => Err("SIMD backends require 25 coverage samples (for example, --quality max)".into()),
+        ("avx2" | "avx512" | "neon", 25) => Err(format!(
+            "requested backend {request} unavailable on this CPU; use --backend auto or reference"
+        )
+        .into()),
+        ("avx2" | "avx512" | "neon", _) => {
+            Err("SIMD backends require 25 coverage samples (for example, --quality max)".into())
+        }
         _ => Err("--backend must be auto, reference, avx2, avx512 or neon".into()),
     }
 }
@@ -638,17 +765,33 @@ mod backend_selection_tests {
 
     #[test]
     fn portable_auto_and_explicit_rejection() {
-        for (avx2, avx512f_dq, expected) in [(false, false, "reference"), (true, false, "avx2"),
-            (true, true, "avx512"), (false, true, "reference")] {
-            let cpu = CpuFeatures { avx2, avx512f_dq, ..CpuFeatures::default() };
+        for (avx2, avx512f_dq, expected) in [
+            (false, false, "reference"),
+            (true, false, "avx2"),
+            (true, true, "avx512"),
+            (false, true, "reference"),
+        ] {
+            let cpu = CpuFeatures {
+                avx2,
+                avx512f_dq,
+                ..CpuFeatures::default()
+            };
             assert_eq!(select_backend("auto", 25, cpu).unwrap(), expected);
-            for n in [4, 9] { assert_eq!(select_backend("auto", n, cpu).unwrap(), "reference"); }
+            for n in [4, 9] {
+                assert_eq!(select_backend("auto", n, cpu).unwrap(), "reference");
+            }
             assert_eq!(select_backend("avx2", 25, cpu).is_ok(), avx2);
-            assert_eq!(select_backend("avx512", 25, cpu).is_ok(), avx2 && avx512f_dq);
+            assert_eq!(
+                select_backend("avx512", 25, cpu).is_ok(),
+                avx2 && avx512f_dq
+            );
             assert!(select_backend("avx2", 9, cpu).is_err());
             assert!(select_backend("avx512", 9, cpu).is_err());
         }
-        let arm = CpuFeatures { neon: true, ..CpuFeatures::default() };
+        let arm = CpuFeatures {
+            neon: true,
+            ..CpuFeatures::default()
+        };
         assert_eq!(select_backend("auto", 25, arm).unwrap(), "neon");
         assert_eq!(select_backend("neon", 25, arm).unwrap(), "neon");
         assert!(select_backend("neon", 25, CpuFeatures::default()).is_err());
@@ -771,15 +914,27 @@ fn atomic(dst: &Path, overwrite: bool, make: impl FnOnce(&Path) -> R<()>) -> R<(
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     let ext = dst.extension().and_then(|x| x.to_str()).unwrap_or("tmp");
-    let tmp = parent.join(format!(
-        ".render-temp-{}-{}.{ext}",
-        std::process::id(),
-        SERIAL.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&tmp)?;
+    let mut temporary = None;
+    for _ in 0..128 {
+        let path = parent.join(format!(
+            ".render-temp-{}-{}.{ext}",
+            std::process::id(),
+            SERIAL.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(_) => {
+                temporary = Some(path);
+                break;
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let tmp = temporary.ok_or("could not reserve a staging file; remove old .render-temp files once all jobs have stopped")?;
     let result = make(&tmp).and_then(|()| {
         if overwrite {
             fs::rename(&tmp, dst)?;
@@ -801,122 +956,4 @@ fn atomic(dst: &Path, overwrite: bool, make: impl FnOnce(&Path) -> R<()>) -> R<(
         }
     }
     result
-}
-fn video(root: &Path, o: &Opt<'_>) -> R<()> {
-    let json = o.json()?;
-    let dir = fs::canonicalize(root)?;
-    if !dir.is_dir() {
-        return Err("video input must be a frame directory".into());
-    }
-    let out = Path::new(o.get("output").ok_or("video requires --output FILE.mp4")?);
-    if out.extension().and_then(|s| s.to_str()) != Some("mp4") {
-        return Err("output must use .mp4".into());
-    }
-    if let Some(p) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
-        fs::create_dir_all(p)?;
-    }
-    if !o.has("overwrite") && out.symlink_metadata().is_ok() {
-        return Err("MP4 output exists (use --overwrite)".into());
-    }
-    let fps = o.val("fps", 24f32)?;
-    let start = o.val("start", 0usize)?;
-    let count = o.val("count", 0usize)?;
-    if !fps.is_finite()
-        || !(1.0..=240.).contains(&fps)
-        || count > 10000
-        || start > 999999
-        || count > 999999 - start
-    {
-        return Err("invalid MP4 rate or frame range".into());
-    }
-    if !dir.join(format!("frame-{start:06}.png")).is_file() {
-        return Err("first frame not found (expected frame-NNNNNN.png)".into());
-    }
-    if count > 0 {
-        for i in start..start + count {
-            if !dir.join(format!("frame-{i:06}.png")).is_file() {
-                return Err(format!("missing input PNG frame-{i:06}.png").into());
-            }
-        }
-    }
-    let t = Instant::now();
-    atomic(out, o.has("overwrite"), |tmp| {
-        let mut c = Command::new("ffmpeg");
-        c.args([
-            "-nostdin",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-y",
-            "-framerate",
-            &fps.to_string(),
-            "-start_number",
-            &start.to_string(),
-            "-i",
-        ])
-        .arg(dir.join("frame-%06d.png"));
-        if let Some(a) = o.get("audio") {
-            c.arg("-i")
-                .arg(fs::canonicalize(a)?)
-                .args(["-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac"]);
-        } else {
-            c.arg("-an");
-        }
-        if let Some(s) = o.get("subtitles") {
-            let s = fs::canonicalize(s)?;
-            let text = s.to_str().ok_or("subtitle filename must be UTF-8")?;
-            if text.contains(['\'', ':', ',', '[', ']', '\\', ';']) {
-                return Err(
-                    "subtitle filename contains a filter control character; rename it first".into(),
-                );
-            }
-            c.args(["-vf", &format!("subtitles='{text}'")]);
-        }
-        if count > 0 {
-            c.args([
-                "-frames:v",
-                &count.to_string(),
-                "-t",
-                &format!("{:.9}", count as f64 / fps as f64),
-            ]);
-        }
-        c.args([
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "18",
-            "-pix_fmt",
-            "yuv420p",
-            "-movflags",
-            "+faststart",
-            "-f",
-            "mp4",
-        ])
-        .arg(tmp);
-        let result = c.status().map_err(|e| {
-            if e.kind() == io::ErrorKind::NotFound {
-                "FFmpeg is optional and was not found on PATH".into()
-            } else {
-                e.to_string()
-            }
-        })?;
-        if !result.success() {
-            return Err(format!("FFmpeg failed with {result}").into());
-        }
-        if fs::metadata(tmp)?.len() < 256 {
-            return Err("FFmpeg output missing or incomplete".into());
-        }
-        Ok(())
-    })?;
-    if json {
-        println!(
-            "{}",
-            json!({"command":"video","output":out,"encode_ms":ms(t),"fps":fps,"count":count})
-        );
-    } else {
-        println!("{} ({:.3} s encode)", out.display(), ms(t) * 0.001);
-    }
-    Ok(())
 }
