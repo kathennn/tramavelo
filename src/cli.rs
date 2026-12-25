@@ -1,5 +1,6 @@
 mod motion;
 mod sequence;
+mod timeline;
 mod video;
 use rayon::prelude::*;
 use serde_json::{json, Value};
@@ -24,6 +25,7 @@ Commands:
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
+  timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
         [--size WxH] [--codec h264] [--progress jsonl]
 
@@ -60,6 +62,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "validate"
                 | "bench"
                 | "video"
+                | "timeline"
                 | "motion"
                 | "--help"
                 | "-h"
@@ -128,6 +131,9 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "timeline" {
+        return timeline::run(&a[1..]);
     }
     let path = Path::new(a.get(1).ok_or("expected input path")?);
     let args = &a[2..];

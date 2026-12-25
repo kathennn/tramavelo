@@ -65,6 +65,10 @@ This produces a silent, two-second `signal.mp4` (60 frames), with timed captions
 
 **Why does metal feel colder than wood?** [Watch the 41-second vertical demo](docs/benchmarks/motion-2d/metal-wood.mp4?raw=true) · [Scene, gallery and measured results](docs/benchmarks/motion-2d/README.md). Tramavelo drew all 1,226 frames, from the vector illustrations to the active-word subtitles and progress bars. FFmpeg encoded the result and attached the prepared audio.
 
+## Edit a timeline (experimental)
+
+Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and supported MP4 clips in a non-destructive project. Preview a frame or export a cut with one prepared audio track. [Timeline format and mixed 2D/3D example](docs/timeline.md). MP4 import and export still require FFmpeg and ffprobe.
+
 ## Examples
 
 - [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)

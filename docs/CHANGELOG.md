@@ -2,6 +2,10 @@
 
 Changes in development and in the published versions. See [usage and compatibility](usage.md) for current commands.
 
+## Unreleased
+
+- Experimental [timeline editor](timeline.md) for trims, splits, cuts, a simple dissolve, titles and FFmpeg-backed MP4 import/export.
+
 ## [v0.3.0](https://github.com/kathennn/tramavelo/releases/tag/v0.3.0) · 25 December 2026
 
 [Release notes](release-v0.3.0.md) · [crates.io](https://crates.io/crates/tramavelo/0.3.0)

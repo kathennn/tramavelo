@@ -138,6 +138,14 @@ fn encode(c: &mut Command, show: bool, total: usize) -> R<()> {
 }
 
 pub(super) fn run(root: &Path, o: &Opt<'_>) -> R<()> {
+    run_inner(root, o, true)
+}
+
+pub(super) fn run_silent(root: &Path, o: &Opt<'_>) -> R<()> {
+    run_inner(root, o, false)
+}
+
+fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
     let total_time = Instant::now();
     let json = o.json()?;
     let show = match o.get("progress") {
@@ -327,6 +335,9 @@ pub(super) fn run(root: &Path, o: &Opt<'_>) -> R<()> {
         Ok(())
     })?;
     progress(show, "verified", count, count);
+    if !report {
+        return Ok(());
+    }
     if json {
         println!(
             "{}",
