@@ -1,8 +1,8 @@
 # Orbital Relay: synthetic end-to-end MP4 test
 
-![Frame 32 of the verified Orbital Relay workflow demo](orbital-relay-workflow.png)
+https://github.com/user-attachments/assets/988cf581-bba0-4693-9daf-e80638c58872
 
-[Download the 2-second MP4](orbital-relay-workflow.mp4?raw=true) · [Raw timings](timings.json) · [CLI workflow and recovery](../../usage.md#resumable-animation-and-video)
+[Raw timings](timings.json) · [CLI workflow and recovery](../../usage.md#resumable-animation-and-video)
 
 One recorded run on a sandbox exposing two Intel Xeon logical CPUs (x86-64), using a portable release build with Rust 1.89.0, two render threads, one frame in flight, the scalar `reference` backend, BALANCED (9 coverage samples), and shadow setting 2. A generated scene with no private inputs: 48 consecutive frames from Orbital Relay's `Motion` clip at 640×360 and 24 fps. No audio, subtitles, or editing. FFmpeg 8.1.3 with libx264, verified 640×360 H.264/YUV420p, 48 frames, 24/1 fps, 2.000 s. A separate full decode check also succeeded.
 
