@@ -89,6 +89,8 @@ Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, 
 
 [Named motion and transitions](docs/motion-presets.md) add editable layer effects and clip moves without shifting timeline cuts.
 
+[Queue local renders](docs/render-queue.md) to run jobs in order, keep finished outputs and get a job-by-job report.
+
 [Editorial research: three reference formats for Tramavelo (Spanish)](docs/research/portrait-editorial-references.md).
 
 ## Mix audio (experimental)
