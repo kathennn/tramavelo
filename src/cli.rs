@@ -1,3 +1,4 @@
+mod audio;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
@@ -27,6 +28,7 @@ Commands:
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
+  audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)
   timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
         [--size WxH] [--codec h264] [--progress jsonl] [--media ffmpeg|native]
@@ -65,6 +67,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "bench"
                 | "video"
                 | "timeline"
+                | "audio"
                 | "motion"
                 | "--help"
                 | "-h"
@@ -163,6 +166,9 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "audio" {
+        return audio::run(&a[1..]);
     }
     if cmd == "timeline" {
         return timeline::run(&a[1..]);
@@ -1026,6 +1032,36 @@ fn frame_range(o: &Opt<'_>, cmd: &str) -> R<(usize, usize)> {
     Ok(range)
 }
 static SERIAL: AtomicU64 = AtomicU64::new(0);
+struct Scratch(PathBuf);
+impl Scratch {
+    fn new(parent: &Path, purpose: &str) -> R<Self> {
+        for _ in 0..64 {
+            let path = parent.join(format!(
+                ".tramavelo-{purpose}-{}-{}",
+                std::process::id(),
+                SERIAL.fetch_add(1, Ordering::Relaxed)
+            ));
+            let mut builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            match builder.create(&path) {
+                Ok(()) => return Ok(Self(path)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Err("could not reserve a private staging directory".into())
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 fn atomic(dst: &Path, overwrite: bool, make: impl FnOnce(&Path) -> R<()>) -> R<()> {
     let parent = dst
         .parent()

@@ -1,7 +1,7 @@
 //! Experimental, non-destructive editing on a single integer frame timebase.
 mod media;
 
-use super::{atomic, sequence, video, MediaBackend, Opt, R, SERIAL};
+use super::{atomic, sequence, video, MediaBackend, Opt, Scratch, R};
 use fontdue::{
     layout::{CoordinateSystem, Layout, LayoutSettings, TextStyle},
     Font, FontSettings,
@@ -13,7 +13,6 @@ use std::{
     fs::{self, File},
     io::{BufReader, Read},
     path::{Component, Path, PathBuf},
-    sync::atomic::Ordering,
 };
 use tramavelo::render;
 
@@ -107,7 +106,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             let out = output(&opt, "png")?;
             let frame = number(&opt, "frame")?;
             ensure(frame < project.total, "preview frame is out of bounds")?;
-            let scratch = Scratch::new(&std::env::temp_dir())?;
+            let scratch = Scratch::new(&std::env::temp_dir(), "timeline")?;
             let renderer = project.prepare(&scratch.0, frame, frame + 1)?;
             renderer.save(out, frame)?;
             println!("Saved timeline frame {frame} to {}", out.display());
@@ -117,7 +116,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
                 opt.get("output")
                     .ok_or("timeline render requires --output NEW_FRAME_DIR")?,
             );
-            let scratch = Scratch::new(&std::env::temp_dir())?;
+            let scratch = Scratch::new(&std::env::temp_dir(), "timeline")?;
             let renderer = project.prepare(&scratch.0, 0, project.total)?;
             renderer.save_all(out)?;
             println!(
@@ -132,7 +131,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
                 !sequence::exists(out)?,
                 "timeline export output already exists; choose a new file",
             )?;
-            let scratch = Scratch::new(&std::env::temp_dir())?;
+            let scratch = Scratch::new(&std::env::temp_dir(), "timeline")?;
             let renderer = project.prepare(&scratch.0, 0, project.total)?;
             #[cfg(feature = "native-media")]
             if backend == MediaBackend::Native {
@@ -258,36 +257,6 @@ fn read_bounded(path: &Path, max: u64) -> R<Vec<u8>> {
         "timeline input exceeds its byte budget",
     )?;
     Ok(bytes)
-}
-
-pub(super) struct Scratch(pub(super) PathBuf);
-impl Scratch {
-    pub(super) fn new(parent: &Path) -> R<Self> {
-        for _ in 0..64 {
-            let path = parent.join(format!(
-                ".tramavelo-timeline-{}-{}",
-                std::process::id(),
-                SERIAL.fetch_add(1, Ordering::Relaxed)
-            ));
-            let mut builder = fs::DirBuilder::new();
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::DirBuilderExt;
-                builder.mode(0o700);
-            }
-            match builder.create(&path) {
-                Ok(()) => return Ok(Self(path)),
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(e) => return Err(e.into()),
-            }
-        }
-        Err("could not reserve a private timeline staging directory".into())
-    }
-}
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
 }
 
 #[derive(Serialize, Deserialize)]
