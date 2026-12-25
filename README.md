@@ -1,17 +1,27 @@
 # Tramavelo
 
+<img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
+
 ![Tramavelo. A CPU renderer for glTF scenes, built in Rust.](docs/media/banner.png)
 
 Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU. It is built for machines without a GPU and for scenes modeled and animated in Blender. It is a rasterizer, not a Blender or Cycles replacement.
 
-## Install locally
+## Install
+
+Install from [crates.io](https://crates.io/crates/tramavelo):
 
 ```sh
-cargo install --path . --locked
+cargo install tramavelo --locked
 tramavelo --help
 ```
 
-Once version 0.1.0 is listed on crates.io, install it with `cargo install tramavelo --locked`. FFmpeg is optional and used only to turn frames into a video.
+For development, run this from the root of a local checkout:
+
+```sh
+cargo install --path . --locked
+```
+
+FFmpeg is optional and used only to turn frames into a video.
 
 ## Render a scene
 

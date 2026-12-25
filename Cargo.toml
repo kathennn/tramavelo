@@ -7,7 +7,6 @@ readme = "README.md"
 repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
 categories = ["command-line-utilities", "rendering"]
-publish = false
 license-file = "LICENSE"
 include = ["/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**"]
 
