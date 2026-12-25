@@ -230,7 +230,7 @@ impl Report {
         }
         for (i, m) in materials.iter().enumerate() {
             if m["alphaMode"] == "BLEND" {
-                self.block("alpha_blend", &format!("/materials/{i}/alphaMode"), name(m), "BLEND material not supported", "Use OPAQUE or MASK if that matches the intended result; continuous transparency cannot be kept by this renderer.");
+                self.note("approximated", "blend_shadow_limit", &format!("/materials/{i}/alphaMode"), name(m), "BLEND composites color but does not cast transparent shadows", "Check a still if colored or partial shadows are important; refraction and transmission are not simulated.");
             }
         }
         let has_perspective = nodes.iter().any(|n| {

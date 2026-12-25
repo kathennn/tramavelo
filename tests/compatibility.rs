@@ -130,10 +130,12 @@ fn report_actionable_unsupported_features_without_rendering() {
         "compressed_geometry",
         "/extensionsRequired",
     );
-    blocked(
-        &c.mutate("blend", |d| d["materials"][0]["alphaMode"] = json!("BLEND")),
-        "alpha_blend",
-        "/materials/0/alphaMode",
+    let blend = c.mutate("blend", |d| d["materials"][0]["alphaMode"] = json!("BLEND"));
+    let (out, v) = report("validate", &blend, &[]);
+    assert!(out.status.success());
+    assert_eq!(
+        diagnostic(&v, "blend_shadow_limit")["severity"],
+        "approximated"
     );
     let orth=c.mutate("ortho", |d| d["cameras"][0]=json!({"name":"Ortho","type":"orthographic","orthographic":{"xmag":1,"ymag":1,"znear":0.1,"zfar":10}}));
     blocked(&orth, "orthographic_camera", "/cameras/0/type");

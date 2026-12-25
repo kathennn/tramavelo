@@ -11,7 +11,7 @@ record() {
 }
 status=0
 if "${cmd[@]}" test --locked --all-targets -- --nocapture; then
-    record 'PASS: scalar golden matrix, unsupported BLEND, changed-pixel test and existing Rust suite.'
+    record 'PASS: scalar golden matrix, alpha blending, changed-pixel test and existing Rust suite.'
 else
     record 'FAIL: scalar golden matrix or another standard Rust test.'
     status=1

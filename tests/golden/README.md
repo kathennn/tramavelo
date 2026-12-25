@@ -5,8 +5,10 @@ Ten renders of original 80×80 scenes check depth, shading and animation against
 - `depth-clipping`: colored near/far crossings and a middle occluder. Three landmarks also assert that each surface remains visible on the intended side of the edge.
 - `shadow`: same blocker and receiver with shadows globally disabled, with shadows enabled, and with the single area light's `casts_shadow` disabled while global shadows remain on. It checks a lit receiver pixel, an occluded pixel and the equivalent shadowless output.
 - `normals-uv`: asymmetric texels and tangent-space normals over repeat/nearest and mirror/clamp/linear samplers.
-- `alpha-mask`: green cutout over purple opaque backing. Its `BLEND` variant separately checks that both `validate` and `render` report unsupported blending and no PNG is emitted.
+- `alpha-mask`: green cutout over purple opaque backing. The `alpha-blend-checker` variant exercises fractional texture alpha.
 - `skinning`: blended joints at 0, 0.5 and 1 second, with a second independent render at 0.5 s to check repeatability.
+
+Separate equation-based checks render `blend-layers` and `blend-intersecting`. They cover opaque depth, factor × vertex × texture alpha, camera and layer motion, crossing surfaces, shared edges and single- versus double-sided back faces. The expected landmark bytes are computed from known linear emissions and alpha, then converted to sRGB. On supported CPUs the test also requires exact decoded RGB against scalar for AVX2 and AVX-512.
 
 ## Check
 

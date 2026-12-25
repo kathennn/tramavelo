@@ -160,10 +160,5 @@
       ],
       "golden": "skin-mid"
     }
-  ],
-  "rejected": {
-    "scene": "alpha-blend-unsupported.glb",
-    "validate_diagnostic": "BLEND material not supported",
-    "render_diagnostic": "alpha blending not yet rendered"
-  }
+  ]
 }

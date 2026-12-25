@@ -136,7 +136,47 @@ def main():
     s.d = copy.deepcopy(s.d)
     s.d['materials'][mask]['alphaMode'] = 'BLEND'
     s.d['materials'][mask].pop('alphaCutoff')
-    s.write('alpha-blend-unsupported')
+    s.write('alpha-blend-checker')
+
+    s = Scene()
+    def layer(name, emission, alpha=1, tex=None, double=False, mode='BLEND'):
+        m = s.mat(name, (0, 0, 0), color_tex=tex, mode=mode, double=double)
+        s.d['materials'][m]['pbrMetallicRoughness']['baseColorFactor'][3] = alpha
+        s.d['materials'][m]['emissiveFactor'] = emission
+        return m
+
+    background = layer('Opaque base', (.035, .050, .080), mode='OPAQUE')
+    rear = layer('Green, forty percent', (.02, .62, .05), alpha=.4)
+    invisible = layer('Opaque depth rejects this', (.60, .60, .60), alpha=.9)
+    # Factor 0.5 times vertex alpha 0.8 times left texel alpha 0 / right texel alpha 1.
+    alpha = s.tex([[(255, 255, 255, 0), (255, 255, 255, 255)]], 33071, 33071, 9728)
+    front = layer('Red, texture-modulated forty percent', (.64, .03, .04), alpha=.5, tex=alpha)
+    s.rect('Full background', -2.5, -2.5, 2.5, 2.5, -4, background)
+    s.rect('Hidden white sheet', -2, -2, 2, 2, -4.7, invisible)
+    f = s.rect('Animated red sheet', -.85, -.72, .85, .72, -2.2, front, [(0,1),(1,1),(1,0),(0,0)])
+    attrs=s.d['meshes'][s.d['nodes'][f]['mesh']]['primitives'][0]['attributes']
+    attrs['COLOR_0']=s.acc('VEC4',[(1,1,1,.8)]*4)
+    # The front sheet is declared before the green sheet so draw order cannot stand in for sorting.
+    s.rect('Green sheet behind red', -.95, -.78, .95, .78, -3.0, rear)
+    times=s.acc('SCALAR',[0,1],bounds=True)
+    s.d['animations']=[dict(name='Slide',samplers=[
+        dict(input=times,output=s.acc('VEC3',[(0,0,0),(.4,0,0)]),interpolation='LINEAR'),
+        dict(input=times,output=s.acc('VEC3',[(0,0,0),(.12,0,0)]),interpolation='LINEAR')],
+        channels=[dict(sampler=0,target=dict(node=f,path='translation')),dict(sampler=1,target=dict(node=0,path='translation'))])]
+    s.write('blend-layers')
+
+    s = Scene()
+    bg = layer('Opaque blue-gray base', (.035, .050, .080), mode='OPAQUE')
+    red = layer('Red half alpha', (.64,.03,.04), alpha=.5)
+    green = layer('Green half alpha', (.02,.62,.05), alpha=.5)
+    single = layer('Blue back face, single-sided', (.03,.05,.62), alpha=.6)
+    double = layer('Blue back face, double-sided', (.03,.05,.62), alpha=.6, double=True)
+    s.rect('Base', -2.5, -2.5, 2.5, 2.5, -4, bg)
+    s.mesh('Red slopes back at the right', [(-1,-.65,-2.35),(1,-.65,-3.3),(1,.3,-3.3),(-1,.3,-2.35)], [0,1,2,0,2,3], red)
+    s.mesh('Green slopes back at the left', [(-1,-.65,-3.3),(1,-.65,-2.35),(1,.3,-2.35),(-1,.3,-3.3)], [0,1,2,0,2,3], green)
+    for label,x,mat in [('Invisible single back',-.85,single),('Visible double back',.08,double)]:
+        s.mesh(label, [(x,.44,-2),(x+.62,.44,-2),(x+.62,.86,-2),(x,.86,-2)], [0,2,1,0,3,2], mat)
+    s.write('blend-intersecting')
 
     s = Scene()
     mat = s.mat('Orange skinned triangle', (.80, .21, .03), emit=True)

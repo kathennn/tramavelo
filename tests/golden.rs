@@ -271,38 +271,125 @@ fn avx512_matches_golden() {
     goldens("avx512");
 }
 
-#[test]
-fn blend_is_rejected_with_clear_diagnostic() {
-    let root = fixture_root();
-    let m = manifest(&root);
-    let entry = &m["rejected"];
-    let asset = root.join("scenes").join(entry["scene"].as_str().unwrap());
-    let expected = entry["validate_diagnostic"].as_str().unwrap();
-    let validate = Command::new(BIN)
-        .arg("validate")
-        .arg(&asset)
-        .output()
-        .unwrap();
-    assert!(!validate.status.success());
-    assert!(String::from_utf8_lossy(&validate.stderr).contains(expected));
-    let work = scratch("reject-blend");
-    let dest = work.join("unexpected.png");
-    let render = Command::new(BIN)
+fn render_blend(root: &Path, work: &Path, scene: &str, frame: &str, backend: &str) -> Rgb {
+    let path = root.join("scenes").join(scene);
+    let dest = work.join(format!("{scene}-{frame}-{backend}.png"));
+    let output = Command::new(BIN)
         .arg("render")
-        .arg(&asset)
-        .args(args(&m["common_args"]))
-        .args(["--rest", "--backend", "reference", "--output"])
+        .arg(&path)
+        .args([
+            "--camera",
+            "GoldenCamera",
+            "--size",
+            "80x80",
+            "--threads",
+            "1",
+            "--exposure",
+            "1",
+            "--quality",
+            "max",
+            "--shadows",
+            "0",
+            "--fps",
+            "4",
+            "--frame",
+            frame,
+            "--backend",
+            backend,
+            "--profile",
+            "--overwrite",
+            "--output",
+        ])
         .arg(&dest)
         .output()
         .unwrap();
-    assert!(!render.status.success());
     assert!(
-        String::from_utf8_lossy(&render.stderr)
-            .contains(entry["render_diagnostic"].as_str().unwrap()),
+        output.status.success(),
         "{}",
-        String::from_utf8_lossy(&render.stderr)
+        String::from_utf8_lossy(&output.stderr)
     );
-    assert!(!dest.exists());
+    assert!(String::from_utf8_lossy(&output.stderr)
+        .contains("profile_transparency visibility=scalar shading=scalar"));
+    Rgb::read(&dest)
+}
+
+fn linear_to_byte(x: f32) -> u8 {
+    // Fixture emissions stay below the knee of the display curve. Only sRGB applies.
+    assert!(x <= 0.67);
+    let s = if x <= 0.0031308 {
+        12.92 * x
+    } else {
+        1.055 * x.powf(1. / 2.4) - 0.055
+    };
+    (255. * s + 0.5) as u8
+}
+fn over(src: [f32; 3], dst: [f32; 3], alpha: f32) -> [f32; 3] {
+    std::array::from_fn(|n| src[n] * alpha + dst[n] * (1. - alpha))
+}
+
+#[test]
+fn blend_composites_per_sample_in_linear_light() {
+    let root = fixture_root();
+    let validate = Command::new(BIN)
+        .arg("validate")
+        .arg(root.join("scenes/blend-layers.glb"))
+        .args(["--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        validate.status.success(),
+        "{}",
+        String::from_utf8_lossy(&validate.stderr)
+    );
+    let report: Value = serde_json::from_slice(&validate.stdout).unwrap();
+    assert!(report["diagnostics"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|d| d["code"] == "blend_shadow_limit"));
+    let work = scratch("blend-equations");
+    let first = render_blend(&root, &work, "blend-layers.glb", "0", "reference");
+    let last = render_blend(&root, &work, "blend-layers.glb", "4", "reference");
+    let cut = render_blend(&root, &work, "blend-intersecting.glb", "0", "reference");
+    let base = [0.035, 0.050, 0.080];
+    let red = [0.64, 0.03, 0.04];
+    let green = [0.02, 0.62, 0.05];
+    let blue = [0.03, 0.05, 0.62];
+    let green_over = over(green, base, 0.4);
+    assert_eq!(first.pixel(3, 3), base.map(linear_to_byte));
+    assert_eq!(first.pixel(27, 34), green_over.map(linear_to_byte));
+    assert_eq!(
+        first.pixel(45, 37),
+        over(red, green_over, 0.4).map(linear_to_byte)
+    );
+    assert_eq!(last.pixel(45, 37), green_over.map(linear_to_byte));
+    assert_eq!(
+        cut.pixel(23, 45),
+        over(red, over(green, base, 0.5), 0.5).map(linear_to_byte)
+    );
+    assert_eq!(
+        cut.pixel(57, 45),
+        over(green, over(red, base, 0.5), 0.5).map(linear_to_byte)
+    );
+    assert_eq!(cut.pixel(24, 20), base.map(linear_to_byte));
+    assert_eq!(cut.pixel(52, 20), over(blue, base, 0.6).map(linear_to_byte));
+    let checker = render_blend(&root, &work, "alpha-blend-checker.glb", "0", "reference");
+    assert_ne!(checker.pixel(24, 24), checker.pixel(56, 24));
+    for backend in ["avx2", "avx512"] {
+        if !supported(backend) {
+            continue;
+        }
+        assert_eq!(
+            first,
+            render_blend(&root, &work, "blend-layers.glb", "0", backend),
+            "{backend}"
+        );
+        assert_eq!(
+            cut,
+            render_blend(&root, &work, "blend-intersecting.glb", "0", backend),
+            "{backend}"
+        );
+    }
     fs::remove_dir_all(work).unwrap();
 }
 
