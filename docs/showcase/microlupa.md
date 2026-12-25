@@ -17,4 +17,4 @@ The Spanish-language MicroLupa episode explains how a pistol shrimp's claw creat
 
 The creator reported **−16 LUFS** integrated loudness, **−1.4 dBTP** true peak and **7/7** production quality checks.
 
-The repository stores the MP4 exactly as supplied, without retouching, recompression or metadata edits. The preview is a still extracted from that same file. The editable project and complete production settings were not supplied, so this sample documents the delivered result rather than giving a recipe to reproduce it.
+The repository stores the MP4 exactly as supplied, without retouching, recompression or metadata edits. The [reference still](../media/microlupa/cavitation-frame.png) was extracted from that same file. The editable project and complete production settings were not supplied, so this sample documents the delivered result rather than giving a recipe to reproduce it.
