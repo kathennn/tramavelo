@@ -1,0 +1,117 @@
+{
+  "candidate": "fb6d198c86d3ef62692ab09b938c054d3ac01002",
+  "parity": {
+    "material-final-540-avx2-gate1": {
+      "pixels": 24883200,
+      "diff": 0,
+      "s_per_png": 0.9835574791666667,
+      "p95_ms": 2051.175439,
+      "rss_KiB": 313196,
+      "path": "profile_backend visibility=avx2 shading=avx2_tile"
+    },
+    "material-final-540-avx2-gate2": {
+      "pixels": 24883200,
+      "diff": 0,
+      "s_per_png": 0.9802824791666667,
+      "p95_ms": 2020.6034000000002,
+      "rss_KiB": 315832,
+      "path": "profile_backend visibility=avx2 shading=avx2_tile"
+    },
+    "material-final-540-avx2-gate3": {
+      "pixels": 24883200,
+      "diff": 0,
+      "s_per_png": 0.9759405416666667,
+      "p95_ms": 2026.3839930000001,
+      "rss_KiB": 314996,
+      "path": "profile_backend visibility=avx2 shading=avx2_tile"
+    },
+    "material-final-540-avx512-check": {
+      "pixels": 24883200,
+      "diff": 0,
+      "s_per_png": 0.8864984166666666,
+      "p95_ms": 918.950826,
+      "rss_KiB": 159044,
+      "path": "profile_backend visibility=avx2 shading=avx512_tile"
+    },
+    "orbital-relay-avx2": {
+      "pixels": 3981312,
+      "diff": 0,
+      "s_per_png": 0.11889158333333333,
+      "rss_KiB": 16220,
+      "path": "profile_backend visibility=avx2 shading=avx2_tile"
+    },
+    "orbital-relay-avx512": {
+      "pixels": 3981312,
+      "diff": 0,
+      "s_per_png": 0.09951075,
+      "rss_KiB": 13448,
+      "path": "profile_backend visibility=avx2 shading=avx512_tile"
+    },
+    "prism-steps-avx2": {
+      "pixels": 3981312,
+      "diff": 0,
+      "s_per_png": 0.1004255,
+      "rss_KiB": 10376,
+      "path": "profile_backend visibility=avx2 shading=avx2_tile"
+    },
+    "prism-steps-avx512": {
+      "pixels": 3981312,
+      "diff": 0,
+      "s_per_png": 0.090198,
+      "rss_KiB": 10348,
+      "path": "profile_backend visibility=avx2 shading=avx512_tile"
+    },
+    "lattice-array-avx2": {
+      "pixels": 1555200,
+      "diff": 0,
+      "s_per_png": 1.716079,
+      "rss_KiB": 234716,
+      "path": "profile_backend visibility=avx2 shading=avx2_tile"
+    },
+    "lattice-array-avx512": {
+      "pixels": 1555200,
+      "diff": 0,
+      "s_per_png": 1.432302,
+      "rss_KiB": 208900,
+      "path": "profile_backend visibility=avx2 shading=avx512_tile"
+    }
+  },
+  "video": [
+    {
+      "width": 540,
+      "height": 960,
+      "frames": 48,
+      "source_generation_s": 0.22576888300136488,
+      "render_png_s": 42.499309941998945,
+      "interstage_s": 0.000804387000243878,
+      "encode_s": 1.1248855649992038,
+      "total_to_mp4_s": 43.85076877699976,
+      "render_s_per_png": 0.8854022904583113,
+      "mp4": {
+        "width": 540,
+        "height": 960,
+        "avg_frame_rate": "24/1",
+        "duration": "2.000000",
+        "nb_frames": "48"
+      }
+    },
+    {
+      "width": 1080,
+      "height": 1920,
+      "frames": 24,
+      "source_generation_s": 0.21310569299930648,
+      "render_png_s": 54.137566291999974,
+      "interstage_s": 0.0008861670012265677,
+      "encode_s": 1.9095956279998063,
+      "total_to_mp4_s": 56.26115378000031,
+      "render_s_per_png": 2.2557319288333324,
+      "mp4": {
+        "width": 1080,
+        "height": 1920,
+        "avg_frame_rate": "24/1",
+        "duration": "1.000000",
+        "nb_frames": "24"
+      }
+    }
+  ]
+}

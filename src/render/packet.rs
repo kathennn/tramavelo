@@ -157,6 +157,14 @@ impl P {
         self.0 * b.0 + self.1 * b.1 + self.2 * b.2
     }
     #[inline(always)]
+    fn cross(self, b: Self) -> Self {
+        Self(
+            self.1 * b.2 - b.1 * self.2,
+            self.2 * b.0 - b.2 * self.0,
+            self.0 * b.1 - b.0 * self.1,
+        )
+    }
+    #[inline(always)]
     fn unit(self) -> Self {
         let r = self.dot(self).sqrt().recip();
         Self::select(
@@ -249,19 +257,11 @@ fn direct(l: P, r: P, v: P, n: P, base: P, metal: F, ndv: F, f0: P, a2: F, k: F,
         * ndl
 }
 
-pub(super) fn eligible(asset: &Asset, lights: &Lit) -> bool {
-    std::arch::is_x86_feature_detected!("avx2")
-        && lights.punt.is_empty()
-        && asset.materials.iter().all(|m| {
-            !m.double
-                && m.base_map.is_none()
-                && m.orm_map.is_none()
-                && m.ao_map.is_none()
-                && m.emissive_map.is_none()
-        })
+pub(super) fn eligible(lights: &Lit) -> bool {
+    std::arch::is_x86_feature_detected!("avx2") && lights.punt.is_empty()
 }
 
-/// Caller established AVX2 and the texture/light subset with `eligible`.
+/// Caller established AVX2 and the light subset with `eligible`.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn shade8(
     samples: &[Hit],
@@ -280,8 +280,15 @@ pub(super) unsafe fn shade8(
     let mut geom = xyz;
     let mut base = xyz;
     let mut emission = xyz;
+    let mut tangent = xyz;
+    let mut maps = xyz;
     let mut metal = [0.; 8];
     let mut rough = metal;
+    let mut flip = metal;
+    let mut scale = metal;
+    let mut textured = metal;
+    let mut doubles = metal;
+    let mut occlusion = [1.; 8];
     for (i, q) in samples.iter().take(8).enumerate() {
         if q.inv <= 0. {
             continue;
@@ -290,37 +297,50 @@ pub(super) unsafe fn shade8(
         let m = &asset.materials[tr.mat];
         let a = interpolate(tr, q.u, q.v, q.inv);
         xyz[i] = a.xyz;
-        base[i] = (m.base * a.c).truncate();
-        emission[i] = m.emissive;
-        metal[i] = m.metal;
-        rough[i] = m.rough;
-        let n = a.n.normalize_or_zero();
-        geom[i] = if tr.normal.length_squared() > 0.25 {
-            tr.normal
-        } else {
-            n
-        };
-        normal[i] = if let Some((s, scale)) = m.normal_map {
-            let t = (a.t.truncate() - n * n.dot(a.t.truncate())).normalize_or_zero();
-            let b = n.cross(t) * a.t.w.signum();
-            let map =
+        let channels = material_channels(asset, lit, m, tr.mat, a.uv, a.c);
+        base[i] = channels.color;
+        emission[i] = channels.emission;
+        metal[i] = channels.metal;
+        rough[i] = channels.rough;
+        occlusion[i] = channels.occlusion;
+        doubles[i] = f32::from(m.double);
+        normal[i] = a.n;
+        geom[i] = tr.normal;
+        if let Some((s, k)) = m.normal_map {
+            tangent[i] = a.t.truncate();
+            flip[i] = a.t.w.signum();
+            scale[i] = k;
+            textured[i] = 1.;
+            maps[i] =
                 normal_tex::<true>(&asset.images[s.image], s, a.uv, tr, q.inv) * 2. - Vec3::ONE;
-            (t * (map.x * scale) + b * (map.y * scale) + n * map.z).normalize_or_zero()
-        } else {
-            n
-        };
+        }
     }
-    let (xyz, n, geom, base, emission) = (
+    let (xyz, geom, base, emission) = (
         P::load(xyz),
-        P::load(normal),
         P::load(geom),
         P::load(base),
         P::load(emission),
     );
+    let v = (P::spl(eye) - xyz).unit();
+    let bare = P::load(normal).unit();
+    let double = F::load(doubles).gt(F::spl(0.));
+    let bare = P::select(double.and(bare.dot(v).lt(F::spl(0.))), -bare, bare);
+    let geom = P::select(geom.dot(geom).gt(F::spl(0.25)), geom, bare);
+    let mask = F::load(textured).gt(F::spl(0.));
+    let n = if mask.any() {
+        let t = P::load(tangent);
+        let t = (t - bare * bare.dot(t)).unit();
+        let b = bare.cross(t) * F::load(flip);
+        let map = P::load(maps);
+        let scale = F::load(scale);
+        let shaded = (t * (map.0 * scale) + b * (map.1 * scale) + bare * map.2).unit();
+        P::select(mask, shaded, bare)
+    } else {
+        bare
+    };
     let (metal, rough) = (F::load(metal), F::load(rough));
     let (one, zero) = (F::spl(1.), F::spl(0.));
-    let v = (P::spl(eye) - xyz).unit();
-    let mut light = base * P::spl(lit.ambient) * (one - F::spl(0.5) * metal);
+    let mut light = base * P::spl(lit.ambient) * F::load(occlusion) * (one - F::spl(0.5) * metal);
     let ndv = n.dot(v).max(F::spl(0.001));
     let r = rough.max(F::spl(0.09)).min(one);
     let a = r * r;
@@ -348,27 +368,43 @@ pub(super) unsafe fn shade8(
             continue;
         }
         let mut shadow_result = [one; 4];
-        if !shadows.is_empty() {
-            for (i, s) in shadows.iter().enumerate() {
-                let mask = dirs
-                    .iter()
-                    .enumerate()
-                    .filter(|(j, _)| j % shadows.len() == i)
-                    .fold(zero, |r, (_, x)| r.or(x.4));
-                if mask.any() {
-                    shadow_result[i] = vis(s, xyz, geom, mask);
-                }
+        let assignment = match shadows.len() {
+            0 => [0, 0, 0, 0],
+            1 => {
+                shadow_result[0] = vis(&shadows[0], xyz, geom, union);
+                [0, 0, 0, 0]
             }
-        }
+            2 => {
+                let m0 = dirs[0].4.or(dirs[2].4);
+                let m1 = dirs[1].4.or(dirs[3].4);
+                if m0.any() {
+                    shadow_result[0] = vis(&shadows[0], xyz, geom, m0);
+                }
+                if m1.any() {
+                    shadow_result[1] = vis(&shadows[1], xyz, geom, m1);
+                }
+                [0, 1, 0, 1]
+            }
+            n => {
+                let assignment = [0, 1, 2, 3 % n];
+                for (i, s) in shadows.iter().enumerate() {
+                    let m = dirs
+                        .iter()
+                        .enumerate()
+                        .filter(|(j, _)| assignment[*j] == i)
+                        .fold(zero, |r, (_, x)| r.or(x.4));
+                    if m.any() {
+                        shadow_result[i] = vis(s, xyz, geom, m);
+                    }
+                }
+                assignment
+            }
+        };
         for (i, (l, dist, facing, ndl, m)) in dirs.into_iter().enumerate() {
             if !m.any() {
                 continue;
             }
-            let visibility = if shadows.is_empty() {
-                one
-            } else {
-                shadow_result[i % shadows.len()]
-            };
+            let visibility = shadow_result[assignment[i]];
             let m = m.and(visibility.gt(zero));
             if !m.any() {
                 continue;

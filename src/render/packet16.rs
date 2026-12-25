@@ -262,20 +262,13 @@ fn direct(l: P, r: P, v: P, n: P, base: P, metal: F, ndv: F, f0: P, a2: F, k: F,
         * ndl
 }
 
-pub(super) fn eligible(asset: &Asset, lights: &Lit) -> bool {
+pub(super) fn eligible(lights: &Lit) -> bool {
     std::arch::is_x86_feature_detected!("avx512f")
         && std::arch::is_x86_feature_detected!("avx512dq")
         && lights.punt.is_empty()
-        && asset.materials.iter().all(|m| {
-            !m.double
-                && m.base_map.is_none()
-                && m.orm_map.is_none()
-                && m.ao_map.is_none()
-                && m.emissive_map.is_none()
-        })
 }
 
-/// Caller established AVX-512 and the texture/light subset with `eligible`.
+/// Caller established AVX-512 and the light subset with `eligible`.
 #[target_feature(enable = "avx512f,avx512dq")]
 pub(super) unsafe fn shade16(
     samples: &[Hit],
@@ -301,6 +294,8 @@ pub(super) unsafe fn shade16(
     let mut flip = metal;
     let mut scale = metal;
     let mut textured = metal;
+    let mut doubles = metal;
+    let mut occlusion = [1.; 16];
     for (i, q) in samples.iter().take(16).enumerate() {
         if q.inv <= 0. {
             continue;
@@ -309,10 +304,13 @@ pub(super) unsafe fn shade16(
         let m = &asset.materials[tr.mat];
         let a = interpolate(tr, q.u, q.v, q.inv);
         xyz[i] = a.xyz;
-        base[i] = (m.base * a.c).truncate();
-        emission[i] = m.emissive;
-        metal[i] = m.metal;
-        rough[i] = m.rough;
+        let channels = material_channels(asset, lit, m, tr.mat, a.uv, a.c);
+        base[i] = channels.color;
+        emission[i] = channels.emission;
+        metal[i] = channels.metal;
+        rough[i] = channels.rough;
+        occlusion[i] = channels.occlusion;
+        doubles[i] = f32::from(m.double);
         normal[i] = a.n;
         geom[i] = tr.normal;
         if let Some((s, k)) = m.normal_map {
@@ -330,7 +328,10 @@ pub(super) unsafe fn shade16(
         P::load(base),
         P::load(emission),
     );
+    let v = (P::spl(eye) - xyz).unit();
     let bare = P::load(normal).unit();
+    let double = F::load(doubles).gt(F::spl(0.));
+    let bare = P::select(double.and(bare.dot(v).lt(F::spl(0.))), -bare, bare);
     let geom = P::select(geom.dot(geom).gt(F::spl(0.25)), geom, bare);
     let mask = F::load(textured).gt(F::spl(0.));
     let n = if mask.any() {
@@ -346,8 +347,7 @@ pub(super) unsafe fn shade16(
     };
     let (metal, rough) = (F::load(metal), F::load(rough));
     let (one, zero) = (F::spl(1.), F::spl(0.));
-    let v = (P::spl(eye) - xyz).unit();
-    let mut light = base * P::spl(lit.ambient) * (one - F::spl(0.5) * metal);
+    let mut light = base * P::spl(lit.ambient) * F::load(occlusion) * (one - F::spl(0.5) * metal);
     let ndv = n.dot(v).max(F::spl(0.001));
     let r = rough.max(F::spl(0.09)).min(one);
     let a = r * r;

@@ -6,7 +6,7 @@ use crate::{Alpha, Asset, LightKind, Material, Pose, Projection, Sampler, Texels
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use rayon::prelude::*;
 use serde_json::Value;
-use std::{error::Error, fs::File, io::BufWriter, path::Path, time::Instant};
+use std::{error::Error, fs::File, io::BufWriter, path::Path, sync::LazyLock, time::Instant};
 
 type R<T> = Result<T, Box<dyn Error>>;
 const TILE: usize = 32;
@@ -531,6 +531,7 @@ struct Lit {
     areas: Vec<(Area, [Vec3; 4], Vec<Shadow>)>,
     punt: Vec<(crate::Light, Vec3, Vec3)>,
     ambient: Vec3,
+    packed_orm_ao: Vec<bool>,
 }
 impl Lit {
     fn new(
@@ -576,9 +577,18 @@ impl Lit {
         } else {
             Vec::new()
         };
+        let packed_orm_ao = asset
+            .materials
+            .iter()
+            .map(|material| match (material.orm_map, material.ao_map) {
+                (Some(orm), Some((ao, _))) => same_texture_lookup(orm, ao),
+                _ => false,
+            })
+            .collect();
         Self {
             areas,
             punt,
+            packed_orm_ao,
             ambient: reference
                 .map(|r| r.world + Vec3::new(0.013, 0.017, 0.022))
                 .unwrap_or(Vec3::new(0.061, 0.078, 0.096)),
@@ -980,6 +990,10 @@ fn srgb(x: f32) -> f32 {
         ((x + 0.055) / 1.055).powf(2.4)
     }
 }
+// The source channels are bytes at every mip level. Preserve the scalar
+// transfer function (including f32 rounding) while evaluating it just 256 times.
+static SRGB_BYTE: LazyLock<[f32; 256]> =
+    LazyLock::new(|| std::array::from_fn(|byte| srgb(byte as f32 * (1. / 255.))));
 #[inline]
 fn to_srgb(x: f32) -> f32 {
     if x <= 0.0031308 {
@@ -1013,40 +1027,58 @@ fn tex_level<const FAST: bool>(
     };
     let wrap = |t: i32, n: i32, m: Wrap| match m {
         Wrap::Clamp => t.clamp(0, n - 1),
-        Wrap::Repeat => {
-            if FAST && (n as u32).is_power_of_two() {
-                t & (n - 1)
-            } else {
-                t.rem_euclid(n)
-            }
-        }
+        Wrap::Repeat if (n as u32).is_power_of_two() => t & (n - 1),
+        Wrap::Repeat => t.rem_euclid(n),
         Wrap::Mirror => {
             let q = t.rem_euclid(n * 2);
             q.min(2 * n - 1 - q)
         }
     };
-    let at = |x: i32, y: i32| {
-        let p = rgba[wrap(y, h as i32, s.v) as usize * w + wrap(x, w as i32, s.u) as usize];
-        let q = Vec4::new(p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32) * (1. / 255.);
-        if color {
-            Vec4::new(srgb(q.x), srgb(q.y), srgb(q.z), q.w)
+    let srgb = color.then(|| &*SRGB_BYTE);
+    let at = |i: usize| {
+        let [r, g, b, a] = rgba[i];
+        if let Some(table) = srgb {
+            Vec4::new(
+                table[r as usize],
+                table[g as usize],
+                table[b as usize],
+                a as f32 * (1. / 255.),
+            )
         } else {
-            q
+            Vec4::new(r as f32, g as f32, b as f32, a as f32) * (1. / 255.)
         }
     };
     let px = uv.x * w as f32;
     let py = uv.y * h as f32;
     if !s.linear {
-        return at(px.floor() as i32, py.floor() as i32);
+        let x = wrap(px.floor() as i32, w as i32, s.u) as usize;
+        let y = wrap(py.floor() as i32, h as i32, s.v) as usize;
+        return at(y * w + x);
     }
     let x = px - 0.5;
     let y = py - 0.5;
     let a = x.floor() as i32;
     let b = y.floor() as i32;
-    at(a, b).lerp(at(a + 1, b), x - a as f32).lerp(
-        at(a, b + 1).lerp(at(a + 1, b + 1), x - a as f32),
-        y - b as f32,
-    )
+    let x0 = wrap(a, w as i32, s.u) as usize;
+    let x1 = wrap(a + 1, w as i32, s.u) as usize;
+    let row0 = wrap(b, h as i32, s.v) as usize * w;
+    let row1 = wrap(b + 1, h as i32, s.v) as usize * w;
+    let dx = x - a as f32;
+    at(row0 + x0)
+        .lerp(at(row0 + x1), dx)
+        .lerp(at(row1 + x0).lerp(at(row1 + x1), dx), y - b as f32)
+}
+
+// A shared packed image is not enough: both samplers must also use the same
+// wrapping, filter and bit-identical UV transform before a lookup can be reused.
+fn same_texture_lookup(a: Sampler, b: Sampler) -> bool {
+    a.image == b.image
+        && a.linear == b.linear
+        && std::mem::discriminant(&a.u) == std::mem::discriminant(&b.u)
+        && std::mem::discriminant(&a.v) == std::mem::discriminant(&b.v)
+        && a.scale.to_array().map(f32::to_bits) == b.scale.to_array().map(f32::to_bits)
+        && a.offset.to_array().map(f32::to_bits) == b.offset.to_array().map(f32::to_bits)
+        && a.rotation.to_bits() == b.rotation.to_bits()
 }
 
 fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec3 {
@@ -1153,6 +1185,58 @@ fn direct_fast(base: Vec3, metal: f32, n: Vec3, v: Vec3, l: Vec3, r: Vec3, t: Te
         * ndl
 }
 
+struct MaterialChannels {
+    color: Vec3,
+    metal: f32,
+    rough: f32,
+    occlusion: f32,
+    emission: Vec3,
+}
+
+#[inline]
+fn material_channels(
+    asset: &Asset,
+    lit: &Lit,
+    m: &Material,
+    index: usize,
+    uv: Vec2,
+    color: Vec4,
+) -> MaterialChannels {
+    let mut base = m.base * color;
+    if let Some(s) = m.base_map {
+        base *= tex(&asset.images[s.image], s, uv, true);
+    }
+    let orm = m
+        .orm_map
+        .map(|s| tex(&asset.images[s.image], s, uv, false))
+        .unwrap_or(Vec4::ONE);
+    let metal = m.metal * orm.z;
+    let rough = m.rough * orm.y;
+    let occlusion = m
+        .ao_map
+        .map(|(s, k)| {
+            let ao = if lit.packed_orm_ao[index] {
+                orm.x
+            } else {
+                tex(&asset.images[s.image], s, uv, false).x
+            };
+            1. - (1. - ao) * k
+        })
+        .unwrap_or(1.);
+    let color = base.truncate();
+    let emission = m.emissive
+        * m.emissive_map
+            .map(|s| tex(&asset.images[s.image], s, uv, true).truncate())
+            .unwrap_or(Vec3::ONE);
+    MaterialChannels {
+        color,
+        metal,
+        rough,
+        occlusion,
+        emission,
+    }
+}
+
 fn shade<const FAST: bool>(
     asset: &Asset,
     lit: &Lit,
@@ -1163,10 +1247,13 @@ fn shade<const FAST: bool>(
     tri: &Tri,
     inv: f32,
 ) -> Vec3 {
-    let mut base = m.base * a.c;
-    if let Some(s) = m.base_map {
-        base *= tex(&asset.images[s.image], s, a.uv, true);
-    }
+    let MaterialChannels {
+        color,
+        metal,
+        rough,
+        occlusion,
+        emission,
+    } = material_channels(asset, lit, m, tri.mat, a.uv, a.c);
     let mut normal = a.n.normalize_or_zero();
     let v = (eye - a.xyz).normalize_or_zero();
     if m.double && normal.dot(v) < 0. {
@@ -1183,17 +1270,6 @@ fn shade<const FAST: bool>(
         let map = normal_tex::<FAST>(&asset.images[s.image], s, a.uv, tri, inv) * 2. - Vec3::ONE;
         normal = (t * (map.x * scale) + b * (map.y * scale) + normal * map.z).normalize_or_zero();
     }
-    let orm = m
-        .orm_map
-        .map(|s| tex(&asset.images[s.image], s, a.uv, false))
-        .unwrap_or(Vec4::ONE);
-    let metal = m.metal * orm.z;
-    let rough = m.rough * orm.y;
-    let occlusion = m
-        .ao_map
-        .map(|(s, k)| 1. - (1. - tex(&asset.images[s.image], s, a.uv, false).x) * k)
-        .unwrap_or(1.);
-    let color = base.truncate();
     let mut light = color * lit.ambient * occlusion * (1. - 0.5 * metal);
     let terms = if FAST {
         Some(Terms::new(color, metal, rough, normal, v))
@@ -1269,10 +1345,6 @@ fn shade<const FAST: bool>(
             .unwrap_or(1.);
         light += brdf(ray, l.color * (l.intensity * 0.019 * fall * cone * range));
     }
-    let emission = m.emissive
-        * m.emissive_map
-            .map(|s| tex(&asset.images[s.image], s, a.uv, true).truncate())
-            .unwrap_or(Vec3::ONE);
     (light + emission) * exposure
 }
 
@@ -1392,14 +1464,36 @@ fn frame_variant<const N: usize, const FAST: bool>(
     let shade_packet = FAST
         && N == 25
         && std::env::var_os("AXIOM_SHADE_PACKET").is_some_and(|v| v == "1")
-        && packet::eligible(asset, &lights);
+        && packet::eligible(&lights);
     #[cfg(target_arch = "x86_64")]
     let tile_batch = shade_packet && std::env::var_os("AXIOM_BATCH_TILE").is_some_and(|v| v == "1");
     #[cfg(target_arch = "x86_64")]
     let tile_batch16 = FAST
         && N == 25
         && std::env::var_os("AXIOM_BATCH16").is_some_and(|v| v == "1")
-        && packet16::eligible(asset, &lights);
+        && packet16::eligible(&lights);
+    if profile {
+        #[cfg(target_arch = "x86_64")]
+        let (visibility, shading) = (
+            if packet && std::arch::is_x86_feature_detected!("avx2") {
+                "avx2"
+            } else {
+                "scalar"
+            },
+            if tile_batch16 {
+                "avx512_tile"
+            } else if tile_batch {
+                "avx2_tile"
+            } else if shade_packet {
+                "avx2_edges"
+            } else {
+                "scalar"
+            },
+        );
+        #[cfg(not(target_arch = "x86_64"))]
+        let (visibility, shading) = ("scalar", "scalar");
+        eprintln!("profile_backend visibility={visibility} shading={shading}");
+    }
     let histogram = std::env::var_os("AXIOM_COUNTS").is_some_and(|v| v == "1");
     let tiles = b
         .list
@@ -1604,4 +1698,61 @@ pub fn save(path: &Path, w: usize, h: usize, rgb: &[u8]) -> R<()> {
     out.write_image_data(rgb)?;
     out.finish()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn srgb_lookup_matches_transfer_function_for_every_byte() {
+        for (byte, value) in SRGB_BYTE.iter().enumerate() {
+            assert_eq!(value.to_bits(), srgb(byte as f32 * (1. / 255.)).to_bits());
+        }
+    }
+
+    #[test]
+    fn packed_material_requires_equal_lookup_parameters() {
+        let a = Sampler {
+            image: 0,
+            u: Wrap::Repeat,
+            v: Wrap::Clamp,
+            scale: Vec2::ONE,
+            offset: Vec2::ZERO,
+            rotation: 0.,
+            linear: true,
+        };
+        assert!(same_texture_lookup(a, a));
+        assert!(!same_texture_lookup(a, Sampler { image: 1, ..a }));
+        assert!(!same_texture_lookup(
+            a,
+            Sampler {
+                u: Wrap::Mirror,
+                ..a
+            }
+        ));
+        assert!(!same_texture_lookup(
+            a,
+            Sampler {
+                v: Wrap::Repeat,
+                ..a
+            }
+        ));
+        assert!(!same_texture_lookup(a, Sampler { linear: false, ..a }));
+        assert!(!same_texture_lookup(a, Sampler { rotation: 0.5, ..a }));
+        assert!(!same_texture_lookup(
+            a,
+            Sampler {
+                scale: Vec2::splat(2.),
+                ..a
+            }
+        ));
+        assert!(!same_texture_lookup(
+            a,
+            Sampler {
+                offset: Vec2::splat(0.1),
+                ..a
+            }
+        ));
+    }
 }
