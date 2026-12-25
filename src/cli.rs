@@ -1,3 +1,4 @@
+mod motion;
 mod sequence;
 mod video;
 use rayon::prelude::*;
@@ -13,13 +14,16 @@ use std::{
 use tramavelo::{compatibility::Report, render, Asset, Pose, Projection};
 type R<T> = Result<T, Box<dyn Error>>;
 type WorkerResult<T> = std::result::Result<T, String>;
-const HELP: &str = "Tramavelo, a GLB renderer with CPU and optional Vulkan visibility
+const HELP: &str = "Tramavelo, a GLB and experimental 2D motion graphics renderer
 
 Commands:
   inspect SCENE.glb [--format json]
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
   render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
   bench SCENE.glb [--frames 0..=23] [--warmup 2] [--repeat 3]
+  motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
+  motion SCENE.json --check [--format json]
+  motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
         [--size WxH] [--codec h264] [--progress jsonl]
 
@@ -52,7 +56,15 @@ pub fn is_command(a: &[String]) -> bool {
     a.first().is_none_or(|x| {
         matches!(
             x.as_str(),
-            "inspect" | "validate" | "bench" | "video" | "--help" | "-h" | "--version" | "help"
+            "inspect"
+                | "validate"
+                | "bench"
+                | "video"
+                | "motion"
+                | "--help"
+                | "-h"
+                | "--version"
+                | "help"
         ) || (x == "render" && !a.get(4).is_some_and(|x| x.parse::<usize>().is_ok()))
     })
 }
@@ -119,6 +131,16 @@ pub fn run(a: &[String]) -> R<()> {
     }
     let path = Path::new(a.get(1).ok_or("expected input path")?);
     let args = &a[2..];
+    if cmd == "motion" {
+        return motion::run(
+            path,
+            &Opt::parse(
+                args,
+                &["frame", "frames", "threads", "format", "output", "progress"],
+                &["check", "raw-rgb"],
+            )?,
+        );
+    }
     if cmd == "video" {
         return video::run(
             path,
