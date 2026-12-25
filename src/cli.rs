@@ -38,6 +38,7 @@ Commands:
   motion draft SCENE.json --output NEW_DIR [--size WxH] [--fps N]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   scene check|build PROJECT.json (experimental built-in 3D)
+  scene shot check|build SHOT.json --catalog CATALOG.json (experimental reusable cast)
   templates list|check|import|create (experimental)
   presets list|expand (experimental)
   queue init|add|list|move|cancel|retry|run|report (experimental)

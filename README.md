@@ -55,6 +55,8 @@ In current source builds, `tramavelo scene` builds a self-contained GLB from a v
 | --- | --- | --- |
 | [<img src="docs/media/beacon-keeper/frame-000000.png" alt="Beacon Keeper in its resting pose beside two orange beacons" width="232">](docs/media/beacon-keeper/frame-000000.png) | [<img src="docs/media/beacon-keeper/frame-000024.png" alt="Beacon Keeper raises its articulated arm toward the beacon" width="232">](docs/media/beacon-keeper/frame-000024.png) | [<img src="docs/media/beacon-keeper/frame-000048.png" alt="Beacon Keeper lowers its arm as the camera moves closer" width="232">](docs/media/beacon-keeper/frame-000048.png) |
 
+[Reuse cast, props and sets across shots](docs/asset-catalog.md) with a project-local catalog and editable 3D gestures.
+
 ## Experimental 2D motion graphics
 
 The `motion` command, included in the v0.3.0 crate, draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](https://github.com/kathennn/tramavelo/blob/v0.3.0/docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.

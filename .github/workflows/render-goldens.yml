@@ -33,7 +33,7 @@ jobs:
           TRAMAVELO_GOLDEN_ARTIFACTS: ${{ runner.temp }}/tramavelo-render-goldens
         run: bash tests/golden/run-linux-ci.sh
       - name: Build and check procedural, gallery, and draft review projects
-        run: cargo test --locked --test procedural --test templates --test draft --test timeline --test presets --test queue
+        run: cargo test --locked --test procedural --test catalog --test templates --test draft --test timeline --test presets --test queue
       - name: Preserve expected, actual, and diff images
         if: failure()
         uses: actions/upload-artifact@v4

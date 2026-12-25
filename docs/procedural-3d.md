@@ -1,6 +1,6 @@
 # Built-in procedural 3D scenes (experimental)
 
-`tramavelo scene` turns a versioned JSON description into a self-contained GLB. Build with the normal CLI, no Blender, Python, external assets, or separate geometry tool. The same renderer that imports authored GLBs renders this output. The source JSON remains editable, and building again requires a new destination. It does not replace or change existing GLB imports.
+`tramavelo scene` turns a versioned JSON description into a self-contained GLB. Build with the normal CLI, no Blender, Python, external assets, or separate geometry tool. The same renderer that imports authored GLBs renders this output. The source JSON remains editable, and building again requires a new destination. It does not replace or change existing GLB imports. See the separate [asset catalog](asset-catalog.md) to assemble reusable rigged GLBs into several shots.
 
 ## Render the example
 
