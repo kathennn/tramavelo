@@ -1452,7 +1452,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     let shade_packet = FAST
         && N == 25
         && std::env::var_os("AXIOM_SHADE_PACKET").is_some_and(|v| v == "1")
-        && packet::eligible(asset, &lights);
+        && packet::eligible(&lights);
     #[cfg(target_arch = "x86_64")]
     let tile_batch = shade_packet && std::env::var_os("AXIOM_BATCH_TILE").is_some_and(|v| v == "1");
     #[cfg(target_arch = "x86_64")]
@@ -1469,9 +1469,11 @@ fn frame_variant<const N: usize, const FAST: bool>(
                 "scalar"
             },
             if tile_batch16 {
-                "avx512"
+                "avx512_tile"
+            } else if tile_batch {
+                "avx2_tile"
             } else if shade_packet {
-                "avx2"
+                "avx2_edges"
             } else {
                 "scalar"
             },

@@ -249,19 +249,11 @@ fn direct(l: P, r: P, v: P, n: P, base: P, metal: F, ndv: F, f0: P, a2: F, k: F,
         * ndl
 }
 
-pub(super) fn eligible(asset: &Asset, lights: &Lit) -> bool {
-    std::arch::is_x86_feature_detected!("avx2")
-        && lights.punt.is_empty()
-        && asset.materials.iter().all(|m| {
-            !m.double
-                && m.base_map.is_none()
-                && m.orm_map.is_none()
-                && m.ao_map.is_none()
-                && m.emissive_map.is_none()
-        })
+pub(super) fn eligible(lights: &Lit) -> bool {
+    std::arch::is_x86_feature_detected!("avx2") && lights.punt.is_empty()
 }
 
-/// Caller established AVX2 and the texture/light subset with `eligible`.
+/// Caller established AVX2 and the light subset with `eligible`.
 #[target_feature(enable = "avx2")]
 pub(super) unsafe fn shade8(
     samples: &[Hit],
@@ -282,6 +274,7 @@ pub(super) unsafe fn shade8(
     let mut emission = xyz;
     let mut metal = [0.; 8];
     let mut rough = metal;
+    let mut occlusion = [1.; 8];
     for (i, q) in samples.iter().take(8).enumerate() {
         if q.inv <= 0. {
             continue;
@@ -290,11 +283,16 @@ pub(super) unsafe fn shade8(
         let m = &asset.materials[tr.mat];
         let a = interpolate(tr, q.u, q.v, q.inv);
         xyz[i] = a.xyz;
-        base[i] = (m.base * a.c).truncate();
-        emission[i] = m.emissive;
-        metal[i] = m.metal;
-        rough[i] = m.rough;
-        let n = a.n.normalize_or_zero();
+        let channels = material_channels(asset, lit, m, tr.mat, a.uv, a.c);
+        base[i] = channels.color;
+        emission[i] = channels.emission;
+        metal[i] = channels.metal;
+        rough[i] = channels.rough;
+        occlusion[i] = channels.occlusion;
+        let mut n = a.n.normalize_or_zero();
+        if m.double && n.dot((eye - a.xyz).normalize_or_zero()) < 0. {
+            n = -n;
+        }
         geom[i] = if tr.normal.length_squared() > 0.25 {
             tr.normal
         } else {
@@ -320,7 +318,7 @@ pub(super) unsafe fn shade8(
     let (metal, rough) = (F::load(metal), F::load(rough));
     let (one, zero) = (F::spl(1.), F::spl(0.));
     let v = (P::spl(eye) - xyz).unit();
-    let mut light = base * P::spl(lit.ambient) * (one - F::spl(0.5) * metal);
+    let mut light = base * P::spl(lit.ambient) * F::load(occlusion) * (one - F::spl(0.5) * metal);
     let ndv = n.dot(v).max(F::spl(0.001));
     let r = rough.max(F::spl(0.09)).min(one);
     let a = r * r;
