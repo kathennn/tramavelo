@@ -45,6 +45,10 @@ The default `reference` backend is scalar. Use `--backend auto` for runtime CPU 
 
 Unreleased source builds can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. The normal install and the published v0.2.0 release are CPU-only.
 
+## Experimental 2D motion graphics
+
+The unreleased `motion` command draws flat vector scenes, animated layers, labels, and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. [Try the synthetic Signal demo](examples/motion/) or read the [scene format and integration guide](docs/motion-2d.md).
+
 ## Examples
 
 - [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)

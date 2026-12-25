@@ -6,6 +6,8 @@ Changes in development and in the published versions. See [usage and compatibili
 
 - Added `--device cpu|gpu` to `render` and `bench`. CPU remains the default. Source builds can enable [experimental Vulkan visibility](experimental-gpu.md) with the optional `gpu` Cargo feature. Shading, shadows, alpha blending and PNG output still use the CPU.
 
+- Added the experimental CPU `motion` command for [declarative 2D animation](motion-2d.md): vector layers, images, transforms, text, timed active-word captions, progress bars and PNG or ordered RGB output. The GLB path is unchanged.
+
 ## [v0.2.0](https://github.com/kathennn/tramavelo/releases/tag/v0.2.0) · 25 December 2026
 
 [Release notes and upgrade guide](release-v0.2.0.md) · [crates.io](https://crates.io/crates/tramavelo/0.2.0)
