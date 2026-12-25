@@ -218,6 +218,17 @@ pub struct Area {
     color: Vec3,
     power: f32,
     disk: bool,
+    casts_shadow: bool,
+}
+fn area_casts_shadow(l: &Value) -> R<bool> {
+    for key in ["casts_shadow", "blender_casts_shadow"] {
+        if let Some(value) = l.get(key) {
+            return value
+                .as_bool()
+                .ok_or_else(|| format!("{key} must be boolean").into());
+        }
+    }
+    Ok(true)
 }
 impl Area {
     pub fn from_manifest(path: &Path) -> R<Vec<Self>> {
@@ -271,6 +282,7 @@ impl Area {
                 color: vector(&l["linear_rgb"])?,
                 power: l["power_w_blender"].as_f64().ok_or("missing lamp power")? as f32,
                 disk,
+                casts_shadow: area_casts_shadow(l)?,
             });
         }
         Ok(lights)
@@ -539,7 +551,7 @@ impl Lit {
                 } else {
                     1
                 };
-                let shadow = if shadow_samples == 0 {
+                let shadow = if shadow_samples == 0 || !a.casts_shadow {
                     Vec::new()
                 } else if n == 1 {
                     vec![Shadow::new(pose, asset, a, a.center, 384)]

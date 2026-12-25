@@ -1,5 +1,7 @@
 # Tramavelo
 
+[Tramavelo on crates.io](https://crates.io/crates/tramavelo)
+
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
 ![Tramavelo. A CPU renderer for glTF scenes, built in Rust.](docs/media/banner.png)

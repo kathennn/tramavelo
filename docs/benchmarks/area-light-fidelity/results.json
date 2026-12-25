@@ -1,0 +1,142 @@
+{
+  "dimensions": [
+    192,
+    144
+  ],
+  "cases": {
+    "baseline": {
+      "exact_rgb": {
+        "avx2": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        },
+        "avx512": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        }
+      },
+      "cycles_vs_tramavelo": {
+        "changed_pixels": 27433,
+        "max_channel_delta": 156,
+        "mean_absolute_rgb": 10.351875964506172
+      }
+    },
+    "rough-floor": {
+      "exact_rgb": {
+        "avx2": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        },
+        "avx512": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        }
+      },
+      "cycles_vs_tramavelo": {
+        "changed_pixels": 27570,
+        "max_channel_delta": 156,
+        "mean_absolute_rgb": 12.302625868055555
+      }
+    },
+    "normal-map": {
+      "exact_rgb": {
+        "avx2": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        },
+        "avx512": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        }
+      },
+      "cycles_vs_tramavelo": {
+        "changed_pixels": 27454,
+        "max_channel_delta": 152,
+        "mean_absolute_rgb": 10.119225019290123
+      }
+    },
+    "warm-fill": {
+      "exact_rgb": {
+        "avx2": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        },
+        "avx512": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        }
+      },
+      "cycles_vs_tramavelo": {
+        "changed_pixels": 27567,
+        "max_channel_delta": 159,
+        "mean_absolute_rgb": 9.734941647376543
+      }
+    },
+    "shadowless-fill": {
+      "exact_rgb": {
+        "avx2": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        },
+        "avx512": {
+          "changed_pixels": 0,
+          "max_channel_delta": 0,
+          "mean_absolute_rgb": 0.0
+        }
+      }
+    }
+  },
+  "warm_fill_default_vs_v010": {
+    "changed_pixels": 0,
+    "max_channel_delta": 0,
+    "mean_absolute_rgb": 0.0
+  },
+  "v010_fill_toggle": {
+    "changed_pixels": 0,
+    "max_channel_delta": 0,
+    "mean_absolute_rgb": 0.0
+  },
+  "eevee_fill_toggle": {
+    "changed_pixels": 7760,
+    "max_channel_delta": 191,
+    "mean_absolute_rgb": 3.009862075617284
+  },
+  "new_tramavelo_fill_toggle": {
+    "changed_pixels": 6764,
+    "max_channel_delta": 213,
+    "mean_absolute_rgb": 4.022762345679013
+  },
+  "eevee_shadowless_vs_v010": {
+    "changed_pixels": 27515,
+    "max_channel_delta": 212,
+    "mean_absolute_rgb": 7.7545090663580245
+  },
+  "eevee_shadowless_vs_new": {
+    "changed_pixels": 27269,
+    "max_channel_delta": 84,
+    "mean_absolute_rgb": 4.111617476851852
+  },
+  "eevee_lit_region": {
+    "minimum_mean_rgb_increase": 8,
+    "pixels": 1613,
+    "v010": {
+      "changed_pixels": 1613,
+      "max_channel_delta": 212,
+      "mean_absolute_rgb": 65.92002479851209
+    },
+    "candidate": {
+      "changed_pixels": 1589,
+      "max_channel_delta": 80,
+      "mean_absolute_rgb": 11.869807811531308
+    }
+  }
+}

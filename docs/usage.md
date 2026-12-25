@@ -22,3 +22,9 @@
 Render the same inputs, times and settings to two directories, first with the `reference` backend and then with the candidate backend. On the same machine, compare decoded RGB bytes for matching filenames; a PNG's metadata or encoder settings may differ without changing its pixels. Keep the reference mode if a new scene fails that test.
 
 No-clobber output uses a same-filesystem hard link for the final commit. If a restricted filesystem does not support hard links, render to local storage; do not use `--overwrite` unless replacing outputs is safe.
+
+## Area-light shadows
+
+Within `formats[].area_lights_and_proxies[]`, set `"casts_shadow": false` to keep an area light's direct contribution but skip that light's visibility test. The field is optional and defaults to `true`. The compatibility alias `blender_casts_shadow` applies only when `casts_shadow` is absent. The selected value must be a JSON boolean. `--shadows 0` still disables all area-light shadow tests, regardless of their flags. The field does not affect glTF punctual lights, which use a different renderer path.
+
+This is a direct-light control, not a bounce light or a Cycles material match. See [the synthetic lighting comparison](benchmarks/area-light-fidelity/README.md) for tested examples, caveats and reproduction steps.
