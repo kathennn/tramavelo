@@ -1,4 +1,6 @@
 mod blend;
+#[cfg(target_arch = "aarch64")]
+mod neon;
 #[cfg(target_arch = "x86_64")]
 mod packet;
 #[cfg(target_arch = "x86_64")]
@@ -837,19 +839,54 @@ fn tile_vis<const N: usize>(
     }
     hits
 }
-fn tile_vis_packet<const N: usize>(
-    view: &View,
-    tris: &[Tri],
-    tile: usize,
-    ids: &[usize],
-    asset: &Asset,
-) -> Vec<Hit> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum VisibilityPath {
+    Scalar,
     #[cfg(target_arch = "x86_64")]
-    if N == 25 && std::arch::is_x86_feature_detected!("avx2") {
-        // SAFETY: runtime AVX2 check; intrinsics only load and store local arrays.
-        return unsafe { packet25_avx2(view, tris, tile, ids, asset) };
+    Avx2,
+    #[cfg(target_arch = "aarch64")]
+    Neon,
+}
+impl VisibilityPath {
+    fn detect<const N: usize>() -> Self {
+        if N == 25 && std::env::var_os("AXIOM_PACKET").is_some_and(|v| v == "1") {
+            #[cfg(target_arch = "x86_64")]
+            if std::arch::is_x86_feature_detected!("avx2") {
+                return Self::Avx2;
+            }
+            #[cfg(target_arch = "aarch64")]
+            if std::arch::is_aarch64_feature_detected!("neon") {
+                return Self::Neon;
+            }
+        }
+        Self::Scalar
     }
-    tile_vis::<N>(view, tris, tile, ids, asset)
+    fn name(self) -> &'static str {
+        match self {
+            Self::Scalar => "scalar",
+            #[cfg(target_arch = "x86_64")]
+            Self::Avx2 => "avx2",
+            #[cfg(target_arch = "aarch64")]
+            Self::Neon => "neon",
+        }
+    }
+    fn tile<const N: usize>(
+        self,
+        view: &View,
+        tris: &[Tri],
+        tile: usize,
+        ids: &[usize],
+        asset: &Asset,
+    ) -> Vec<Hit> {
+        match self {
+            Self::Scalar => tile_vis::<N>(view, tris, tile, ids, asset),
+            // SAFETY: detect requires 25 samples and the corresponding runtime CPU feature.
+            #[cfg(target_arch = "x86_64")]
+            Self::Avx2 => unsafe { packet25_avx2(view, tris, tile, ids, asset) },
+            #[cfg(target_arch = "aarch64")]
+            Self::Neon => unsafe { neon::packet25(view, tris, tile, ids, asset) },
+        }
+    }
 }
 #[cfg(target_arch = "x86_64")]
 #[target_feature(enable = "avx2")]
@@ -1454,6 +1491,39 @@ pub fn frame_with_look(
     exposure: f32,
     reference: Option<&ReferenceLook>,
 ) -> R<Vec<u8>> {
+    frame_with_paths(
+        asset,
+        pose,
+        areas,
+        w,
+        h,
+        shadow_samples,
+        exposure,
+        reference,
+    )
+    .map(|(rgb, _)| rgb)
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct RenderPaths {
+    /// Opaque/masked main-view coverage, excluding shadow maps and BLEND.
+    pub visibility: &'static str,
+    /// Main opaque/masked shading plan. Some samples may still use scalar.
+    pub shading: &'static str,
+    /// A scalar transparency pass is configured if the asset declares BLEND.
+    pub transparency: Option<&'static str>,
+}
+
+pub fn frame_with_paths(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+) -> R<(Vec<u8>, RenderPaths)> {
     let spp = std::env::var("AXIOM_SPP")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
@@ -1532,7 +1602,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     shadow_samples: usize,
     exposure: f32,
     reference: Option<&ReferenceLook>,
-) -> R<Vec<u8>> {
+) -> R<(Vec<u8>, RenderPaths)> {
     let has_blend = asset
         .materials
         .iter()
@@ -1561,7 +1631,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     let b = Binner::new(&tris, w, h);
     let eye = view.world.w_axis.truncate();
     let profile = std::env::var_os("AXIOM_PROFILE").is_some();
-    let packet = std::env::var_os("AXIOM_PACKET").is_some_and(|v| v == "1") && N == 25;
+    let visibility = VisibilityPath::detect::<N>();
     #[cfg(target_arch = "x86_64")]
     let shade_packet = FAST
         && N == 25
@@ -1574,27 +1644,28 @@ fn frame_variant<const N: usize, const FAST: bool>(
         && N == 25
         && std::env::var_os("AXIOM_BATCH16").is_some_and(|v| v == "1")
         && packet16::eligible(&lights);
+    #[cfg(target_arch = "x86_64")]
+    let shading = if tile_batch16 {
+        "avx512_tile"
+    } else if tile_batch {
+        "avx2_tile"
+    } else if shade_packet {
+        "avx2_edges"
+    } else {
+        "scalar"
+    };
+    #[cfg(not(target_arch = "x86_64"))]
+    let shading = "scalar";
+    let paths = RenderPaths {
+        visibility: visibility.name(),
+        shading,
+        transparency: has_blend.then_some("scalar"),
+    };
     if profile {
-        #[cfg(target_arch = "x86_64")]
-        let (visibility, shading) = (
-            if packet && std::arch::is_x86_feature_detected!("avx2") {
-                "avx2"
-            } else {
-                "scalar"
-            },
-            if tile_batch16 {
-                "avx512_tile"
-            } else if tile_batch {
-                "avx2_tile"
-            } else if shade_packet {
-                "avx2_edges"
-            } else {
-                "scalar"
-            },
+        eprintln!(
+            "profile_backend visibility={} shading={}",
+            paths.visibility, paths.shading
         );
-        #[cfg(not(target_arch = "x86_64"))]
-        let (visibility, shading) = ("scalar", "scalar");
-        eprintln!("profile_backend visibility={visibility} shading={shading}");
     }
     if profile && has_blend {
         eprintln!("profile_transparency visibility=scalar shading=scalar sort=per_sample");
@@ -1615,11 +1686,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
                 Vec::new()
             };
             let depth_ids = if has_blend { &opaque_ids[..] } else { &ids[..] };
-            let hits = if packet {
-                tile_vis_packet::<N>(&view, &tris, i, depth_ids, asset)
-            } else {
-                tile_vis::<N>(&view, &tris, i, depth_ids, asset)
-            };
+            let hits = visibility.tile::<N>(&view, &tris, i, depth_ids, asset);
             let transparent = if has_blend && opaque_ids.len() < ids.len() {
                 blend::fragments::<N>(&view, &tris, i, ids, &hits, asset)?
             } else {
@@ -1832,7 +1899,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     if profile {
         eprintln!("camera_visible_triangles={} geometry_ms={:.2} lighting_prep_ms={:.2} visibility_and_surface_ms={:.2} render_ms={:.2}",tris.len(),geometry_done.duration_since(begin).as_secs_f64()*1000.,lights_done.duration_since(geometry_done).as_secs_f64()*1000.,lights_done.elapsed().as_secs_f64()*1000.,begin.elapsed().as_secs_f64()*1000.);
     }
-    Ok(out)
+    Ok((out, paths))
 }
 pub fn save(path: &Path, w: usize, h: usize, rgb: &[u8]) -> R<()> {
     let mut enc = png::Encoder::new(BufWriter::new(File::create(path)?), w as u32, h as u32);

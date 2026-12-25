@@ -25,5 +25,13 @@ run_simd() {
     fi
 }
 if has avx2; then run_simd avx2_matches_golden AVX2; else record 'SKIP: AVX2 unavailable on this runner.'; fi
-if has avx512f && has avx512dq; then run_simd avx512_matches_golden AVX-512; else record 'SKIP: AVX-512F/DQ unavailable on this runner.'; fi
+if has avx2 && has avx512f && has avx512dq; then run_simd avx512_matches_golden AVX-512; else record 'SKIP: AVX-512F/DQ unavailable on this runner.'; fi
+if [[ $(uname -m) == aarch64 ]]; then
+    features=$(awk '/^Features[[:space:]]*:/ { sub(/^[^:]*:[[:space:]]+/, ""); print; exit }' /proc/cpuinfo)
+    if [[ " $features " == *" asimd "* ]]; then
+        run_simd neon_matches_golden NEON
+    else
+        record 'SKIP: AArch64 NEON/asimd unavailable on this runner.'
+    fi
+fi
 exit "$status"
