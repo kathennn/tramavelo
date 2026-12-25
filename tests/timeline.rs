@@ -233,6 +233,109 @@ fn validates_timing_assets_and_overlap_before_creating_frames() {
     assert!(!s.file("out").exists());
 }
 
+#[test]
+fn parallel_timeline_matches_serial_and_stops_after_a_corrupt_batch() {
+    let s = Scratch::new();
+    inputs(&s);
+    let mut project = baseline();
+    project["clips"][0]["count"] = json!(5);
+    s.json("p.json", &project);
+    fails(
+        s.cli(&[
+            "timeline",
+            "render",
+            "p.json",
+            "--threads",
+            "0",
+            "--output",
+            "invalid",
+        ]),
+        "threads must be 1..4",
+    );
+    fails(
+        s.cli(&[
+            "timeline",
+            "render",
+            "p.json",
+            "--threads",
+            "5",
+            "--output",
+            "invalid",
+        ]),
+        "threads must be 1..4",
+    );
+    assert!(!s.file("invalid").exists());
+    ok(s.cli(&["timeline", "render", "p.json", "--output", "serial"]));
+    ok(s.cli(&[
+        "timeline",
+        "render",
+        "p.json",
+        "--threads",
+        "2",
+        "--output",
+        "parallel",
+    ]));
+    for i in 0..6 {
+        assert_eq!(frame(&s.file("serial"), i), frame(&s.file("parallel"), i));
+    }
+    fails(
+        s.cli(&[
+            "timeline",
+            "render",
+            "p.json",
+            "--threads",
+            "2",
+            "--output",
+            "serial",
+        ]),
+        "new output directory",
+    );
+    assert_eq!(frame(&s.file("serial"), 0), [180, 0, 0].repeat(64));
+    let corrupt_path = s.file("sequence/frame-000001.png");
+    let mut corrupt = fs::read(&corrupt_path).unwrap();
+    // Keep the header intact for project preflight; damage the IDAT payload.
+    let pos = corrupt.windows(4).position(|w| w == b"IDAT").unwrap();
+    corrupt[pos + 4] ^= 0xff;
+    fs::write(corrupt_path, corrupt).unwrap();
+    fails(
+        s.cli(&[
+            "timeline",
+            "render",
+            "p.json",
+            "--threads",
+            "2",
+            "--output",
+            "partial",
+        ]),
+        "timeline frame 3:",
+    );
+    assert_eq!(frame(&s.file("partial"), 0), frame(&s.file("serial"), 0));
+    assert!(!s.file("partial/frame-000003.png").exists());
+    assert!(!s.file("partial/frame-000004.png").exists());
+    assert!(fs::read_dir(s.file("partial")).unwrap().all(|entry| {
+        !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".render-temp-")
+    }));
+    #[cfg(feature = "native-media")]
+    fails(
+        s.cli(&[
+            "timeline",
+            "export",
+            "p.json",
+            "--media",
+            "native",
+            "--threads",
+            "2",
+            "--output",
+            "native.mp4",
+        ]),
+        "native timeline export requires --threads 1",
+    );
+}
+
 #[cfg(unix)]
 #[test]
 fn mixed_workflow_fixture_imports_mp4_and_exports_frame_synced_audio() {
@@ -407,7 +510,17 @@ fn mixed_workflow_fixture_imports_mp4_and_exports_frame_synced_audio() {
         (42_000..45_000).contains(&onset),
         "audio tone starts near the 0.9s picture cut: {onset} samples"
     );
+    ok(run(&[
+        "timeline",
+        "export",
+        "project.json",
+        "--threads",
+        "2",
+        "--output",
+        "threaded.mp4",
+    ]));
     let original = fs::read(work.join("timeline.mp4")).unwrap();
+    assert_eq!(original, fs::read(work.join("threaded.mp4")).unwrap());
     fails(
         run(&[
             "timeline",

@@ -1,0 +1,2368 @@
+{
+  "portrait_repeated": {
+    "base": [
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 22399.25043600033,
+        "wall_stage_ms": {
+          "shot-hook": 2336.3562250006,
+          "shot-orbit": 2347.614108999551,
+          "shot-detail": 2352.3007200001302,
+          "shot-result": 2483.7441820000095,
+          "shot-hold": 100.90796000076807,
+          "shot-end": 106.7512670006181,
+          "project-inspect": 62.80130699997244,
+          "compose-png": 4798.88229000062,
+          "encode-and-verify": 7302.489620000415,
+          "export-probe": 10.267179000038595,
+          "export-decode": 495.12631200013857
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.212554,
+            "measured_work_ms": 2333.779161,
+            "total_ms": 2334.3255369999997,
+            "pose_ms_sum": 0.642181,
+            "render_ms_sum": 2293.0168369999997,
+            "png_ms_sum": 37.720413,
+            "frame_ms_sample_median": 96.821888
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.25984,
+            "measured_work_ms": 2344.921113,
+            "total_ms": 2345.527403,
+            "pose_ms_sum": 0.8933180000000001,
+            "render_ms_sum": 2304.193619,
+            "png_ms_sum": 37.495067,
+            "frame_ms_sample_median": 97.24160699999999
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.25592699999999996,
+            "measured_work_ms": 2349.461737,
+            "total_ms": 2350.1283399999998,
+            "pose_ms_sum": 0.5942189999999999,
+            "render_ms_sum": 2308.2818049999996,
+            "png_ms_sum": 38.006864,
+            "frame_ms_sample_median": 97.55832699999999
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.250929,
+            "measured_work_ms": 2480.789843,
+            "total_ms": 2481.376385,
+            "pose_ms_sum": 0.6862280000000001,
+            "render_ms_sum": 2440.9534089999997,
+            "png_ms_sum": 36.74209199999999,
+            "frame_ms_sample_median": 102.6141265
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.23698100000000002,
+            "measured_work_ms": 98.471429,
+            "total_ms": 98.950137,
+            "pose_ms_sum": 0.037087,
+            "render_ms_sum": 96.627851,
+            "png_ms_sum": 1.535841,
+            "frame_ms_sample_median": 98.204021
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.198632,
+            "measured_work_ms": 104.31249700000001,
+            "total_ms": 104.726607,
+            "pose_ms_sum": 0.050658,
+            "render_ms_sum": 102.529029,
+            "png_ms_sum": 1.495368,
+            "frame_ms_sample_median": 104.078711
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1814.613611,
+          "encode_ms": 5473.587818,
+          "verify_ms": 11.957591,
+          "total_ms": 7300.28769
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      },
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 22484.463488000074,
+        "wall_stage_ms": {
+          "shot-hook": 2353.483370999129,
+          "shot-orbit": 2359.2212940002355,
+          "shot-detail": 2363.2704139999987,
+          "shot-result": 2467.4674439993396,
+          "shot-hold": 103.36711800027842,
+          "shot-end": 106.45384600047691,
+          "project-inspect": 62.98443600007886,
+          "compose-png": 4813.013414000125,
+          "encode-and-verify": 7375.722603999748,
+          "export-probe": 10.159100000237231,
+          "export-decode": 467.25917300045694
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.25331000000000004,
+            "measured_work_ms": 2350.447772,
+            "total_ms": 2351.08857,
+            "pose_ms_sum": 0.8341770000000001,
+            "render_ms_sum": 2308.7228500000006,
+            "png_ms_sum": 38.90190199999999,
+            "frame_ms_sample_median": 96.766774
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.263817,
+            "measured_work_ms": 2356.2104179999997,
+            "total_ms": 2356.853607,
+            "pose_ms_sum": 0.7909259999999999,
+            "render_ms_sum": 2315.105769,
+            "png_ms_sum": 37.8729,
+            "frame_ms_sample_median": 97.7247365
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.227742,
+            "measured_work_ms": 2360.417758,
+            "total_ms": 2361.026869,
+            "pose_ms_sum": 0.7749830000000001,
+            "render_ms_sum": 2318.1842149999993,
+            "png_ms_sum": 38.968512,
+            "frame_ms_sample_median": 97.41872950000001
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.266316,
+            "measured_work_ms": 2464.583934,
+            "total_ms": 2465.1724870000003,
+            "pose_ms_sum": 0.5927709999999998,
+            "render_ms_sum": 2424.8855540000004,
+            "png_ms_sum": 36.63420099999999,
+            "frame_ms_sample_median": 102.39291349999999
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.23661600000000002,
+            "measured_work_ms": 100.97953799999999,
+            "total_ms": 101.48187899999999,
+            "pose_ms_sum": 0.049376,
+            "render_ms_sum": 99.01384300000001,
+            "png_ms_sum": 1.615947,
+            "frame_ms_sample_median": 100.683469
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.203603,
+            "measured_work_ms": 104.31723199999999,
+            "total_ms": 104.748857,
+            "pose_ms_sum": 0.044363,
+            "render_ms_sum": 102.480487,
+            "png_ms_sum": 1.521405,
+            "frame_ms_sample_median": 104.04936400000001
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1829.636028,
+          "encode_ms": 5533.344512000001,
+          "verify_ms": 10.76712,
+          "total_ms": 7373.858783000001
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      },
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 22506.749053999556,
+        "wall_stage_ms": {
+          "shot-hook": 2324.5538270002726,
+          "shot-orbit": 2342.0428019999235,
+          "shot-detail": 2355.8037659995534,
+          "shot-result": 2483.7544280007933,
+          "shot-hold": 101.03713799981051,
+          "shot-end": 107.6245550002568,
+          "project-inspect": 63.17097200007993,
+          "compose-png": 4871.115340999495,
+          "encode-and-verify": 7326.400720000493,
+          "export-probe": 9.892466000565037,
+          "export-decode": 519.5498180000868
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.256051,
+            "measured_work_ms": 2321.665263,
+            "total_ms": 2322.262503,
+            "pose_ms_sum": 0.712892,
+            "render_ms_sum": 2282.511061,
+            "png_ms_sum": 36.969856,
+            "frame_ms_sample_median": 96.46833050000001
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.24856299999999998,
+            "measured_work_ms": 2339.4027680000004,
+            "total_ms": 2339.96562,
+            "pose_ms_sum": 0.6310489999999999,
+            "render_ms_sum": 2299.595275,
+            "png_ms_sum": 36.880781,
+            "frame_ms_sample_median": 97.1291855
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.209502,
+            "measured_work_ms": 2353.199302,
+            "total_ms": 2353.707639,
+            "pose_ms_sum": 0.6322969999999999,
+            "render_ms_sum": 2312.402582,
+            "png_ms_sum": 37.93357599999999,
+            "frame_ms_sample_median": 97.551774
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.208557,
+            "measured_work_ms": 2480.993028,
+            "total_ms": 2481.57101,
+            "pose_ms_sum": 0.664534,
+            "render_ms_sum": 2441.653133,
+            "png_ms_sum": 36.378987,
+            "frame_ms_sample_median": 103.143845
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.230813,
+            "measured_work_ms": 98.608844,
+            "total_ms": 99.095254,
+            "pose_ms_sum": 0.039063999999999995,
+            "render_ms_sum": 96.73184,
+            "png_ms_sum": 1.590003,
+            "frame_ms_sample_median": 98.364149
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.198703,
+            "measured_work_ms": 105.445362,
+            "total_ms": 105.864037,
+            "pose_ms_sum": 0.038886,
+            "render_ms_sum": 103.60010199999999,
+            "png_ms_sum": 1.586419,
+            "frame_ms_sample_median": 105.228127
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1835.873528,
+          "encode_ms": 5477.409751,
+          "verify_ms": 11.213038,
+          "total_ms": 7324.597575000001
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      }
+    ],
+    "cand": [
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 20331.83561199985,
+        "wall_stage_ms": {
+          "shot-hook": 2341.650667000067,
+          "shot-orbit": 2338.792683000065,
+          "shot-detail": 2370.9629949999,
+          "shot-result": 2491.093560000081,
+          "shot-hold": 101.19087400016724,
+          "shot-end": 106.8976599999587,
+          "project-inspect": 63.59076199987612,
+          "compose-png": 2604.847055999926,
+          "encode-and-verify": 7400.967430000492,
+          "export-probe": 10.18747899979644,
+          "export-decode": 499.56074399960926
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.255098,
+            "measured_work_ms": 2338.8928579999997,
+            "total_ms": 2339.518125,
+            "pose_ms_sum": 0.7684880000000001,
+            "render_ms_sum": 2297.757955,
+            "png_ms_sum": 38.013616999999996,
+            "frame_ms_sample_median": 96.6735955
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.262691,
+            "measured_work_ms": 2335.845421,
+            "total_ms": 2336.4454600000004,
+            "pose_ms_sum": 0.8043419999999999,
+            "render_ms_sum": 2294.638739,
+            "png_ms_sum": 38.21958299999999,
+            "frame_ms_sample_median": 97.069072
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.26203899999999997,
+            "measured_work_ms": 2367.9580539999997,
+            "total_ms": 2368.583094,
+            "pose_ms_sum": 0.855225,
+            "render_ms_sum": 2323.4895460000002,
+            "png_ms_sum": 40.966564,
+            "frame_ms_sample_median": 98.430081
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.250364,
+            "measured_work_ms": 2488.1215220000004,
+            "total_ms": 2488.734594,
+            "pose_ms_sum": 0.9793180000000001,
+            "render_ms_sum": 2446.6145639999995,
+            "png_ms_sum": 37.786939,
+            "frame_ms_sample_median": 103.1227615
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.24749499999999997,
+            "measured_work_ms": 98.79311200000001,
+            "total_ms": 99.28645399999999,
+            "pose_ms_sum": 0.038837,
+            "render_ms_sum": 96.81448900000001,
+            "png_ms_sum": 1.666198,
+            "frame_ms_sample_median": 98.523446
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.19084199999999998,
+            "measured_work_ms": 104.78264,
+            "total_ms": 105.193257,
+            "pose_ms_sum": 0.041542,
+            "render_ms_sum": 102.838733,
+            "png_ms_sum": 1.6245299999999998,
+            "frame_ms_sample_median": 104.509038
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1826.010761,
+          "encode_ms": 5561.99121,
+          "verify_ms": 11.005363000000001,
+          "total_ms": 7399.123873
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      },
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 20227.002384000116,
+        "wall_stage_ms": {
+          "shot-hook": 2343.3393770001203,
+          "shot-orbit": 2341.0318870000992,
+          "shot-detail": 2351.525939999192,
+          "shot-result": 2482.2013610000795,
+          "shot-hold": 101.93830099979095,
+          "shot-end": 106.52329700042173,
+          "project-inspect": 63.15790600001492,
+          "compose-png": 2616.7004460003227,
+          "encode-and-verify": 7327.1562610007095,
+          "export-probe": 10.087663000376779,
+          "export-decode": 481.2397329997111
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.233823,
+            "measured_work_ms": 2340.367839,
+            "total_ms": 2341.002914,
+            "pose_ms_sum": 1.093882,
+            "render_ms_sum": 2298.062981,
+            "png_ms_sum": 38.84900900000001,
+            "frame_ms_sample_median": 97.13873849999999
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.239156,
+            "measured_work_ms": 2337.630361,
+            "total_ms": 2338.561666,
+            "pose_ms_sum": 0.8871809999999999,
+            "render_ms_sum": 2296.7272920000005,
+            "png_ms_sum": 37.69693399999999,
+            "frame_ms_sample_median": 97.04565450000001
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.236596,
+            "measured_work_ms": 2348.706785,
+            "total_ms": 2349.2795100000003,
+            "pose_ms_sum": 0.696247,
+            "render_ms_sum": 2306.4786870000003,
+            "png_ms_sum": 39.109812999999995,
+            "frame_ms_sample_median": 97.4243855
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.234962,
+            "measured_work_ms": 2478.706066,
+            "total_ms": 2479.645412,
+            "pose_ms_sum": 0.67696,
+            "render_ms_sum": 2438.459634,
+            "png_ms_sum": 37.26106000000001,
+            "frame_ms_sample_median": 102.894756
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.266461,
+            "measured_work_ms": 99.158532,
+            "total_ms": 99.70825599999999,
+            "pose_ms_sum": 0.052603,
+            "render_ms_sum": 97.214575,
+            "png_ms_sum": 1.6233389999999999,
+            "frame_ms_sample_median": 98.894672
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.216429,
+            "measured_work_ms": 104.33354899999999,
+            "total_ms": 104.785852,
+            "pose_ms_sum": 0.048523000000000004,
+            "render_ms_sum": 102.45527,
+            "png_ms_sum": 1.585237,
+            "frame_ms_sample_median": 104.093131
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1800.295878,
+          "encode_ms": 5513.644857,
+          "verify_ms": 11.211039000000001,
+          "total_ms": 7325.265445
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      },
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 20491.36025000007,
+        "wall_stage_ms": {
+          "shot-hook": 2362.7644370008056,
+          "shot-orbit": 2352.930504000142,
+          "shot-detail": 2376.664761000029,
+          "shot-result": 2477.622065000105,
+          "shot-hold": 103.4123310000723,
+          "shot-end": 105.91388800003187,
+          "project-inspect": 63.35721899995406,
+          "compose-png": 2600.796652000099,
+          "encode-and-verify": 7522.883104999892,
+          "export-probe": 10.295287999724678,
+          "export-decode": 512.8176190000886
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.251398,
+            "measured_work_ms": 2360.045427,
+            "total_ms": 2360.661997,
+            "pose_ms_sum": 0.925901,
+            "render_ms_sum": 2318.7661920000005,
+            "png_ms_sum": 38.284827,
+            "frame_ms_sample_median": 97.3832735
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.24123999999999998,
+            "measured_work_ms": 2350.048039,
+            "total_ms": 2350.624561,
+            "pose_ms_sum": 0.9777830000000002,
+            "render_ms_sum": 2307.4688189999997,
+            "png_ms_sum": 39.246053,
+            "frame_ms_sample_median": 97.7453615
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.236108,
+            "measured_work_ms": 2373.2106270000004,
+            "total_ms": 2373.825578,
+            "pose_ms_sum": 0.7225979999999999,
+            "render_ms_sum": 2329.850254,
+            "png_ms_sum": 40.02759399999999,
+            "frame_ms_sample_median": 97.4735785
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.43237000000000003,
+            "measured_work_ms": 2473.563987,
+            "total_ms": 2474.534696,
+            "pose_ms_sum": 0.626486,
+            "render_ms_sum": 2433.5730659999995,
+            "png_ms_sum": 36.973747,
+            "frame_ms_sample_median": 102.634917
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.213782,
+            "measured_work_ms": 101.057271,
+            "total_ms": 101.510982,
+            "pose_ms_sum": 0.038581000000000004,
+            "render_ms_sum": 99.237605,
+            "png_ms_sum": 1.566269,
+            "frame_ms_sample_median": 100.845629
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.198346,
+            "measured_work_ms": 103.799249,
+            "total_ms": 104.261274,
+            "pose_ms_sum": 0.048764999999999996,
+            "render_ms_sum": 102.038487,
+            "png_ms_sum": 1.53649,
+            "frame_ms_sample_median": 103.626781
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1798.299546,
+          "encode_ms": 5711.297638999999,
+          "verify_ms": 11.156083,
+          "total_ms": 7520.850407
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      }
+    ]
+  },
+  "portrait_cold_input_hint": {
+    "base": [
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": true,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 22675.495520000368,
+        "wall_stage_ms": {
+          "shot-hook": 2352.6048869998704,
+          "shot-orbit": 2347.759672000393,
+          "shot-detail": 2345.176857000297,
+          "shot-result": 2480.4701889997887,
+          "shot-hold": 101.42894299951877,
+          "shot-end": 106.02025900061562,
+          "project-inspect": 64.43321400001878,
+          "compose-png": 4869.546416000048,
+          "encode-and-verify": 7479.401800999767,
+          "export-probe": 10.3933340005824,
+          "export-decode": 516.099882999697
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.337849,
+            "measured_work_ms": 2349.577017,
+            "total_ms": 2350.274817,
+            "pose_ms_sum": 0.846294,
+            "render_ms_sum": 2308.234003,
+            "png_ms_sum": 38.21543199999999,
+            "frame_ms_sample_median": 96.690964
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.423941,
+            "measured_work_ms": 2344.500844,
+            "total_ms": 2345.293617,
+            "pose_ms_sum": 0.7777350000000001,
+            "render_ms_sum": 2304.147926,
+            "png_ms_sum": 37.263895,
+            "frame_ms_sample_median": 97.04020400000002
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.38794300000000004,
+            "measured_work_ms": 2342.3865360000004,
+            "total_ms": 2343.1118890000002,
+            "pose_ms_sum": 0.6277020000000001,
+            "render_ms_sum": 2300.4613010000003,
+            "png_ms_sum": 38.761503000000005,
+            "frame_ms_sample_median": 97.343292
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.353767,
+            "measured_work_ms": 2476.607176,
+            "total_ms": 2477.271643,
+            "pose_ms_sum": 0.6410259999999999,
+            "render_ms_sum": 2437.217048,
+            "png_ms_sum": 36.416488,
+            "frame_ms_sample_median": 102.57638
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.240957,
+            "measured_work_ms": 99.05162200000001,
+            "total_ms": 99.54086500000001,
+            "pose_ms_sum": 0.058427999999999994,
+            "render_ms_sum": 97.080776,
+            "png_ms_sum": 1.639981,
+            "frame_ms_sample_median": 98.783218
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.182796,
+            "measured_work_ms": 103.939054,
+            "total_ms": 104.37226600000001,
+            "pose_ms_sum": 0.047716,
+            "render_ms_sum": 102.10615100000001,
+            "png_ms_sum": 1.523994,
+            "frame_ms_sample_median": 103.680912
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1823.5525770000002,
+          "encode_ms": 5642.729026999999,
+          "verify_ms": 11.144235,
+          "total_ms": 7477.528543
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      }
+    ],
+    "cand": [
+      {
+        "resolution": [
+          720,
+          1280
+        ],
+        "fps": 12,
+        "frames": 1152,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": true,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "411edd5f16f9765b0faa9b62e6e56822fe51cd39686b04c29c1ab27065a9bd80",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "da853cc910cedfb727bc5f12d5b8eeea42d4307ce05d354af023b761226eaa19",
+          "narration.wav": "e2eb01157907b3e4d6d6f0843802f903737ce1829f7f60e71d45d89927c6c6be",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "29a76e24364d2314da75ff54cb32f0b61e5796996f63750bae6e880a2b1a4316",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "6aba90599968f44d099447607bbcb7ebfc1d0cc320ebe2b0c0364fcf54bac133"
+        },
+        "total_ms": 20444.070925000233,
+        "wall_stage_ms": {
+          "shot-hook": 2358.1876560001547,
+          "shot-orbit": 2345.700582000063,
+          "shot-detail": 2350.1108060008846,
+          "shot-result": 2479.2994030003683,
+          "shot-hold": 102.18325699952402,
+          "shot-end": 106.51641099957487,
+          "project-inspect": 65.3683850005109,
+          "compose-png": 2673.4163950004586,
+          "encode-and-verify": 7464.167723999708,
+          "export-probe": 10.564907000116364,
+          "export-decode": 486.42990899952565
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.407528,
+            "measured_work_ms": 2354.8845699999997,
+            "total_ms": 2355.7205,
+            "pose_ms_sum": 1.6819309999999998,
+            "render_ms_sum": 2307.7825900000003,
+            "png_ms_sum": 43.282590000000006,
+            "frame_ms_sample_median": 96.749927
+          },
+          "orbit": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.40586300000000003,
+            "measured_work_ms": 2342.392687,
+            "total_ms": 2343.202533,
+            "pose_ms_sum": 0.665502,
+            "render_ms_sum": 2301.411238,
+            "png_ms_sum": 38.09171400000001,
+            "frame_ms_sample_median": 97.1994465
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.40758,
+            "measured_work_ms": 2347.035542,
+            "total_ms": 2347.788059,
+            "pose_ms_sum": 1.046507,
+            "render_ms_sum": 2303.657348,
+            "png_ms_sum": 40.08664500000001,
+            "frame_ms_sample_median": 97.5315075
+          },
+          "result": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.391419,
+            "measured_work_ms": 2476.238195,
+            "total_ms": 2476.9695079999997,
+            "pose_ms_sum": 1.613427,
+            "render_ms_sum": 2434.640205,
+            "png_ms_sum": 38.02427599999999,
+            "frame_ms_sample_median": 102.593914
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.222574,
+            "measured_work_ms": 99.73868499999999,
+            "total_ms": 100.237014,
+            "pose_ms_sum": 0.039369999999999995,
+            "render_ms_sum": 97.838921,
+            "png_ms_sum": 1.63259,
+            "frame_ms_sample_median": 99.514588
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.234472,
+            "measured_work_ms": 104.297104,
+            "total_ms": 104.76722099999999,
+            "pose_ms_sum": 0.047633,
+            "render_ms_sum": 102.360231,
+            "png_ms_sum": 1.623643,
+            "frame_ms_sample_median": 104.035373
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 1796.898216,
+          "encode_ms": 5653.897105,
+          "verify_ms": 11.373751,
+          "total_ms": 7462.298307
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 720,
+            "height": 1280,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 1179648,
+            "nb_frames": "1152"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 4608000,
+            "nb_frames": "4501"
+          }
+        ],
+        "video_file_sha256": "957c5ebc59af5b73a9c732b4749b31e7bd78b09d81e962763b30a3e209e080ca"
+      }
+    ]
+  },
+  "diagnostic_repeated": {
+    "base": [
+      {
+        "resolution": [
+          180,
+          320
+        ],
+        "fps": 12,
+        "frames": 192,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "03de69730aba7b1d581e10ea9bc22549a1f6292493a49fdf8d49adb282778a2f",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "1e80f524d07f97ebb8ba6db7bb269e99d649c9af7fce688dd5be579402c256f9",
+          "narration.wav": "ed80226e1d46aeb7ae3b1ed13f9e64a9ee29b57ad27f4723638c4d62d58d23c1",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "e1d2979e237535a7f4afe3e7c996bf94052b9d465724e6f83ba38b369a2273d5",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "e23178994f3323a43ee357b29aec1482d43518dac29ab757989e71a40d0b1646"
+        },
+        "total_ms": 977.9084479996527,
+        "wall_stage_ms": {
+          "shot-hook": 205.6663169996682,
+          "shot-detail": 237.66893800075195,
+          "shot-hold": 11.689925999235129,
+          "shot-end": 11.620822999248048,
+          "project-inspect": 54.142472999956226,
+          "compose-png": 138.83283599989227,
+          "encode-and-verify": 278.60841999972763,
+          "export-probe": 7.692913000028057,
+          "export-decode": 30.795145999945817
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.257764,
+            "measured_work_ms": 203.188627,
+            "total_ms": 203.829198,
+            "pose_ms_sum": 0.5600409999999999,
+            "render_ms_sum": 194.72429699999998,
+            "png_ms_sum": 5.696306,
+            "frame_ms_sample_median": 8.315683
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.226703,
+            "measured_work_ms": 235.320272,
+            "total_ms": 235.846841,
+            "pose_ms_sum": 0.58244,
+            "render_ms_sum": 225.56041100000002,
+            "png_ms_sum": 6.755324,
+            "frame_ms_sample_median": 9.176255000000001
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.21917799999999998,
+            "measured_work_ms": 9.514049,
+            "total_ms": 9.978079000000001,
+            "pose_ms_sum": 0.051211,
+            "render_ms_sum": 8.99084,
+            "png_ms_sum": 0.276061,
+            "frame_ms_sample_median": 9.320884
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.168656,
+            "measured_work_ms": 9.691455,
+            "total_ms": 10.065263,
+            "pose_ms_sum": 0.040186,
+            "render_ms_sum": 9.197564,
+            "png_ms_sum": 0.27507699999999996,
+            "frame_ms_sample_median": 9.515139000000001
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 39.324092,
+          "encode_ms": 230.070602,
+          "verify_ms": 7.771979,
+          "total_ms": 277.222369
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 180,
+            "height": 320,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 196608,
+            "nb_frames": "192"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 768000,
+            "nb_frames": "751"
+          }
+        ],
+        "video_file_sha256": "6f5326a490d0a90d21ae553cbb30ce6e23706bd2a11e193aa065decbfeaf9444"
+      },
+      {
+        "resolution": [
+          180,
+          320
+        ],
+        "fps": 12,
+        "frames": 192,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "03de69730aba7b1d581e10ea9bc22549a1f6292493a49fdf8d49adb282778a2f",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "1e80f524d07f97ebb8ba6db7bb269e99d649c9af7fce688dd5be579402c256f9",
+          "narration.wav": "ed80226e1d46aeb7ae3b1ed13f9e64a9ee29b57ad27f4723638c4d62d58d23c1",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "e1d2979e237535a7f4afe3e7c996bf94052b9d465724e6f83ba38b369a2273d5",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "e23178994f3323a43ee357b29aec1482d43518dac29ab757989e71a40d0b1646"
+        },
+        "total_ms": 1020.2097490000597,
+        "wall_stage_ms": {
+          "shot-hook": 214.65670700035844,
+          "shot-detail": 236.61796899978071,
+          "shot-hold": 12.019640999824333,
+          "shot-end": 11.526332000357797,
+          "project-inspect": 54.214739000599366,
+          "compose-png": 147.81344899984106,
+          "encode-and-verify": 294.932400000107,
+          "export-probe": 10.750569000265386,
+          "export-decode": 36.01909000008163
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.192848,
+            "measured_work_ms": 212.48193500000002,
+            "total_ms": 212.956942,
+            "pose_ms_sum": 0.5835450000000001,
+            "render_ms_sum": 204.186146,
+            "png_ms_sum": 5.781701,
+            "frame_ms_sample_median": 8.4575175
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.200745,
+            "measured_work_ms": 233.510807,
+            "total_ms": 234.053858,
+            "pose_ms_sum": 0.6956920000000001,
+            "render_ms_sum": 223.855218,
+            "png_ms_sum": 6.698805000000001,
+            "frame_ms_sample_median": 9.112549000000001
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.328516,
+            "measured_work_ms": 9.251954999999999,
+            "total_ms": 9.908035,
+            "pose_ms_sum": 0.055545,
+            "render_ms_sum": 8.78648,
+            "png_ms_sum": 0.286711,
+            "frame_ms_sample_median": 9.131754
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.168641,
+            "measured_work_ms": 9.587767000000001,
+            "total_ms": 9.980136,
+            "pose_ms_sum": 0.03908,
+            "render_ms_sum": 9.148434,
+            "png_ms_sum": 0.241786,
+            "frame_ms_sample_median": 9.431776
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 43.197593,
+          "encode_ms": 241.053391,
+          "verify_ms": 8.491901,
+          "total_ms": 292.817276
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 180,
+            "height": 320,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 196608,
+            "nb_frames": "192"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 768000,
+            "nb_frames": "751"
+          }
+        ],
+        "video_file_sha256": "6f5326a490d0a90d21ae553cbb30ce6e23706bd2a11e193aa065decbfeaf9444"
+      },
+      {
+        "resolution": [
+          180,
+          320
+        ],
+        "fps": 12,
+        "frames": 192,
+        "jobs": 1,
+        "compose_threads": 1,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "0b4cf47f8ea4d7707d8f4288d6bdaf3e5cfd321de4d24c8459df6eeb88146ac2",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "03de69730aba7b1d581e10ea9bc22549a1f6292493a49fdf8d49adb282778a2f",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "1e80f524d07f97ebb8ba6db7bb269e99d649c9af7fce688dd5be579402c256f9",
+          "narration.wav": "ed80226e1d46aeb7ae3b1ed13f9e64a9ee29b57ad27f4723638c4d62d58d23c1",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "e1d2979e237535a7f4afe3e7c996bf94052b9d465724e6f83ba38b369a2273d5",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "e23178994f3323a43ee357b29aec1482d43518dac29ab757989e71a40d0b1646"
+        },
+        "total_ms": 998.0084319995512,
+        "wall_stage_ms": {
+          "shot-hook": 216.74918300050194,
+          "shot-detail": 232.3250299996289,
+          "shot-hold": 11.037940000278468,
+          "shot-end": 13.69768499989732,
+          "project-inspect": 53.467730000193114,
+          "compose-png": 143.80958800029475,
+          "encode-and-verify": 286.97451500011084,
+          "export-probe": 7.768557999952463,
+          "export-decode": 31.071829000211437
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.25236600000000003,
+            "measured_work_ms": 214.419964,
+            "total_ms": 214.977081,
+            "pose_ms_sum": 0.542992,
+            "render_ms_sum": 204.706957,
+            "png_ms_sum": 6.7932369999999995,
+            "frame_ms_sample_median": 8.776093
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.259351,
+            "measured_work_ms": 230.019426,
+            "total_ms": 230.584996,
+            "pose_ms_sum": 0.6174069999999999,
+            "render_ms_sum": 220.849783,
+            "png_ms_sum": 6.133547999999999,
+            "frame_ms_sample_median": 9.3152045
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.19207100000000002,
+            "measured_work_ms": 8.99985,
+            "total_ms": 9.40741,
+            "pose_ms_sum": 0.043733999999999995,
+            "render_ms_sum": 8.585189999999999,
+            "png_ms_sum": 0.257525,
+            "frame_ms_sample_median": 8.889136
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.17296,
+            "measured_work_ms": 11.792221,
+            "total_ms": 12.170862,
+            "pose_ms_sum": 0.046139,
+            "render_ms_sum": 11.399643,
+            "png_ms_sum": 0.240394,
+            "frame_ms_sample_median": 11.691386999999999
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 39.404073999999994,
+          "encode_ms": 237.930869,
+          "verify_ms": 8.100943,
+          "total_ms": 285.49826900000005
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 180,
+            "height": 320,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 196608,
+            "nb_frames": "192"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 768000,
+            "nb_frames": "751"
+          }
+        ],
+        "video_file_sha256": "6f5326a490d0a90d21ae553cbb30ce6e23706bd2a11e193aa065decbfeaf9444"
+      }
+    ],
+    "cand": [
+      {
+        "resolution": [
+          180,
+          320
+        ],
+        "fps": 12,
+        "frames": 192,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "03de69730aba7b1d581e10ea9bc22549a1f6292493a49fdf8d49adb282778a2f",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "1e80f524d07f97ebb8ba6db7bb269e99d649c9af7fce688dd5be579402c256f9",
+          "narration.wav": "ed80226e1d46aeb7ae3b1ed13f9e64a9ee29b57ad27f4723638c4d62d58d23c1",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "e1d2979e237535a7f4afe3e7c996bf94052b9d465724e6f83ba38b369a2273d5",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "e23178994f3323a43ee357b29aec1482d43518dac29ab757989e71a40d0b1646"
+        },
+        "total_ms": 950.6787469999836,
+        "wall_stage_ms": {
+          "shot-hook": 213.3534470003724,
+          "shot-detail": 223.5780959999829,
+          "shot-hold": 11.263971000516904,
+          "shot-end": 11.642097000731155,
+          "project-inspect": 55.46521499945811,
+          "compose-png": 106.56169800040516,
+          "encode-and-verify": 288.64506899935805,
+          "export-probe": 7.710224999755155,
+          "export-decode": 31.30911800053582
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.237413,
+            "measured_work_ms": 210.98683,
+            "total_ms": 211.560887,
+            "pose_ms_sum": 0.5810119999999999,
+            "render_ms_sum": 202.10900600000002,
+            "png_ms_sum": 6.200827000000002,
+            "frame_ms_sample_median": 8.5306405
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.21442799999999998,
+            "measured_work_ms": 221.23728300000002,
+            "total_ms": 221.76863,
+            "pose_ms_sum": 0.568122,
+            "render_ms_sum": 212.79040599999993,
+            "png_ms_sum": 5.936526,
+            "frame_ms_sample_median": 9.103314
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.209252,
+            "measured_work_ms": 9.236434,
+            "total_ms": 9.685686,
+            "pose_ms_sum": 0.041866,
+            "render_ms_sum": 8.793223,
+            "png_ms_sum": 0.264192,
+            "frame_ms_sample_median": 9.102303000000001
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.19114899999999999,
+            "measured_work_ms": 9.643179,
+            "total_ms": 10.05407,
+            "pose_ms_sum": 0.046879000000000004,
+            "render_ms_sum": 9.141519,
+            "png_ms_sum": 0.264347,
+            "frame_ms_sample_median": 9.456221000000001
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 39.808767,
+          "encode_ms": 239.14927699999998,
+          "verify_ms": 8.082453999999998,
+          "total_ms": 287.105524
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 180,
+            "height": 320,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 196608,
+            "nb_frames": "192"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 768000,
+            "nb_frames": "751"
+          }
+        ],
+        "video_file_sha256": "6f5326a490d0a90d21ae553cbb30ce6e23706bd2a11e193aa065decbfeaf9444"
+      },
+      {
+        "resolution": [
+          180,
+          320
+        ],
+        "fps": 12,
+        "frames": 192,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "03de69730aba7b1d581e10ea9bc22549a1f6292493a49fdf8d49adb282778a2f",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "1e80f524d07f97ebb8ba6db7bb269e99d649c9af7fce688dd5be579402c256f9",
+          "narration.wav": "ed80226e1d46aeb7ae3b1ed13f9e64a9ee29b57ad27f4723638c4d62d58d23c1",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "e1d2979e237535a7f4afe3e7c996bf94052b9d465724e6f83ba38b369a2273d5",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "e23178994f3323a43ee357b29aec1482d43518dac29ab757989e71a40d0b1646"
+        },
+        "total_ms": 959.7935199999483,
+        "wall_stage_ms": {
+          "shot-hook": 210.45227800004795,
+          "shot-detail": 222.78289300083998,
+          "shot-hold": 22.451823000665172,
+          "shot-end": 12.579559999721823,
+          "project-inspect": 54.53614900034154,
+          "compose-png": 106.94722700009152,
+          "encode-and-verify": 291.1910170005285,
+          "export-probe": 7.720105999396765,
+          "export-decode": 29.247894000036467
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.214585,
+            "measured_work_ms": 208.217724,
+            "total_ms": 208.738183,
+            "pose_ms_sum": 0.572308,
+            "render_ms_sum": 199.79387400000002,
+            "png_ms_sum": 5.7792449999999995,
+            "frame_ms_sample_median": 8.3812745
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.2069,
+            "measured_work_ms": 220.549667,
+            "total_ms": 221.078489,
+            "pose_ms_sum": 0.555503,
+            "render_ms_sum": 211.892331,
+            "png_ms_sum": 5.911086,
+            "frame_ms_sample_median": 9.094131
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.23150300000000001,
+            "measured_work_ms": 19.233587,
+            "total_ms": 19.820825,
+            "pose_ms_sum": 0.041172,
+            "render_ms_sum": 18.229274,
+            "png_ms_sum": 0.711577,
+            "frame_ms_sample_median": 19.081752
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.338259,
+            "measured_work_ms": 9.753577,
+            "total_ms": 10.366141,
+            "pose_ms_sum": 0.0531,
+            "render_ms_sum": 9.274055,
+            "png_ms_sum": 0.260802,
+            "frame_ms_sample_median": 9.590474
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 39.945318,
+          "encode_ms": 241.293759,
+          "verify_ms": 8.377575,
+          "total_ms": 289.682915
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 180,
+            "height": 320,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 196608,
+            "nb_frames": "192"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 768000,
+            "nb_frames": "751"
+          }
+        ],
+        "video_file_sha256": "6f5326a490d0a90d21ae553cbb30ce6e23706bd2a11e193aa065decbfeaf9444"
+      },
+      {
+        "resolution": [
+          180,
+          320
+        ],
+        "fps": 12,
+        "frames": 192,
+        "jobs": 1,
+        "compose_threads": 2,
+        "cold_input_hint": false,
+        "renderer_binary_sha256": "83f773eef6ff185c064d6b225300c3b9a1fe43ce84723cb53009c0b2d84a4e81",
+        "input_sha256": {
+          "NotoSansDisplay-Bold.ttf": "1640ba8acb852d9e00406e166d1fc0cedd62a4c20342fd92f1f6dbc7baa61de2",
+          "OFL.txt": "d773d87151398f802ed7ef3691719da7926908db69c576c06538d4ca4df490c2",
+          "checkpoints.json": "03de69730aba7b1d581e10ea9bc22549a1f6292493a49fdf8d49adb282778a2f",
+          "detail.glb": "8b6d158159e81efa2befe13139262b9ba692c64b87943f285541dff75859d0ef",
+          "detail.json": "d2e4c036247a0f6bbc9ffaaa34f73e1ac142be3847f624ddd11b0ac10dfc77ef",
+          "hook.glb": "dd29c7e4f9c28312efb1b80f177df153fb3962673a96e54f798e8989dcafe41e",
+          "hook.json": "79f6f60df83a5de60ae7de4baccd50279f625cacd2ca347b6379cd530f639050",
+          "mix.wav": "1e80f524d07f97ebb8ba6db7bb269e99d649c9af7fce688dd5be579402c256f9",
+          "narration.wav": "ed80226e1d46aeb7ae3b1ed13f9e64a9ee29b57ad27f4723638c4d62d58d23c1",
+          "orbit.glb": "31cd78c087d7c2be6851c22fd07e7a4a83897109f69de74909a270a321dc6578",
+          "orbit.json": "656dfbb172beae8b5c6fcf6bbca4abd420dd33039b6031ac7b0312194ab0617e",
+          "project.json": "e1d2979e237535a7f4afe3e7c996bf94052b9d465724e6f83ba38b369a2273d5",
+          "result.glb": "2ee985ca1064544a034c71fcd840190e791f5f92f4f08588abf798105f237335",
+          "result.json": "de1fb9300e7d368ddf39ef0ca29373d24b78917717888e62db98ccfc8a04fff7",
+          "voices.json": "e23178994f3323a43ee357b29aec1482d43518dac29ab757989e71a40d0b1646"
+        },
+        "total_ms": 939.166252999712,
+        "wall_stage_ms": {
+          "shot-hook": 206.86484900033975,
+          "shot-detail": 224.25272399959795,
+          "shot-hold": 11.179580000316491,
+          "shot-end": 11.609025999860023,
+          "project-inspect": 54.01858900040679,
+          "compose-png": 106.68630700001813,
+          "encode-and-verify": 284.8213030001716,
+          "export-probe": 7.991926999238785,
+          "export-decode": 30.618108000453503
+        },
+        "shot_reports_ms": {
+          "hook": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.238615,
+            "measured_work_ms": 204.50795399999998,
+            "total_ms": 205.063565,
+            "pose_ms_sum": 0.534603,
+            "render_ms_sum": 196.09465299999997,
+            "png_ms_sum": 5.695870999999999,
+            "frame_ms_sample_median": 8.311285999999999
+          },
+          "detail": {
+            "frames": 24,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.226221,
+            "measured_work_ms": 222.02382500000002,
+            "total_ms": 222.546042,
+            "pose_ms_sum": 0.6133919999999999,
+            "render_ms_sum": 213.19808400000002,
+            "png_ms_sum": 5.999888,
+            "frame_ms_sample_median": 9.0962415
+          },
+          "hold": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.2004,
+            "measured_work_ms": 9.162455,
+            "total_ms": 9.599022,
+            "pose_ms_sum": 0.045858,
+            "render_ms_sum": 8.682182000000001,
+            "png_ms_sum": 0.269701,
+            "frame_ms_sample_median": 9.000657
+          },
+          "end": {
+            "frames": 1,
+            "device_requested": "cpu",
+            "backend_selected": "avx512",
+            "visibility_backends": [
+              "avx2"
+            ],
+            "shading_backends": [
+              "scalar"
+            ],
+            "decode_ms": 0.195659,
+            "measured_work_ms": 9.67239,
+            "total_ms": 10.079584,
+            "pose_ms_sum": 0.042194,
+            "render_ms_sum": 9.211136999999999,
+            "png_ms_sum": 0.25846600000000003,
+            "frame_ms_sample_median": 9.514529000000001
+          }
+        },
+        "video_ms": {
+          "preflight_ms": 40.154679,
+          "encode_ms": 234.64426699999999,
+          "verify_ms": 8.469743,
+          "total_ms": 283.331731
+        },
+        "video_tracks": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 180,
+            "height": 320,
+            "avg_frame_rate": "12/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "duration_ts": 196608,
+            "nb_frames": "192"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 1,
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "duration_ts": 768000,
+            "nb_frames": "751"
+          }
+        ],
+        "video_file_sha256": "6f5326a490d0a90d21ae553cbb30ce6e23706bd2a11e193aa065decbfeaf9444"
+      }
+    ]
+  }
+}

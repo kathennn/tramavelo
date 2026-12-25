@@ -19,6 +19,12 @@ For a range or full review at lower resolution or FPS, use [`timeline draft`](dr
 
 [Named presets](motion-presets.md) add shot motion and an incoming visual transition without changing clip timing. The original `dissolve` overlap remains available.
 
+## Parallel PNG composition (experimental)
+
+`timeline render PROJECT.json --output NEW_FRAME_DIR --threads 2` composes independent PNG frames concurrently. `timeline export PROJECT.json --output NEW_FILE.mp4 --threads 2` opts in to the same PNG composition path before FFmpeg encoding. The default is one composition worker, and the accepted range is 1–4. At large resolutions the CLI may reduce the workers to cap the estimated concurrent frame-buffer memory. The flag does not tune the renderer or the encoder, change the frame grid, or skip any validation. Native streaming export remains single-threaded for composition; `--media native` with more than one thread is accepted only for `timeline render`. On a render failure, PNGs already written, including other frames from the failed batch, may remain. Export still verifies the complete MP4 before committing its output.
+
+See the [matched 3D benchmark](benchmarks/matched-3d/README.md) for the fixture, exact-frame checks and measured result on one host.
+
 ## Project format, schema 1
 
 | Field | Meaning |

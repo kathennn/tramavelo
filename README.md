@@ -91,6 +91,8 @@ Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, 
 
 [Queue local renders](docs/render-queue.md) to run jobs in order, keep finished outputs and get a job-by-job report.
 
+[Matched 3D benchmark](docs/benchmarks/matched-3d/README.md) measures optional parallel timeline composition without changing any frame.
+
 [Editorial research: three reference formats for Tramavelo (Spanish)](docs/research/portrait-editorial-references.md).
 
 ## Mix audio (experimental)
