@@ -75,6 +75,8 @@ pub(super) struct Settings {
     pub backend_requested: String,
     pub backend_selected: String,
     pub png_format: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gpu_adapter: Option<tramavelo::render::GpuAdapter>,
 }
 
 impl Manifest {

@@ -6,7 +6,7 @@
 
 ![Tramavelo. A CPU renderer for glTF scenes, built in Rust.](docs/media/banner.png)
 
-Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU. It is built for machines without a GPU and for scenes modeled and animated in Blender. It is a rasterizer, not a Blender or Cycles replacement.
+Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU by default. It is built for machines without a GPU and for scenes modeled and animated in Blender. It is a rasterizer, not a Blender or Cycles replacement.
 
 ## Install
 
@@ -42,6 +42,8 @@ tramavelo video frames/ --manifest --fps 24 --size 768x432 --codec h264 \
 `--frame N --output still.png` writes one still. A range is inclusive and names frames `frame-000000.png`, `frame-000001.png`, and so on. The command refuses to replace a file without `--overwrite`. For a managed sequence, start with `--manifest` in an empty directory. After interruption, repeat the same render command with `--resume` instead. It checks the original inputs and reuses only verified frames. See [the animation and MP4 workflow](docs/usage.md#resumable-animation-and-video) for recovery and encoding options.
 
 The default `reference` backend is scalar. Use `--backend auto` for runtime CPU dispatch at 25 coverage samples, or choose `avx2`, `avx512` or `neon` explicitly. x86 paths can accelerate coverage and eligible shading, and ARM64 NEON accelerates coverage while keeping scalar shading. [Read the selected and effective backends](docs/usage.md#backend-selection) in the render output. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
+
+Unreleased source builds can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. The normal install and the published v0.2.0 release are CPU-only.
 
 ## Examples
 

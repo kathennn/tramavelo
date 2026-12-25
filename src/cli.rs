@@ -13,7 +13,7 @@ use std::{
 use tramavelo::{compatibility::Report, render, Asset, Pose, Projection};
 type R<T> = Result<T, Box<dyn Error>>;
 type WorkerResult<T> = std::result::Result<T, String>;
-const HELP: &str = "Tramavelo, a CPU GLB renderer
+const HELP: &str = "Tramavelo, a GLB renderer with CPU and optional Vulkan visibility
 
 Commands:
   inspect SCENE.glb [--format json]
@@ -30,6 +30,8 @@ Render/bench options:
   --size 720x1280 | --fps 24 | --quality preview|balanced|max|custom
   --lighting manifest.json | --reference-settings exact.json --lut display.lut
   --coverage-samples 4|9|25 | --shadows 0..4 | --backend auto|reference|avx2|avx512|neon
+  --device cpu|gpu (default cpu; gpu needs a build with --features gpu)
+  --gpu-software (Vulkan CPU adapter for testing, not GPU acceleration)
   --exposure FACTOR (default 1.15, or 1.0 with --reference-settings)
   --threads auto|N | --jobs N | --timeline sample-times.json
   --format text|json | --progress jsonl | --profile | --overwrite
@@ -156,6 +158,7 @@ pub fn run(a: &[String]) -> R<()> {
             "shadows",
             "exposure",
             "backend",
+            "device",
             "threads",
             "jobs",
             "timeline",
@@ -171,6 +174,7 @@ pub fn run(a: &[String]) -> R<()> {
             "rest",
             "manifest",
             "resume",
+            "gpu-software",
         ],
     )?;
     for key in o.flags.keys().copied() {
@@ -253,8 +257,29 @@ pub fn run(a: &[String]) -> R<()> {
     if !matches!(spp, 4 | 9 | 25) {
         return Err("--coverage-samples must be 4, 9 or 25".into());
     }
-    let backend_requested = o.get("backend").unwrap_or("reference");
-    let backend = select_backend(backend_requested, spp, CpuFeatures::detect())?;
+    let device = match o.get("device").unwrap_or("cpu") {
+        "cpu" => "cpu",
+        "gpu" => "gpu",
+        _ => return Err("--device must be cpu or gpu".into()),
+    };
+    if o.has("gpu-software") && device != "gpu" {
+        return Err("--gpu-software requires --device gpu".into());
+    }
+    if device == "gpu" && o.has("backend") {
+        return Err("--backend selects a CPU path; omit it with --device gpu".into());
+    }
+    let (backend_requested, backend) = if device == "gpu" {
+        ("gpu", "gpu-vulkan")
+    } else {
+        let requested = o.get("backend").unwrap_or("reference");
+        if requested == "gpu" {
+            return Err("use --device gpu to select Vulkan; --backend selects CPU paths".into());
+        }
+        (
+            requested,
+            select_backend(requested, spp, CpuFeatures::detect())?,
+        )
+    };
     let shadows = o.val("shadows", 2usize)?;
     if shadows > 4 {
         return Err("--shadows must be 0..4".into());
@@ -301,6 +326,9 @@ pub fn run(a: &[String]) -> R<()> {
     if !(1..=64).contains(&threads) || !(1..=4).contains(&jobs) {
         return Err("--threads must be 1..64; --jobs 1..4".into());
     }
+    if device == "gpu" && jobs != 1 {
+        return Err("experimental GPU mode requires --jobs 1".into());
+    }
     let index: Vec<_> = (first..=last)
         .map(|i| {
             let time = if let Some(ts) = &timeline {
@@ -325,7 +353,10 @@ pub fn run(a: &[String]) -> R<()> {
             "AXIOM_EXACT_FAST",
             u8::from(matches!(backend, "avx2" | "avx512")).to_string(),
         ),
-        ("AXIOM_PACKET", u8::from(backend != "reference").to_string()),
+        (
+            "AXIOM_PACKET",
+            u8::from(device == "cpu" && backend != "reference").to_string(),
+        ),
         ("AXIOM_BATCH16", u8::from(backend == "avx512").to_string()),
         (
             "AXIOM_SHADE_PACKET",
@@ -341,6 +372,12 @@ pub fn run(a: &[String]) -> R<()> {
     if o.has("profile") {
         std::env::set_var("AXIOM_PROFILE", "1");
     }
+    let gpu = if device == "gpu" {
+        Some(render::GpuRenderer::new(o.has("gpu-software"))?)
+    } else {
+        None
+    };
+    let gpu_adapter = gpu.as_ref().map(render::GpuRenderer::adapter);
     let output = if cmd == "render" {
         Some(PathBuf::from(
             o.get("output").ok_or("render requires --output")?,
@@ -399,6 +436,7 @@ pub fn run(a: &[String]) -> R<()> {
                 backend_requested: backend_requested.to_owned(),
                 backend_selected: backend.to_owned(),
                 png_format: "rgb8".to_owned(),
+                gpu_adapter: gpu_adapter.cloned(),
             },
         };
         Some(sequence::Sequence::start(
@@ -457,16 +495,31 @@ pub fn run(a: &[String]) -> R<()> {
         pose.cameras.swap(0, cam);
         let pose_ms = ms(initial);
         let rt = Instant::now();
-        let (rgb, paths) = render::frame_with_paths(
-            &asset,
-            &pose,
-            &areas,
-            w,
-            h,
-            shadows,
-            exposure,
-            look.as_ref(),
-        )
+        let (rgb, paths) = if let Some(gpu) = &gpu {
+            render::frame_with_gpu(
+                gpu,
+                &asset,
+                &pose,
+                &areas,
+                w,
+                h,
+                shadows,
+                exposure,
+                look.as_ref(),
+                spp,
+            )
+        } else {
+            render::frame_with_paths(
+                &asset,
+                &pose,
+                &areas,
+                w,
+                h,
+                shadows,
+                exposure,
+                look.as_ref(),
+            )
+        }
         .map_err(|e| e.to_string())?;
         let render_ms = ms(rt);
         let save_time = Instant::now();
@@ -482,7 +535,8 @@ pub fn run(a: &[String]) -> R<()> {
         }
         let png_ms = ms(save_time);
         let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
-                         "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency});
+                         "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency,
+                         "gpu_tiles":paths.gpu_tiles,"mask_cpu_tiles":paths.mask_cpu_tiles});
         if prog.is_some() && write {
             eprintln!("{row}");
         }
@@ -526,7 +580,7 @@ pub fn run(a: &[String]) -> R<()> {
     let visibility = paths_for("visibility_backend");
     let shading = paths_for("shading_backend");
     let transparency = paths_for("transparency_backend");
-    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"rendered_frames":rendered_frames,"reused_frames":reused_frames,"manifest":sequence.as_ref().and_then(|_| output.as_ref()).map(|p|p.join(sequence::MANIFEST)),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend_requested,"backend_selected":backend,"visibility_backends":visibility,"shading_backends":shading,"transparency_backends":transparency,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
+    let report = json!({"command":cmd,"asset":path,"camera":camera,"clip":clip.map(|n|clips[n].0),"frames":index.len(),"rendered_frames":rendered_frames,"reused_frames":reused_frames,"manifest":sequence.as_ref().and_then(|_| output.as_ref()).map(|p|p.join(sequence::MANIFEST)),"frame_first":first,"frame_last":last,"fps":fps,"width":w,"height":h,"quality":quality,"coverage_samples":spp,"shadow_setting":shadows,"backend_requested":backend_requested,"backend_selected":backend,"device_requested":device,"gpu_adapter":gpu_adapter,"visibility_backends":visibility,"shading_backends":shading,"transparency_backends":transparency,"threads":threads,"jobs":jobs,"warmup":warmup,"repeats":repeats,"decode_ms":decode_ms,"measured_work_ms":working,"total_ms":ms(start),"mean_frame_ms":avg,"p95_frame_ms":p95,"timings":rows});
     if is_json {
         println!("{report}");
     } else {
@@ -538,6 +592,9 @@ pub fn run(a: &[String]) -> R<()> {
             println!("rendered={rendered_frames} reused={reused_frames}");
         }
         println!("quality={quality} coverage_samples={spp} shadow_setting={shadows} backend_requested={backend_requested} backend_selected={backend}");
+        if let Some(a) = gpu_adapter {
+            println!("device=gpu experimental_vulkan_adapter={} software={} (shading, shadows and PNG use CPU)",a.name,a.software);
+        }
         println!(
             "visibility={} shading={} transparency={}",
             visibility.into_iter().collect::<Vec<_>>().join(","),

@@ -1,4 +1,6 @@
 mod blend;
+mod gpu;
+pub use gpu::{GpuAdapter, GpuRenderer};
 #[cfg(target_arch = "aarch64")]
 mod neon;
 #[cfg(target_arch = "x86_64")]
@@ -1512,6 +1514,10 @@ pub struct RenderPaths {
     pub shading: &'static str,
     /// A scalar transparency pass is configured if the asset declares BLEND.
     pub transparency: Option<&'static str>,
+    /// Tiles with primary opaque visibility dispatched to Vulkan.
+    pub gpu_tiles: usize,
+    /// Tiles rasterized on the CPU because they contain alpha-mask geometry.
+    pub mask_cpu_tiles: usize,
 }
 
 pub fn frame_with_paths(
@@ -1539,6 +1545,7 @@ pub fn frame_with_paths(
             shadow_samples,
             exposure,
             reference,
+            None,
         ),
         (4, true) => frame_variant::<4, true>(
             asset,
@@ -1549,6 +1556,7 @@ pub fn frame_with_paths(
             shadow_samples,
             exposure,
             reference,
+            None,
         ),
         (9, false) => frame_variant::<9, false>(
             asset,
@@ -1559,6 +1567,7 @@ pub fn frame_with_paths(
             shadow_samples,
             exposure,
             reference,
+            None,
         ),
         (9, true) => frame_variant::<9, true>(
             asset,
@@ -1569,6 +1578,7 @@ pub fn frame_with_paths(
             shadow_samples,
             exposure,
             reference,
+            None,
         ),
         (25, false) => frame_variant::<25, false>(
             asset,
@@ -1579,6 +1589,7 @@ pub fn frame_with_paths(
             shadow_samples,
             exposure,
             reference,
+            None,
         ),
         (25, true) => frame_variant::<25, true>(
             asset,
@@ -1589,6 +1600,61 @@ pub fn frame_with_paths(
             shadow_samples,
             exposure,
             reference,
+            None,
+        ),
+        _ => Err("supported coverage counts: 4, 9 or 25".into()),
+    }
+}
+/// Render opaque visibility with an experimental Vulkan adapter and run the
+/// existing CPU lighting, shadows, masked tiles and transparency unchanged.
+pub fn frame_with_gpu(
+    gpu: &GpuRenderer,
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+    spp: usize,
+) -> R<(Vec<u8>, RenderPaths)> {
+    if !(16..=3840).contains(&w) || !(16..=3840).contains(&h) || w * h > 8_300_000 {
+        return Err("GPU output resolution outside size/pixel limit".into());
+    }
+    match spp {
+        4 => frame_variant::<4, false>(
+            asset,
+            pose,
+            areas,
+            w,
+            h,
+            shadow_samples,
+            exposure,
+            reference,
+            Some(gpu),
+        ),
+        9 => frame_variant::<9, false>(
+            asset,
+            pose,
+            areas,
+            w,
+            h,
+            shadow_samples,
+            exposure,
+            reference,
+            Some(gpu),
+        ),
+        25 => frame_variant::<25, false>(
+            asset,
+            pose,
+            areas,
+            w,
+            h,
+            shadow_samples,
+            exposure,
+            reference,
+            Some(gpu),
         ),
         _ => Err("supported coverage counts: 4, 9 or 25".into()),
     }
@@ -1602,6 +1668,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     shadow_samples: usize,
     exposure: f32,
     reference: Option<&ReferenceLook>,
+    gpu: Option<&GpuRenderer>,
 ) -> R<(Vec<u8>, RenderPaths)> {
     let has_blend = asset
         .materials
@@ -1631,7 +1698,28 @@ fn frame_variant<const N: usize, const FAST: bool>(
     let b = Binner::new(&tris, w, h);
     let eye = view.world.w_axis.truncate();
     let profile = std::env::var_os("AXIOM_PROFILE").is_some();
-    let visibility = VisibilityPath::detect::<N>();
+    let visibility = if gpu.is_some() {
+        VisibilityPath::Scalar
+    } else {
+        VisibilityPath::detect::<N>()
+    };
+    #[cfg(feature = "gpu")]
+    let gpu_frame = gpu
+        .map(|device| gpu::GpuFrame::<N>::new(device, &view, &tris, &b, asset))
+        .transpose()?;
+    #[cfg(feature = "gpu")]
+    let (gpu_tiles, mask_cpu_tiles) = gpu_frame
+        .as_ref()
+        .map(|frame| {
+            use gpu::TileKind::*;
+            (
+                frame.kinds.iter().filter(|k| **k == OpaqueGpu).count(),
+                frame.kinds.iter().filter(|k| **k == MaskCpu).count(),
+            )
+        })
+        .unwrap_or_default();
+    #[cfg(not(feature = "gpu"))]
+    let (gpu_tiles, mask_cpu_tiles) = (0, 0);
     #[cfg(target_arch = "x86_64")]
     let shade_packet = FAST
         && N == 25
@@ -1657,8 +1745,15 @@ fn frame_variant<const N: usize, const FAST: bool>(
     #[cfg(not(target_arch = "x86_64"))]
     let shading = "scalar";
     let paths = RenderPaths {
-        visibility: visibility.name(),
+        visibility: match (gpu_tiles, mask_cpu_tiles) {
+            (0, 0) => visibility.name(),
+            (0, _) => "scalar-mask",
+            (_, 0) => "gpu-vulkan",
+            (_, _) => "gpu-vulkan+scalar-mask",
+        },
         shading,
+        gpu_tiles,
+        mask_cpu_tiles,
         transparency: has_blend.then_some("scalar"),
     };
     if profile {
@@ -1671,166 +1766,150 @@ fn frame_variant<const N: usize, const FAST: bool>(
         eprintln!("profile_transparency visibility=scalar shading=scalar sort=per_sample");
     }
     let histogram = std::env::var_os("AXIOM_COUNTS").is_some_and(|v| v == "1");
-    let tiles = b
-        .list
-        .par_iter()
-        .enumerate()
-        .map(|(i, ids)| {
-            let vt = profile.then(Instant::now);
-            let opaque_ids: Vec<_> = if has_blend {
-                ids.iter()
-                    .copied()
-                    .filter(|&id| !matches!(asset.materials[tris[id].mat].alpha, Alpha::Blend))
-                    .collect()
-            } else {
-                Vec::new()
-            };
-            let depth_ids = if has_blend { &opaque_ids[..] } else { &ids[..] };
-            let hits = visibility.tile::<N>(&view, &tris, i, depth_ids, asset);
-            let transparent = if has_blend && opaque_ids.len() < ids.len() {
-                blend::fragments::<N>(&view, &tris, i, ids, &hits, asset)?
-            } else {
-                Vec::new()
-            };
-            let mut next_fragment = 0;
-            let sh = profile.then(Instant::now);
-            let mut rgb = Vec::with_capacity(hits.len() / N * 3);
-            let mut counts = [0usize; 6];
-            #[cfg(target_arch = "x86_64")]
-            let batched = if tile_batch16 {
-                Some(unsafe {
-                    packet16::shade_tile::<N>(&hits, &tris, asset, &lights, eye, exposure)
-                })
-            } else {
-                tile_batch.then(|| unsafe {
-                    packet::shade_tile::<N>(&hits, &tris, asset, &lights, eye, exposure)
-                })
-            };
-            #[cfg(not(target_arch = "x86_64"))]
-            let batched: Option<Vec<Vec3>> = None;
-            for (pixel, s) in hits.chunks_exact(N).enumerate() {
-                if histogram {
-                    let has = s.iter().filter(|r| r.inv > 0.).count();
-                    let same = has == N && s.iter().all(|r| r.id == s[0].id);
-                    let samples = if same { 1 } else { has };
-                    counts[0] += usize::from(same);
-                    counts[1] += usize::from(!same && has > 0);
-                    counts[2] += samples;
-                    counts[3] += usize::from(has == 0);
-                    if has > 0 {
-                        for a in s.iter().filter(|r| r.inv > 0.).take(samples) {
-                            let m = &asset.materials[tris[a.id as usize].mat];
-                            counts[4] += usize::from(m.normal_map.is_some());
-                            counts[5] += usize::from(m.base_map.is_some());
-                        }
+    let process_tile = |i: usize, ids: &[usize], gpu_ids: Option<&[u32]>| -> Result<_, String> {
+        let vt = profile.then(Instant::now);
+        let opaque_ids: Vec<_> = if has_blend {
+            ids.iter()
+                .copied()
+                .filter(|&id| !matches!(asset.materials[tris[id].mat].alpha, Alpha::Blend))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let depth_ids = if has_blend { &opaque_ids[..] } else { &ids[..] };
+        #[cfg(feature = "gpu")]
+        let hits = if let Some(winners) = gpu_ids {
+            gpu::hits_from_ids::<N>(&view, &tris, i, winners)?
+        } else {
+            visibility.tile::<N>(&view, &tris, i, depth_ids, asset)
+        };
+        #[cfg(not(feature = "gpu"))]
+        let hits = {
+            let _ = gpu_ids;
+            visibility.tile::<N>(&view, &tris, i, depth_ids, asset)
+        };
+        let transparent = if has_blend && opaque_ids.len() < ids.len() {
+            blend::fragments::<N>(&view, &tris, i, ids, &hits, asset)?
+        } else {
+            Vec::new()
+        };
+        let mut next_fragment = 0;
+        let sh = profile.then(Instant::now);
+        let mut rgb = Vec::with_capacity(hits.len() / N * 3);
+        let mut counts = [0usize; 6];
+        #[cfg(target_arch = "x86_64")]
+        let batched = if tile_batch16 {
+            Some(unsafe { packet16::shade_tile::<N>(&hits, &tris, asset, &lights, eye, exposure) })
+        } else {
+            tile_batch.then(|| unsafe {
+                packet::shade_tile::<N>(&hits, &tris, asset, &lights, eye, exposure)
+            })
+        };
+        #[cfg(not(target_arch = "x86_64"))]
+        let batched: Option<Vec<Vec3>> = None;
+        for (pixel, s) in hits.chunks_exact(N).enumerate() {
+            if histogram {
+                let has = s.iter().filter(|r| r.inv > 0.).count();
+                let same = has == N && s.iter().all(|r| r.id == s[0].id);
+                let samples = if same { 1 } else { has };
+                counts[0] += usize::from(same);
+                counts[1] += usize::from(!same && has > 0);
+                counts[2] += samples;
+                counts[3] += usize::from(has == 0);
+                if has > 0 {
+                    for a in s.iter().filter(|r| r.inv > 0.).take(samples) {
+                        let m = &asset.materials[tris[a.id as usize].mat];
+                        counts[4] += usize::from(m.normal_map.is_some());
+                        counts[5] += usize::from(m.base_map.is_some());
                     }
                 }
-                let first = next_fragment;
-                while transparent
-                    .get(next_fragment)
-                    .is_some_and(|f| f.slot < (pixel + 1) * N)
-                {
-                    next_fragment += 1;
-                }
-                let color = if next_fragment > first {
-                    let shared = if s[0].inv > 0. && s.iter().all(|h| h.inv > 0. && h.id == s[0].id)
-                    {
-                        batched.as_ref().map(|c| c[pixel])
-                    } else {
-                        None
-                    };
-                    blend::composite::<N, FAST>(
-                        pixel * N,
-                        s,
-                        &transparent[first..next_fragment],
-                        shared,
-                        &tris,
-                        asset,
-                        &lights,
-                        eye,
-                        exposure,
-                    )
-                } else if let Some(c) = &batched {
-                    c[pixel]
-                } else if s[0].inv > 0. && s.iter().all(|r| r.inv > 0. && r.id == s[0].id) {
-                    // Interior color is shaded at the mean of the covered subsamples once.
-                    let tr = &tris[s[0].id as usize];
-                    let mut u = 0.;
-                    let mut v = 0.;
-                    let mut inv = 0.;
-                    for q in s {
-                        u += q.u;
-                        v += q.v;
-                        inv += q.inv;
-                    }
-                    shade::<FAST>(
-                        asset,
-                        &lights,
-                        &asset.materials[tr.mat],
-                        interpolate(
-                            tr,
-                            u * (1. / N as f32),
-                            v * (1. / N as f32),
-                            inv * (1. / N as f32),
-                        ),
-                        eye,
-                        exposure,
-                        tr,
-                        inv * (1. / N as f32),
-                    )
+            }
+            let first = next_fragment;
+            while transparent
+                .get(next_fragment)
+                .is_some_and(|f| f.slot < (pixel + 1) * N)
+            {
+                next_fragment += 1;
+            }
+            let color = if next_fragment > first {
+                let shared = if s[0].inv > 0. && s.iter().all(|h| h.inv > 0. && h.id == s[0].id) {
+                    batched.as_ref().map(|c| c[pixel])
                 } else {
-                    let mut c = Vec3::ZERO;
-                    #[cfg(target_arch = "x86_64")]
-                    if shade_packet {
-                        for batch in s.chunks(8) {
-                            if batch.len() == 8 {
-                                // SAFETY: feature and subset checked once at frame setup.
-                                let colored = unsafe {
-                                    packet::shade8(batch, &tris, asset, &lights, eye, exposure)
-                                };
-                                for color in colored {
-                                    c += color;
-                                }
-                            } else {
-                                for q in batch {
-                                    if q.inv > 0. {
-                                        let tr = &tris[q.id as usize];
-                                        c += shade::<FAST>(
-                                            asset,
-                                            &lights,
-                                            &asset.materials[tr.mat],
-                                            interpolate(tr, q.u, q.v, q.inv),
-                                            eye,
-                                            exposure,
-                                            tr,
-                                            q.inv,
-                                        );
-                                    } else {
-                                        c += BACKGROUND;
-                                    }
-                                }
+                    None
+                };
+                blend::composite::<N, FAST>(
+                    pixel * N,
+                    s,
+                    &transparent[first..next_fragment],
+                    shared,
+                    &tris,
+                    asset,
+                    &lights,
+                    eye,
+                    exposure,
+                )
+            } else if let Some(c) = &batched {
+                c[pixel]
+            } else if s[0].inv > 0. && s.iter().all(|r| r.inv > 0. && r.id == s[0].id) {
+                // Interior color is shaded at the mean of the covered subsamples once.
+                let tr = &tris[s[0].id as usize];
+                let mut u = 0.;
+                let mut v = 0.;
+                let mut inv = 0.;
+                for q in s {
+                    u += q.u;
+                    v += q.v;
+                    inv += q.inv;
+                }
+                shade::<FAST>(
+                    asset,
+                    &lights,
+                    &asset.materials[tr.mat],
+                    interpolate(
+                        tr,
+                        u * (1. / N as f32),
+                        v * (1. / N as f32),
+                        inv * (1. / N as f32),
+                    ),
+                    eye,
+                    exposure,
+                    tr,
+                    inv * (1. / N as f32),
+                )
+            } else {
+                let mut c = Vec3::ZERO;
+                #[cfg(target_arch = "x86_64")]
+                if shade_packet {
+                    for batch in s.chunks(8) {
+                        if batch.len() == 8 {
+                            // SAFETY: feature and subset checked once at frame setup.
+                            let colored = unsafe {
+                                packet::shade8(batch, &tris, asset, &lights, eye, exposure)
+                            };
+                            for color in colored {
+                                c += color;
                             }
-                        }
-                    } else {
-                        for q in s {
-                            if q.inv > 0. {
-                                let tr = &tris[q.id as usize];
-                                c += shade::<FAST>(
-                                    asset,
-                                    &lights,
-                                    &asset.materials[tr.mat],
-                                    interpolate(tr, q.u, q.v, q.inv),
-                                    eye,
-                                    exposure,
-                                    tr,
-                                    q.inv,
-                                );
-                            } else {
-                                c += BACKGROUND;
+                        } else {
+                            for q in batch {
+                                if q.inv > 0. {
+                                    let tr = &tris[q.id as usize];
+                                    c += shade::<FAST>(
+                                        asset,
+                                        &lights,
+                                        &asset.materials[tr.mat],
+                                        interpolate(tr, q.u, q.v, q.inv),
+                                        eye,
+                                        exposure,
+                                        tr,
+                                        q.inv,
+                                    );
+                                } else {
+                                    c += BACKGROUND;
+                                }
                             }
                         }
                     }
-                    #[cfg(not(target_arch = "x86_64"))]
+                } else {
                     for q in s {
                         if q.inv > 0. {
                             let tr = &tris[q.id as usize];
@@ -1848,33 +1927,100 @@ fn frame_variant<const N: usize, const FAST: bool>(
                             c += BACKGROUND;
                         }
                     }
-                    c * (1. / N as f32)
-                };
-                let display = if let Some(lut) = lut {
-                    lut.map(color)
-                } else {
-                    let c = film(color);
-                    Vec3::new(
-                        to_srgb(c.x.clamp(0., 1.)),
-                        to_srgb(c.y.clamp(0., 1.)),
-                        to_srgb(c.z.clamp(0., 1.)),
-                    )
-                };
-                for x in display.to_array() {
-                    rgb.push((x.clamp(0., 1.) * 255. + 0.5) as u8);
                 }
-            }
-            let (v, s) = if let (Some(vt), Some(sh)) = (vt, sh) {
-                (
-                    sh.duration_since(vt).as_secs_f64() * 1000.,
-                    sh.elapsed().as_secs_f64() * 1000.,
-                )
-            } else {
-                (0., 0.)
+                #[cfg(not(target_arch = "x86_64"))]
+                for q in s {
+                    if q.inv > 0. {
+                        let tr = &tris[q.id as usize];
+                        c += shade::<FAST>(
+                            asset,
+                            &lights,
+                            &asset.materials[tr.mat],
+                            interpolate(tr, q.u, q.v, q.inv),
+                            eye,
+                            exposure,
+                            tr,
+                            q.inv,
+                        );
+                    } else {
+                        c += BACKGROUND;
+                    }
+                }
+                c * (1. / N as f32)
             };
-            Ok((rgb, v, s, counts))
-        })
-        .collect::<Result<Vec<_>, String>>()?;
+            let display = if let Some(lut) = lut {
+                lut.map(color)
+            } else {
+                let c = film(color);
+                Vec3::new(
+                    to_srgb(c.x.clamp(0., 1.)),
+                    to_srgb(c.y.clamp(0., 1.)),
+                    to_srgb(c.z.clamp(0., 1.)),
+                )
+            };
+            for x in display.to_array() {
+                rgb.push((x.clamp(0., 1.) * 255. + 0.5) as u8);
+            }
+        }
+        let (v, s) = if let (Some(vt), Some(sh)) = (vt, sh) {
+            (
+                sh.duration_since(vt).as_secs_f64() * 1000.,
+                sh.elapsed().as_secs_f64() * 1000.,
+            )
+        } else {
+            (0., 0.)
+        };
+        Ok((rgb, v, s, counts))
+    };
+    let cpu_tiles = || {
+        b.list
+            .par_iter()
+            .enumerate()
+            .map(|(i, ids)| process_tile(i, ids, None))
+            .collect::<Result<Vec<_>, String>>()
+    };
+    #[cfg(not(feature = "gpu"))]
+    let tiles = cpu_tiles()?;
+    #[cfg(feature = "gpu")]
+    let tiles = if let Some(frame) = gpu_frame {
+        let mut tiles = Vec::with_capacity(b.list.len());
+        let mut gpu_ms = 0.;
+        let stride = TILE * TILE * N;
+        let mut start = 0;
+        while start < b.list.len() {
+            let end = start + frame.batch_len(start);
+            let batch = &b.list[start..end];
+            let kinds = &frame.kinds[start..end];
+            let begin = Instant::now();
+            let winners = if kinds.contains(&gpu::TileKind::OpaqueGpu) {
+                Some(frame.dispatch(start, batch.len())?)
+            } else {
+                None
+            };
+            gpu_ms += begin.elapsed().as_secs_f64() * 1000.;
+            let result: Result<Vec<_>, String> = batch
+                .par_iter()
+                .enumerate()
+                .map(|(i, ids)| {
+                    let gpu_ids = match kinds[i] {
+                        gpu::TileKind::OpaqueGpu => winners
+                            .as_ref()
+                            .map(|rows| &rows[i * stride..(i + 1) * stride]),
+                        _ => None,
+                    };
+                    process_tile(start + i, ids, gpu_ids)
+                })
+                .collect();
+            tiles.extend(result?);
+            start = end;
+        }
+        if profile {
+            eprintln!("gpu_dispatch_and_readback_ms={gpu_ms:.2} gpu_tiles={gpu_tiles} scalar_mask_tiles={mask_cpu_tiles}");
+        }
+        tiles
+    } else {
+        cpu_tiles()?
+    };
     let mut out = vec![0; w * h * 3];
     for (i, (t, _, _, _)) in tiles.iter().enumerate() {
         blit(i, w, h, 3, t, &mut out);

@@ -27,6 +27,8 @@ Render and bench print the requested `quality` and effective `coverage_samples` 
 
 ## Backend selection
 
+`--backend` selects a CPU path. In unreleased source builds, `--device gpu` selects [experimental Vulkan visibility](experimental-gpu.md) instead; omit `--backend` in that mode.
+
 The default remains scalar `reference`. Choose `--backend auto` for runtime selection. At 25 coverage samples, it chooses AVX-512 when usable, otherwise AVX2, then NEON on capable ARM64, otherwise scalar. AVX-512 requires AVX2, AVX-512F and AVX-512DQ because it shares the AVX2 visibility path. Explicit `avx2`, `avx512` or `neon` requests on incompatible CPUs or coverage grids fail with a diagnostic; only `auto` silently selects a supported backend. NEON accelerates primary opaque/mask visibility, not surface shading. Use a portable build to test this behavior: machine-wide build flags can raise the executable's CPU requirements before dispatch.
 
 Read `backend_requested` for your flag and `backend_selected` for the hardware choice. `visibility_backends` and `shading_backends` list the paths selected across rendered frames for opaque/masked geometry after scene eligibility checks. Each JSON timing row and progress event has `visibility_backend`, `shading_backend` and `transparency_backend`; `--profile` prints the same path names for opaque/mask on stderr. A packet shading path can still mix in scalar work for some samples or materials. Shadows are not included in the visibility field, and transparency is separate (`scalar` if a BLEND pass is configured, absent or `null` otherwise).

@@ -53,3 +53,33 @@ jobs:
         with:
           name: portable-simd-${{ matrix.runner }}
           path: ${{ runner.temp }}/portable-simd.json
+
+  vulkan-software:
+    name: Vulkan visibility (Mesa lavapipe)
+    runs-on: ubuntu-latest
+    env:
+      RUST_TOOLCHAIN: '1.89.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust and Mesa software Vulkan
+        run: |
+          rustup toolchain install 1.89.0 --profile minimal --no-self-update
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers
+      - name: Check Vulkan output against CPU reference without hardware
+        env:
+          TRAMAVELO_GOLDEN_ARTIFACTS: ${{ runner.temp }}/tramavelo-vulkan-goldens
+        run: |
+          icd=$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd"
+          export VK_DRIVER_FILES="$icd"
+          export XDG_RUNTIME_DIR=$(mktemp -d)
+          trap 'rmdir "$XDG_RUNTIME_DIR"' EXIT
+          cargo test --locked --features gpu --test golden vulkan_software_matches_reference -- --ignored --exact
+      - name: Preserve failed comparison images
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tramavelo-vulkan-golden-failures
+          path: ${{ runner.temp }}/tramavelo-vulkan-goldens
+          if-no-files-found: ignore

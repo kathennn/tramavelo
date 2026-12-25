@@ -1,6 +1,10 @@
 # Tramavelo changelog
 
-Changes in the published versions. See [usage and compatibility](usage.md) for current commands.
+Changes in development and in the published versions. See [usage and compatibility](usage.md) for current commands.
+
+## Unreleased
+
+- Added `--device cpu|gpu` to `render` and `bench`. CPU remains the default. Source builds can enable [experimental Vulkan visibility](experimental-gpu.md) with the optional `gpu` Cargo feature. Shading, shadows, alpha blending and PNG output still use the CPU.
 
 ## [v0.2.0](https://github.com/kathennn/tramavelo/releases/tag/v0.2.0) · 25 December 2026
 

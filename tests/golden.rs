@@ -467,3 +467,238 @@ fn changed_pixel_fails_and_writes_diff() {
     assert_eq!(Rgb::read(&failed.join("diff.png")).pixel(1, 0), [0, 0, 0]);
     fs::remove_dir_all(work).unwrap();
 }
+
+#[test]
+fn cpu_device_is_the_default_and_gpu_flags_are_explicit() {
+    let root = fixture_root();
+    let invoke = |options: &[&str]| {
+        Command::new(BIN)
+            .current_dir(&root)
+            .args([
+                "bench",
+                "scenes/depth-clipping.glb",
+                "--camera",
+                "GoldenCamera",
+                "--rest",
+                "--frame",
+                "0",
+                "--size",
+                "48x48",
+                "--threads",
+                "1",
+                "--warmup",
+                "0",
+                "--repeat",
+                "1",
+                "--format",
+                "json",
+            ])
+            .args(options)
+            .output()
+            .unwrap()
+    };
+    for args in [&[][..], &["--device", "cpu"][..]] {
+        let output = invoke(args);
+        assert!(output.status.success(), "{:?}", output);
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["device_requested"], "cpu");
+        assert!(report["gpu_adapter"].is_null());
+        assert_eq!(report["timings"][0]["gpu_tiles"], 0);
+    }
+    let reject = |args: &[&str], msg: &str| {
+        let output = invoke(args);
+        assert!(!output.status.success(), "{args:?}");
+        let err = String::from_utf8_lossy(&output.stderr);
+        assert!(err.contains(msg), "{err}");
+    };
+    reject(&["--gpu-software"], "requires --device gpu");
+    reject(
+        &["--device", "gpu", "--backend", "auto"],
+        "selects a CPU path",
+    );
+    reject(&["--device", "gpu", "--jobs", "2"], "requires --jobs 1");
+    #[cfg(not(feature = "gpu"))]
+    reject(&["--device", "gpu"], "GPU support was not built");
+}
+
+#[cfg(feature = "gpu")]
+#[test]
+#[ignore = "set the Vulkan ICD to Mesa lavapipe and run explicitly"]
+fn vulkan_software_matches_reference() {
+    let root = fixture_root();
+    let work = scratch("vulkan-software");
+    let invoke = |scene: &str, output: &Path, options: &[&str], gpu: &[&str]| {
+        Command::new(BIN)
+            .current_dir(&root)
+            .arg("render")
+            .arg(scene)
+            .args([
+                "--camera",
+                "GoldenCamera",
+                "--threads",
+                "1",
+                "--exposure",
+                "1",
+                "--format",
+                "json",
+                "--fps",
+                "4",
+                "--output",
+            ])
+            .arg(output)
+            .args(options)
+            .args(gpu)
+            .output()
+            .unwrap()
+    };
+    let success = |out: std::process::Output| -> Value {
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice(&out.stdout).unwrap()
+    };
+    let software = ["--device", "gpu", "--gpu-software"];
+    let depth = "scenes/depth-clipping.glb";
+    let cases: [(&str, &[&str]); 7] = [
+        (
+            depth,
+            &[
+                "--rest",
+                "--frame",
+                "0",
+                "--shadows",
+                "0",
+                "--size",
+                "137x137",
+                "--coverage-samples",
+                "4",
+            ],
+        ),
+        (
+            depth,
+            &[
+                "--rest",
+                "--frame",
+                "0",
+                "--shadows",
+                "0",
+                "--size",
+                "80x80",
+                "--coverage-samples",
+                "9",
+            ],
+        ),
+        (
+            depth,
+            &[
+                "--rest",
+                "--frame",
+                "0",
+                "--shadows",
+                "0",
+                "--size",
+                "80x80",
+                "--coverage-samples",
+                "25",
+            ],
+        ),
+        (
+            "scenes/alpha-mask.glb",
+            &[
+                "--rest",
+                "--frame",
+                "0",
+                "--shadows",
+                "0",
+                "--size",
+                "80x80",
+                "--lighting",
+                "scenes/key.lights.json",
+            ],
+        ),
+        (
+            "scenes/shadow.glb",
+            &[
+                "--rest",
+                "--frame",
+                "0",
+                "--shadows",
+                "4",
+                "--size",
+                "80x80",
+                "--lighting",
+                "scenes/key.lights.json",
+            ],
+        ),
+        (
+            "scenes/skinning.glb",
+            &[
+                "--clip",
+                "Bend",
+                "--frame",
+                "2",
+                "--shadows",
+                "0",
+                "--size",
+                "80x80",
+            ],
+        ),
+        (
+            "scenes/blend-layers.glb",
+            &["--frame", "0", "--shadows", "0", "--size", "80x80"],
+        ),
+    ];
+    for (i, (scene, options)) in cases.iter().enumerate() {
+        let cpu = work.join(format!("{i}-cpu.png"));
+        let gpu = work.join(format!("{i}-gpu.png"));
+        success(invoke(scene, &cpu, options, &[]));
+        let report = success(invoke(scene, &gpu, options, &software));
+        let row = &report["timings"][0];
+        assert_eq!(report["gpu_adapter"]["device_type"], "Cpu");
+        assert_eq!(report["gpu_adapter"]["software"], true);
+        assert_eq!(row["shading_backend"], "scalar");
+        if i == 3 {
+            assert!(row["mask_cpu_tiles"].as_u64().unwrap() > 0, "{row}");
+        } else {
+            assert_eq!(row["visibility_backend"], "gpu-vulkan", "{row}");
+            assert!(row["gpu_tiles"].as_u64().unwrap() > 0, "{row}");
+        }
+        if i == 0 {
+            // The partial-edge viewport exercises more than one Vulkan dispatch.
+            assert!(row["gpu_tiles"].as_u64().unwrap() > 16);
+        }
+        if i == 6 {
+            assert_eq!(row["transparency_backend"], "scalar");
+        }
+        compare(&cpu, &gpu, &work.join(format!("diff-{i}")))
+            .unwrap_or_else(|e| panic!("{scene} ({options:?}): {e}"));
+    }
+    let out = invoke(
+        depth,
+        &work.join("no-fallback.png"),
+        cases[0].1,
+        &["--device", "gpu"],
+    );
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no Vulkan GPU adapter found"));
+    let sequence = work.join("sequence");
+    let opts = [
+        "--rest",
+        "--frames",
+        "0..=1",
+        "--size",
+        "80x80",
+        "--manifest",
+    ];
+    let begun = success(invoke(depth, &sequence, &opts, &software));
+    assert_eq!(begun["rendered_frames"], 2);
+    let resume = ["--rest", "--frames", "0..=1", "--size", "80x80", "--resume"];
+    let continued = success(invoke(depth, &sequence, &resume, &software));
+    assert_eq!(continued["reused_frames"], 2);
+    let mix = invoke(depth, &sequence, &resume, &["--device", "cpu"]);
+    assert!(!mix.status.success());
+    assert!(String::from_utf8_lossy(&mix.stderr).contains("settings"));
+    fs::remove_dir_all(work).unwrap();
+}
