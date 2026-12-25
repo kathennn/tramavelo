@@ -18,6 +18,8 @@ imgdec = { package = "image", version = "0.25", default-features = false, featur
 rayon = "1.12"
 png = "0.18"
 serde_json = "1"
+sha2 = "0.10.9"
+serde = { version = "1", features = ["derive"] }
 
 [profile.release]
 codegen-units = 1

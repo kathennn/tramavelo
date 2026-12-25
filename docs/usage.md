@@ -4,7 +4,7 @@
 - Scenes: triangles, perspective camera, glTF punctual lights or an optional Tramavelo area-light manifest; TRS animation, rigid props and skinning up to four weight influences. The original Blender file stays in Blender.
 - Materials: opaque and alpha-mask, base colors and glTF texture samplers, metallic/roughness, occlusion, emissive, and tangent-space normals. Check the export visually. Rendering does not promise feature-for-feature or color parity with Cycles.
 - Out of scope: orthographic rendering, morph targets, Draco/Meshopt, volumes, motion blur, path-traced indirect light and arbitrary Blender shader nodes. Export physically based materials and bake unsupported nodes where appropriate.
-- Output: sRGB PNG; optional H.264 MP4 via `tramavelo video` and FFmpeg/libx264. Optional `--audio` and `--subtitles` are FFmpeg inputs. A timed sequence has no audio unless supplied.
+- Output: sRGB PNG; optional H.264 MP4 via `tramavelo video` and FFmpeg/libx264 with ffprobe. Optional `--audio` and `--subtitles` are FFmpeg inputs. A timed sequence has no audio unless supplied.
 - `--quality` controls coverage sampling. The earlier `preview` and default `max` settings are unchanged; see [Render quality](#render-quality).
 - Explicit selections: a camera/clip can be selected by name or numeric index. If there is more than one candidate, select it explicitly. `--rest` disables animation. A JSON `--timeline` can provide an array of animation sample times in seconds. Output stays at the given FPS.
 - Diagnostics: `inspect` reports what the loader sees; `validate` checks supported structure and pose samples but cannot promise every animation time or material will look right. `validate --asset-only` does not require a camera. `bench` renders without writing images, reports warmups and work time, and accepts `--format json`. `--progress jsonl` streams per-frame data to stderr during rendering; `--profile` adds internal phase timing.
@@ -43,6 +43,23 @@ Transparent fragments are shaded and sorted on the scalar path even with SIMD en
 2. Export deforming meshes with joints, weights, normals and tangents. Use the primary UV set for texture maps. Export animation with baked TRS when necessary.
 3. Match the desired output aspect to the exported camera and check units. Use `tramavelo inspect` to find the camera, clip and time interval, then render a still before a sequence.
 4. Use `--lighting` only for a Tramavelo area-light manifest. The examples show the schema; it is not interchangeable with a generic Blender export. `--reference-settings` and `--lut` are optional and require a matching area-light manifest/settings pair. Without a matching LUT, the built-in display curve is used.
+
+## Resumable animation and video
+
+```sh
+tramavelo render examples/orbital-relay.glb --camera Camera --clip Motion \
+  --frames '0..=47' --fps 24 --size 640x360 --quality balanced \
+  --lighting examples/orbital-relay.lights.json --manifest --output frames/ \
+  --progress jsonl --format json
+tramavelo video frames/ --manifest --fps 24 --size 640x360 --codec h264 \
+  --output orbital-relay.mp4 --progress jsonl --format json
+```
+
+1. **Start** with `render --manifest` and a new or empty frame directory. It records the frame indices and sample times, selected camera and clip, effective settings, requested and selected CPU backend, and SHA-256 fingerprints for the exact renderer binary and input file bytes. The receipt for each committed PNG binds its size and fingerprint to the manifest and frame index. Keep `render-manifest.json`, `.tramavelo-frames/` and the PNGs together.
+2. **Resume** by replacing `--manifest` with `--resume` and repeating the same render. Use the same executable and input bytes (paths may change), frame range, sample times and settings. Threads and jobs may change. This is useful after Ctrl-C, a killed process or removed PNGs. A compatible receipt by itself allows regeneration; a PNG with no matching receipt, or a changed PNG, is refused without replacing it. Follow the diagnostic and move the unverified PNG separately before trying again. If a receipt itself differs after regeneration, preserve that directory and start a new one. Use one writer per directory and do not change inputs or outputs during a run. Staging prevents partial commits on process interruption; it does not promise recovery after storage or power failure. Once all jobs have stopped, leftover `.render-temp-*` files from a killed process can be removed. Fingerprints catch accidental drift, not intentional edits to both the data and metadata.
+3. **Encode** after rendering finishes. If the manifest exists, `video` uses its FPS, dimensions and complete recorded range by default; `--manifest` requires one. An explicit `--start` and `--count` can select a complete subrange. For an unmanaged directory, supply `--start`, `--count`, `--fps` and `--size` for an explicit check; otherwise the defaults are start index 0, the last numbered PNG at or after that index, FPS 24, and the first frame's size. Only consecutive `frame-NNNNNN.png` files of matching even dimensions are accepted for H.264 (`yuv420p`). `--size` checks dimensions; it does not scale. Without a manifest each still PNG is decoded during preflight. FFmpeg must include `libx264`, and ffprobe must be on `PATH`. The output is staged and checked for codec, pixel format, dimensions, FPS, frame count and video duration before it replaces anything. H.264 is lossy; the PNGs are unchanged and remain the exact-quality reference. `--overwrite` is optional for the final MP4, never for a managed render.
+
+With `--progress jsonl`, render writes frame events (`rendered` or `reused`) and video writes `preflight`, `encode` and `verified` events to stderr. `--format json` writes the summary to stdout, including reused and rendered frame counts, or the separate preflight, encode and verification timings. Audio and burned-in subtitles can be supplied as local files with `video --audio` and `--subtitles`; a sequence has no audio unless supplied. [See the measured synthetic workflow](benchmarks/animation-video/README.md).
 
 ## Compare exact RGB output
 

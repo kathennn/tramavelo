@@ -19,8 +19,17 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Rust 1.89.0
         run: rustup toolchain install 1.89.0 --profile minimal --no-self-update
-      - name: Check scalar and available SIMD backends
+      - name: Ensure FFmpeg and ffprobe are available for the video test
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -version
+          ffprobe -version
+      - name: Check scalar and available SIMD backends and real MP4 export
         env:
+          TRAMAVELO_REQUIRE_FFMPEG: "1"
           TRAMAVELO_GOLDEN_ARTIFACTS: ${{ runner.temp }}/tramavelo-render-goldens
         run: bash tests/golden/run-linux-ci.sh
       - name: Preserve expected, actual, and diff images
