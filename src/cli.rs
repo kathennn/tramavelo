@@ -6,6 +6,7 @@ mod motion;
 mod native_media;
 mod presets;
 mod procedural;
+mod queue;
 mod sequence;
 mod templates;
 mod timeline;
@@ -39,6 +40,7 @@ Commands:
   scene check|build PROJECT.json (experimental built-in 3D)
   templates list|check|import|create (experimental)
   presets list|expand (experimental)
+  queue init|add|list|move|cancel|retry|run|report (experimental)
   captions import|align|font-license (experimental)
   voices list|render|pack|license (experimental, Linux)
   audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
@@ -86,6 +88,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "captions"
                 | "scene"
                 | "templates"
+                | "queue"
                 | "presets"
                 | "voices"
                 | "motion"
@@ -189,6 +192,9 @@ pub fn run(a: &[String]) -> R<()> {
     }
     if cmd == "presets" {
         return presets::run(&a[1..]);
+    }
+    if cmd == "queue" {
+        return queue::run(&a[1..]);
     }
     if cmd == "templates" {
         return templates::run(&a[1..]);
