@@ -75,6 +75,8 @@ Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and suppo
 
 Use [`tramavelo audio mix`](docs/audio-mix.md) to place and trim narration, music and effects, add fades and ducking, and export one measured PCM WAV for the timeline. Mixing does not require FFmpeg. Use [`tramavelo audio music`](docs/music-bed.md) to generate a simple instrumental bed offline from a seed, tempo, length and intensity.
 
+Generate narration with the [offline voice catalog](docs/offline-voices.md) on Linux x86-64 or arm64. The experimental starter voices cover English and Spanish without downloading a model or installing a separate speech tool.
+
 ## Examples
 
 - [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)

@@ -9,7 +9,7 @@ repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
 categories = ["command-line-utilities", "rendering"]
 license-file = "LICENSE"
-include = ["/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/production/axiom-24/*.jpg"]
+include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/production/axiom-24/*.jpg"]
 
 [features]
 default = []
@@ -38,6 +38,13 @@ rff-codec-h264 = { version = "=0.3.39", features = ["asm"], optional = true }
 rff-format = { version = "=0.9.15", optional = true }
 rff-format-mp4 = { version = "=0.9.15", optional = true }
 rusty_aac = { version = "=2.3.1", optional = true }
+
+[target.'cfg(all(target_os = "linux", target_endian = "little", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+base64 = "=0.22.1"
+ureq = { version = "=3.3.0", default-features = false, features = ["rustls"] }
+
+[build-dependencies]
+cc = "=1.16.0"
 
 [profile.release]
 codegen-units = 1

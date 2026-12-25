@@ -6,6 +6,7 @@ mod native_media;
 mod sequence;
 mod timeline;
 mod video;
+mod voices;
 use rayon::prelude::*;
 use serde_json::{json, Value};
 use std::{
@@ -30,6 +31,7 @@ Commands:
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   captions import INPUT.srt|vtt|json --output NEW_CUES.json (experimental)
+  voices list|render|pack|license (experimental, Linux)
   audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
   audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)
   timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
@@ -72,6 +74,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "timeline"
                 | "audio"
                 | "captions"
+                | "voices"
                 | "motion"
                 | "--help"
                 | "-h"
@@ -173,6 +176,9 @@ pub fn run(a: &[String]) -> R<()> {
     }
     if cmd == "captions" {
         return captions::run(&a[1..]);
+    }
+    if cmd == "voices" {
+        return voices::run(&a[1..]);
     }
     if cmd == "audio" {
         return audio::run(&a[1..]);

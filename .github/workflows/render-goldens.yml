@@ -106,10 +106,10 @@ jobs:
           ffprobe -version
       - name: Check native AAC and MP4 verification
         run: cargo test --release --locked --features native-media --bin tramavelo native_media::tests
-      - name: Check WAV interoperability and native caption burn-in
+      - name: Check WAV interoperability, native captions and offline voices
         env:
           TRAMAVELO_REQUIRE_FFMPEG: "1"
-        run: cargo test --release --locked --features native-media --test audio --test captions
+        run: cargo test --release --locked --features native-media --test audio --test captions --test voices
       - name: Exercise the CLI without FFmpeg or ffprobe on its PATH
         run: |
           cargo build --release --locked --features native-media --bin tramavelo

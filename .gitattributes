@@ -1,0 +1,3 @@
+
+# Preserve upstream Pico whitespace and notices as distributed.
+/vendor/pico/** -whitespace linguist-vendored

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "language": "es-ES",
+  "voice": "pico-es-es",
+  "pace_percent": 100,
+  "segments": [
+    {"text": "Hola. Esta escena explica cómo preparar los subtítulos.", "pause_after_ms": 350},
+    {"text": "La música queda por debajo de la voz."}
+  ]
+}
