@@ -437,6 +437,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dfa686283ad6dd069f105e5ab091b04c62850d3e4cf5d67debad1933f55023df"
 
 [[package]]
+name = "hound"
+version = "3.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f"
+
+[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -756,6 +762,54 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "rff-codec"
+version = "0.9.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "87482f8242830ca5f5c4b6db6d96f9eba7c2ac71c9baacc9174df7e0e6816bd9"
+dependencies = [
+ "rff-core",
+]
+
+[[package]]
+name = "rff-codec-h264"
+version = "0.3.39"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a29a2c3b242d48750099f0a0eb7d8684a23be07952300d2f4402cc507e7c37a7"
+dependencies = [
+ "rff-codec",
+ "rff-core",
+ "rusty_h264",
+]
+
+[[package]]
+name = "rff-core"
+version = "0.9.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72d2a254ce79fbcf0863bd47844c7084d3a98895970a441a2228c12ccaa780c4"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "rff-format"
+version = "0.9.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4449cda71095b162f30b87fe94492ff31e48ec12d9e39e64b1091c49a1db3651"
+dependencies = [
+ "rff-core",
+]
+
+[[package]]
+name = "rff-format-mp4"
+version = "0.9.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e1f1b0bb2db3723f395fe25ef9323fb64a10e19c061064ffeb797a8dbcde695"
+dependencies = [
+ "rff-core",
+ "rff-format",
+]
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -766,6 +820,70 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "rusty_aac"
+version = "2.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad17919c00d7ccf33302170fb417709c4090fd76d4c9e842a94043ca371aa33e"
+
+[[package]]
+name = "rusty_h264"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ef074c5754773a86c4e749b6ee5149e337c06797a087d5d47aea97701482f9c"
+dependencies = [
+ "rusty_h264-common",
+ "rusty_h264-decoder",
+ "rusty_h264-encoder",
+]
+
+[[package]]
+name = "rusty_h264-accel"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf34ffd76db7b1e89d1544b5722e9d0bd060efc9aad48e25e3014a7e0b26c23a"
+
+[[package]]
+name = "rusty_h264-common"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ebddfa2476fec476ab121ca86f91ccef53b5468c87240334dba50fb9336d6f11"
+dependencies = [
+ "bytemuck",
+ "once_cell",
+ "portable-atomic",
+ "rusty_h264-accel",
+ "wide",
+]
+
+[[package]]
+name = "rusty_h264-decoder"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06cbe74e470565903843c02b80c414b659ce6cf2cf780a9f17989756d695684d"
+dependencies = [
+ "rusty_h264-common",
+]
+
+[[package]]
+name = "rusty_h264-encoder"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8624804c35dfd5e832a16fb68bde3794d2e21d92d22d4820f6d3d7c7daddb747"
+dependencies = [
+ "rusty_h264-accel",
+ "rusty_h264-common",
+]
+
+[[package]]
+name = "safe_arch"
+version = "0.7.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "96b02de82ddbe1b636e6170c21be622223aea188ef2e139be0a5b219ec215323"
+dependencies = [
+ "bytemuck",
+]
 
 [[package]]
 name = "scopeguard"
@@ -950,10 +1068,17 @@ dependencies = [
  "fontdue",
  "glam",
  "gltf",
+ "hound",
  "image",
  "png",
  "pollster",
  "rayon",
+ "rff-codec",
+ "rff-codec-h264",
+ "rff-core",
+ "rff-format",
+ "rff-format-mp4",
+ "rusty_aac",
  "serde",
  "serde_json",
  "sha2",
@@ -1160,6 +1285,16 @@ dependencies = [
  "log",
  "thiserror",
  "web-sys",
+]
+
+[[package]]
+name = "wide"
+version = "0.7.33"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0ce5da8ecb62bcd8ec8b7ea19f69a51275e91299be594ea5cc6ef7819e16cd03"
+dependencies = [
+ "bytemuck",
+ "safe_arch",
 ]
 
 [[package]]

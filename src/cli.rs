@@ -1,4 +1,6 @@
 mod motion;
+#[cfg(feature = "native-media")]
+mod native_media;
 mod sequence;
 mod timeline;
 mod video;

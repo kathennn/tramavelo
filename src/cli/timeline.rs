@@ -239,9 +239,9 @@ fn read_bounded(path: &Path, max: u64) -> R<Vec<u8>> {
     Ok(bytes)
 }
 
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 impl Scratch {
-    fn new(parent: &Path) -> R<Self> {
+    pub(super) fn new(parent: &Path) -> R<Self> {
         for _ in 0..64 {
             let path = parent.join(format!(
                 ".tramavelo-timeline-{}-{}",
