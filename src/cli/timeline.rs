@@ -1,11 +1,12 @@
 //! Experimental, non-destructive editing on a single integer frame timebase.
 mod media;
 
-use super::{atomic, sequence, video, MediaBackend, Opt, Scratch, R};
+use super::{atomic, sequence, video, MediaBackend, Opt, Scratch, WorkerResult, R};
 use fontdue::{
     layout::{CoordinateSystem, Layout, LayoutSettings, TextStyle},
     Font, FontSettings,
 };
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
@@ -27,8 +28,8 @@ const HELP: &str = "Experimental timeline editor
   timeline inspect PROJECT.json [--format json] [--media ffmpeg|native]
   timeline preview PROJECT.json --frame N --output still.png [--media ffmpeg|native]
   timeline draft PROJECT.json --output NEW_DIR [--size WxH] [--fps N] [--media ffmpeg|native]
-  timeline render PROJECT.json --output NEW_FRAME_DIR [--media ffmpeg|native]
-  timeline export PROJECT.json --output NEW_FILE.mp4 [--media ffmpeg|native]
+  timeline render PROJECT.json --output NEW_FRAME_DIR [--threads N] [--media ffmpeg|native]
+  timeline export PROJECT.json --output NEW_FILE.mp4 [--threads N] [--media ffmpeg|native]
   timeline trim PROJECT.json --clip I --start SOURCE_FRAME --count N --output NEW_PROJECT.json [--media ffmpeg|native] [--drop-audio]
   timeline split PROJECT.json --clip I --at CLIP_OFFSET --output NEW_PROJECT.json [--media ffmpeg|native]
   timeline move PROJECT.json --clip I --to NEW_INDEX --output NEW_PROJECT.json [--media ffmpeg|native]
@@ -58,7 +59,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
         "inspect" => (&["format", "media"], &[]),
         "preview" => (&["output", "frame", "media"], &[]),
         "draft" => (super::draft::OPTIONS, &[]),
-        "render" | "export" => (&["output", "media"], &[]),
+        "render" | "export" => (&["output", "media", "threads"], &[]),
         "trim" => (
             &["output", "clip", "start", "count", "media"],
             &["drop-audio"],
@@ -69,6 +70,15 @@ pub(super) fn run(args: &[String]) -> R<()> {
     };
     let opt = Opt::parse(&args[2..], names, switches)?;
     let backend = MediaBackend::parse(&opt)?;
+    let threads = opt.val("threads", 1usize)?;
+    ensure(
+        (1..=4).contains(&threads),
+        "timeline --threads must be 1..4",
+    )?;
+    #[cfg(feature = "native-media")]
+    if action == "export" && backend == MediaBackend::Native {
+        ensure(threads == 1, "native timeline export requires --threads 1")?;
+    }
     let path = fs::canonicalize(input)?;
     let root = path
         .parent()
@@ -140,7 +150,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             );
             let scratch = Scratch::new(&std::env::temp_dir(), "timeline")?;
             let renderer = project.prepare(&scratch.0, 0, project.total)?;
-            renderer.save_all(out)?;
+            renderer.save_all(out, threads)?;
             println!(
                 "Rendered {} timeline frames to {}",
                 project.total,
@@ -173,7 +183,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
                 return Ok(());
             }
             let frames = scratch.0.join("frames");
-            renderer.save_all(&frames)?;
+            renderer.save_all(&frames, threads)?;
             let staged = scratch.0.join("staged.mp4");
             let fps = spec.fps.to_string();
             let count = project.total.to_string();
@@ -919,11 +929,40 @@ impl Renderer<'_, '_> {
             render::save(tmp, p.width as usize, p.height as usize, &pixels)
         })
     }
-    fn save_all(&self, out: &Path) -> R<()> {
+    fn save_all(&self, out: &Path, requested_threads: usize) -> R<()> {
+        // A transition, shot transform and PNG codec can each hold a full frame.
+        // Cap the estimated concurrent frame-buffer budget at 96 MiB. One
+        // worker remains available at any supported resolution.
+        let pixels = self.project.width as usize * self.project.height as usize;
+        let max_workers = ((96 << 20) / (pixels * 12)).max(1);
+        let threads = requested_threads.min(max_workers);
+        let pool = (threads > 1)
+            .then(|| rayon::ThreadPoolBuilder::new().num_threads(threads).build())
+            .transpose()?;
         fs::create_dir(out)
             .map_err(|e| format!("timeline render requires a new output directory: {e}"))?;
-        for i in 0..self.project.total {
-            self.save(&sequence::frame_path(out, i), i)?;
+        if let Some(pool) = pool {
+            // Stop before the next batch on error. Collect in frame order for
+            // repeatable error selection; writes in the failed batch may finish.
+            for first in (0..self.project.total).step_by(threads) {
+                let end = (first + threads).min(self.project.total);
+                let results: Vec<WorkerResult<()>> = pool.install(|| {
+                    (first..end)
+                        .into_par_iter()
+                        .map(|i| {
+                            self.save(&sequence::frame_path(out, i), i)
+                                .map_err(|e| format!("timeline frame {i}: {e}"))
+                        })
+                        .collect()
+                });
+                for result in results {
+                    result?;
+                }
+            }
+        } else {
+            for i in 0..self.project.total {
+                self.save(&sequence::frame_path(out, i), i)?;
+            }
         }
         Ok(())
     }
