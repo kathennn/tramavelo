@@ -158,7 +158,7 @@ Tramavelo and Mitsuba figures are medians of three runs; Cycles is one run. This
 
 ## Render gallery
 
-Production showcases, synthetic benchmarks and render test scenes.
+Production showcases, synthetic benchmarks and render test scenes. [Video gallery](docs/media/README.md)
 
 ### AXIOM #24: El tiovivo que cambiaba de sitio los escaparates
 
