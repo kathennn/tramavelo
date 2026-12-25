@@ -1,0 +1,361 @@
+{
+  "machine": "x86_64",
+  "cpu": {
+    "model name": "AMD EPYC 9V45 96-Core Processor",
+    "flags": "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology tsc_reliable nonstop_tsc cpuid extd_apicid aperfmperf tsc_known_freq pni pclmulqdq ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand hypervisor lahf_lm cmp_legacy svm cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw topoext vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid avx512f avx512dq rdseed adx smap avx512ifma clflushopt clwb avx512cd sha_ni avx512bw avx512vl xsaveopt xsavec xgetbv1 xsaves user_shstk avx_vnni avx512_bf16 clzero xsaveerptr rdpru arat npt nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold v_vmsave_vmload avx512vbmi umip avx512_vbmi2 gfni vaes vpclmulqdq avx512_vnni avx512_bitalg avx512_vpopcntdq rdpid fsrm avx512_vp2intersect"
+  },
+  "logical_cpus_available": 4,
+  "scene": "examples/orbital-relay.glb",
+  "flags": [
+    "--camera",
+    "Camera",
+    "--clip",
+    "Motion",
+    "--lighting",
+    "examples/orbital-relay.lights.json",
+    "--frames",
+    "47..=49",
+    "--fps",
+    "24",
+    "--size",
+    "768x432",
+    "--quality",
+    "max",
+    "--shadows",
+    "2",
+    "--threads",
+    "2",
+    "--jobs",
+    "1",
+    "--exposure",
+    "1",
+    "--format",
+    "json",
+    "--overwrite"
+  ],
+  "repeats": 5,
+  "warmup_passes_per_backend": 1,
+  "png_bytes_equal": true,
+  "results": {
+    "reference": {
+      "median_ms_per_png": 247.63737066666667,
+      "runs": [
+        {
+          "work_ms_per_png": 251.59239733333334,
+          "selected": "reference",
+          "visibility": [
+            "scalar"
+          ],
+          "shading": [
+            "scalar"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 257.161921,
+          "selected": "reference",
+          "visibility": [
+            "scalar"
+          ],
+          "shading": [
+            "scalar"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 242.90463833333334,
+          "selected": "reference",
+          "visibility": [
+            "scalar"
+          ],
+          "shading": [
+            "scalar"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 245.15543433333335,
+          "selected": "reference",
+          "visibility": [
+            "scalar"
+          ],
+          "shading": [
+            "scalar"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 247.63737066666667,
+          "selected": "reference",
+          "visibility": [
+            "scalar"
+          ],
+          "shading": [
+            "scalar"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        }
+      ]
+    },
+    "avx2": {
+      "median_ms_per_png": 100.91297066666668,
+      "runs": [
+        {
+          "work_ms_per_png": 101.73072066666667,
+          "selected": "avx2",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx2_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 100.91297066666668,
+          "selected": "avx2",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx2_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 101.183935,
+          "selected": "avx2",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx2_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 100.791156,
+          "selected": "avx2",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx2_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 100.19698,
+          "selected": "avx2",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx2_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        }
+      ]
+    },
+    "avx512": {
+      "median_ms_per_png": 81.70999666666667,
+      "runs": [
+        {
+          "work_ms_per_png": 81.70999666666667,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 90.23345933333333,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 78.80563366666668,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 82.13279966666666,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 78.85388133333333,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        }
+      ]
+    },
+    "auto": {
+      "median_ms_per_png": 79.92715966666667,
+      "runs": [
+        {
+          "work_ms_per_png": 83.43934499999999,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 81.46997133333333,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 78.77234,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 79.92715966666667,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        },
+        {
+          "work_ms_per_png": 79.01292066666666,
+          "selected": "avx512",
+          "visibility": [
+            "avx2"
+          ],
+          "shading": [
+            "avx512_tile"
+          ],
+          "sha256_png": [
+            "f20891b828ef201f76fa793b81384b75a88d93fc230f9413973b3b630d77d053",
+            "3a0e6e5c82f054206fd1433672aeb71c0e9564c27afd09f992791c6da6e5277f",
+            "b479b91bc737d51ae3dd6545baaf860bc657e78946582a2f7716816e692685e2"
+          ]
+        }
+      ]
+    }
+  }
+}
