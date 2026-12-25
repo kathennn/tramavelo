@@ -85,3 +85,175 @@ fn input_validation_rejects_truncated_glb() {
     fs::write(&p, &b[..b.len() - 16]).unwrap();
     assert!(!run(&["validate", p.to_str().unwrap()]).status.success());
 }
+
+#[test]
+fn shadowless_area_is_still_luminous_and_modes_agree() {
+    use serde_json::json;
+    let t = Temp::new("area-shadows");
+    // Camera sees the receiver center; an off-axis blocker intercepts light to center.
+    let mut b = Vec::new();
+    let p: [[f32; 3]; 8] = [
+        [-2.0, -2.0, 0.0],
+        [2.0, -2.0, 0.0],
+        [2.0, 2.0, 0.0],
+        [-2.0, 2.0, 0.0],
+        [-1.38, -0.56, 1.0],
+        [-0.40, -0.56, 1.0],
+        [-0.40, 0.56, 1.0],
+        [-1.38, 0.56, 1.0],
+    ];
+    for v in p {
+        for x in v {
+            b.extend_from_slice(&x.to_le_bytes());
+        }
+    }
+    for _ in 0..8 {
+        for x in [0.0f32, 0.0, 1.0] {
+            b.extend_from_slice(&x.to_le_bytes());
+        }
+    }
+    for x in [0u16, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    let f = json!({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1]}],
+        "nodes":[{"mesh":0},{"name":"Test Camera","camera":0,"translation":[0,0,4]}],
+        "cameras":[{"type":"perspective","perspective":{"yfov":0.82,"znear":0.06,"zfar":40}}],
+        "meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"indices":2,"material":0}]}],
+        "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.64,0.64,0.64,1.0],"metallicFactor":0,"roughnessFactor":0.8}}],
+        "buffers":[{"byteLength":b.len()}],
+        "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":96,"target":34962},
+            {"buffer":0,"byteOffset":96,"byteLength":96,"target":34962},
+            {"buffer":0,"byteOffset":192,"byteLength":24,"target":34963}],
+        "accessors":[{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[-2,-2,0],"max":[2,2,1]},
+            {"bufferView":1,"componentType":5126,"count":8,"type":"VEC3"},
+            {"bufferView":2,"componentType":5123,"count":12,"type":"SCALAR"}]});
+    let mut j = serde_json::to_vec(&f).unwrap();
+    while j.len() % 4 != 0 {
+        j.push(b' ');
+    }
+    let mut glb = b"glTF".to_vec();
+    for u in [2u32, (28 + j.len() + b.len()) as u32, j.len() as u32] {
+        glb.extend_from_slice(&u.to_le_bytes());
+    }
+    glb.extend_from_slice(b"JSON");
+    glb.extend(j);
+    glb.extend_from_slice(&(b.len() as u32).to_le_bytes());
+    glb.extend_from_slice(b"BIN\0");
+    glb.extend(b);
+    let fixture = t.0.join("two-planes.glb");
+    fs::write(&fixture, glb).unwrap();
+    let lamp = json!({"name":"Synthetic area","position_m_gltf":[-1.65,0.0,2.2],
+        "direction_gltf":[0.6,0,-0.8],"shape":"DISK","size_m":0.15,"linear_rgb":[1.0,0.9,0.8],"power_w_blender":28.0});
+    let mut id = 0;
+    let mut draw = |props: serde_json::Value,
+                    shadows: &str,
+                    backend: &str|
+     -> Result<Vec<u8>, String> {
+        id += 1;
+        let file = t.0.join(format!("f{id}.png"));
+        let man = t.0.join(format!("l{id}.json"));
+        let mut l = lamp.clone();
+        for (k, v) in props.as_object().unwrap() {
+            l[k] = v.clone();
+        }
+        fs::write(
+            &man,
+            serde_json::to_vec(&json!({"formats":[{"camera":{},"area_lights_and_proxies":[l]}]}))
+                .unwrap(),
+        )
+        .unwrap();
+        let out = run(&[
+            "render",
+            fixture.to_str().unwrap(),
+            "--size",
+            "64x64",
+            "--rest",
+            "--quality",
+            "max",
+            "--frame",
+            "0",
+            "--backend",
+            backend,
+            "--shadows",
+            shadows,
+            "--threads",
+            "1",
+            "--lighting",
+            man.to_str().unwrap(),
+            "--output",
+            file.to_str().unwrap(),
+        ]);
+        if !out.status.success() {
+            return Err(String::from_utf8_lossy(&out.stderr).into_owned());
+        }
+        let mut reader = png::Decoder::new(std::io::BufReader::new(fs::File::open(file).unwrap()))
+            .read_info()
+            .unwrap();
+        let mut rgb = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut rgb).unwrap();
+        assert_eq!(info.buffer_size(), 64 * 64 * 3);
+        assert_eq!(info.color_type, png::ColorType::Rgb);
+        Ok(rgb)
+    };
+    let on = draw(json!({"casts_shadow":true}), "2", "reference").unwrap();
+    let off = draw(json!({"casts_shadow":false}), "2", "reference").unwrap();
+    let center = (32 * 64 + 32) * 3;
+    assert!(
+        off[center] > on[center] + 20,
+        "center red lit={} occluded={}",
+        off[center],
+        on[center]
+    );
+    assert_eq!(on, draw(json!({}), "2", "reference").unwrap());
+    assert_eq!(
+        off,
+        draw(json!({"blender_casts_shadow":false}), "2", "reference").unwrap()
+    );
+    assert_eq!(
+        off,
+        draw(
+            json!({"casts_shadow":false,"blender_casts_shadow":true}),
+            "2",
+            "reference"
+        )
+        .unwrap()
+    );
+    assert_eq!(
+        on,
+        draw(
+            json!({"casts_shadow":true,"blender_casts_shadow":false}),
+            "2",
+            "reference"
+        )
+        .unwrap()
+    );
+    assert_eq!(
+        off,
+        draw(json!({"casts_shadow":true}), "0", "reference").unwrap()
+    );
+    assert!(draw(json!({"casts_shadow":"false"}), "2", "reference")
+        .unwrap_err()
+        .contains("casts_shadow must be boolean"));
+    #[cfg(target_arch = "x86_64")]
+    for (backend, enabled) in [
+        ("avx2", std::arch::is_x86_feature_detected!("avx2")),
+        (
+            "avx512",
+            std::arch::is_x86_feature_detected!("avx512f")
+                && std::arch::is_x86_feature_detected!("avx512dq"),
+        ),
+    ] {
+        if enabled {
+            assert_eq!(
+                on,
+                draw(json!({"casts_shadow":true}), "2", backend).unwrap(),
+                "{backend} (on)"
+            );
+            assert_eq!(
+                off,
+                draw(json!({"casts_shadow":false}), "2", backend).unwrap(),
+                "{backend} (off)"
+            );
+        }
+    }
+}
