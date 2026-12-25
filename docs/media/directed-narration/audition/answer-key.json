@@ -1,0 +1,50 @@
+{
+  "01-A.wav": {
+    "voice": "pico-es-es",
+    "synthesis_wall_ms": 70.66,
+    "seconds": 5.424,
+    "source_rate": 48000,
+    "active_rms_dbfs_after": -23.0,
+    "sample_peak_dbfs_after": -12.23
+  },
+  "01-B.wav": {
+    "voice": "espeak-ng/es",
+    "synthesis_wall_ms": 7.49,
+    "seconds": 3.4327437641723355,
+    "source_rate": 22050,
+    "active_rms_dbfs_after": -23.34,
+    "sample_peak_dbfs_after": -3.0
+  },
+  "02-A.wav": {
+    "voice": "espeak-ng/es",
+    "synthesis_wall_ms": 7.77,
+    "seconds": 4.1570975056689345,
+    "source_rate": 22050,
+    "active_rms_dbfs_after": -23.0,
+    "sample_peak_dbfs_after": -3.82
+  },
+  "02-B.wav": {
+    "voice": "pico-es-es",
+    "synthesis_wall_ms": 66.9,
+    "seconds": 5.448,
+    "source_rate": 48000,
+    "active_rms_dbfs_after": -23.0,
+    "sample_peak_dbfs_after": -13.37
+  },
+  "03-A.wav": {
+    "voice": "espeak-ng/es",
+    "synthesis_wall_ms": 7.68,
+    "seconds": 4.113333333333333,
+    "source_rate": 22050,
+    "active_rms_dbfs_after": -23.0,
+    "sample_peak_dbfs_after": -5.58
+  },
+  "03-B.wav": {
+    "voice": "pico-es-es",
+    "synthesis_wall_ms": 69.11,
+    "seconds": 5.844,
+    "source_rate": 48000,
+    "active_rms_dbfs_after": -23.0,
+    "sample_peak_dbfs_after": -13.74
+  }
+}

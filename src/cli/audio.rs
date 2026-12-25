@@ -1,4 +1,5 @@
 //! Sample-accurate WAV mixing and procedural music. Media export and speech generation are separate.
+mod cues;
 mod meter;
 mod music;
 mod source;
@@ -18,7 +19,7 @@ const MAX_SAMPLES: u64 = RATE as u64 * 60 * 15;
 const MAX_TRACK_SAMPLES: u64 = RATE as u64 * 60 * 60;
 const BLOCK: usize = 4096;
 type Stereo = [f32; 2];
-const HELP: &str = "Experimental audio tools\n  audio music PROJECT.json --output NEW_BED.wav [--format json]\n  audio mix PROJECT.json --output NEW_MIX.wav [--format json]\nStereo 24-bit PCM at 48 kHz. See docs/music-bed.md and docs/audio-mix.md.\n";
+const HELP: &str = "Experimental audio tools\n  audio music PROJECT.json --output NEW_BED.wav [--format json]\n  audio mix PROJECT.json --output NEW_MIX.wav [--stem speech|music|effects] [--format json]\nStereo 24-bit PCM at 48 kHz. See docs/music-bed.md and docs/audio-mix.md.\n";
 
 pub(super) fn run(args: &[String]) -> R<()> {
     match args.first().map(String::as_str) {
@@ -31,7 +32,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
         _ => return Err("unknown audio action; run audio help".into()),
     }
     let path = fs::canonicalize(args.get(1).ok_or("audio mix expects PROJECT.json")?)?;
-    let opt = Opt::parse(&args[2..], &["format", "output"], &[])?;
+    let opt = Opt::parse(&args[2..], &["format", "output", "stem"], &[])?;
     let json = opt.json()?;
     let output = Path::new(
         opt.get("output")
@@ -61,7 +62,14 @@ pub(super) fn run(args: &[String]) -> R<()> {
     )?;
     let spec = serde_json::from_slice::<Spec>(&bytes)?;
     let mut project = Project::compile(spec, path.parent().ok_or("audio project has no parent")?)?;
-    let report = project.export(output)?;
+    let stem = match opt.get("stem") {
+        None => None,
+        Some("speech") => Some(Role::Speech),
+        Some("music") => Some(Role::Music),
+        Some("effects") => Some(Role::Effects),
+        Some(_) => return Err("audio mix --stem must be speech, music or effects".into()),
+    };
+    let report = project.export(output, stem)?;
     if json {
         println!("{}", serde_json::to_string(&report)?);
     } else {
@@ -103,9 +111,13 @@ struct Spec {
     #[serde(default)]
     duck: Option<Duck>,
     #[serde(default)]
+    effects_duck: Option<Duck>,
+    #[serde(default)]
+    sound_cues: Option<cues::CueSpec>,
+    #[serde(default)]
     target: Target,
 }
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Role {
     Speech,
@@ -210,19 +222,7 @@ struct Clip {
 }
 impl Clip {
     fn open(spec: Track, root: &Path, samples: u64) -> R<Self> {
-        ensure(
-            spec.path.extension().and_then(|s| s.to_str()) == Some("wav")
-                && spec
-                    .path
-                    .components()
-                    .all(|c| matches!(c, Component::Normal(_) | Component::CurDir)),
-            "WAV paths must be relative to the project without '..'",
-        )?;
-        let path = root.join(&spec.path).canonicalize()?;
-        ensure(
-            path.starts_with(root),
-            "WAV inputs must stay inside the project directory",
-        )?;
+        let path = local_input(root, &spec.path, "wav")?;
         ensure(
             (-60. ..=24.).contains(&spec.gain_db),
             "track gain_db must be -60..=24",
@@ -279,25 +279,56 @@ impl Clip {
     }
 }
 
+fn local_input(root: &Path, path: &Path, extension: &str) -> R<PathBuf> {
+    let kind = if extension == "wav" {
+        "WAV"
+    } else {
+        "cue library JSON"
+    };
+    ensure(
+        path.extension().and_then(|s| s.to_str()) == Some(extension)
+            && path
+                .components()
+                .all(|c| matches!(c, Component::Normal(_) | Component::CurDir)),
+        &format!("{kind} paths must be relative to the project without '..'"),
+    )?;
+    let full = root.join(path).canonicalize()?;
+    ensure(
+        full.starts_with(root),
+        &format!("{kind} inputs must stay inside the project directory"),
+    )?;
+    Ok(full)
+}
+
 struct Project {
     samples: u64,
     clips: Vec<Clip>,
     sidechain: Option<Sidechain>,
+    effects_sidechain: Option<Sidechain>,
+    cue_marks: Vec<cues::Mark>,
     target: Target,
 }
 impl Project {
-    fn compile(s: Spec, root: &Path) -> R<Self> {
+    fn compile(mut s: Spec, root: &Path) -> R<Self> {
         ensure(s.schema == 1, "unsupported audio mix schema; expected 1")?;
         ensure(
             (1..=MAX_SAMPLES).contains(&s.length_samples),
             "length_samples must be positive and at most 15 minutes at 48 kHz",
         )?;
+        let (cue_tracks, cue_marks) = s
+            .sound_cues
+            .take()
+            .map(|c| cues::compile(c, root, s.length_samples))
+            .transpose()?
+            .unwrap_or_default();
+        s.tracks.extend(cue_tracks);
         ensure(
             (1..=128).contains(&s.tracks.len()),
             "audio mix needs 1..=128 tracks",
         )?;
         s.target.check()?;
         let sidechain = s.duck.map(Sidechain::new).transpose()?;
+        let effects_sidechain = s.effects_duck.map(Sidechain::new).transpose()?;
         let mut combined = 0;
         let clips = s
             .tracks
@@ -318,24 +349,30 @@ impl Project {
             samples: s.length_samples,
             clips,
             sidechain,
+            effects_sidechain,
+            cue_marks,
             target: s.target,
         })
     }
-    fn export(&mut self, path: &Path) -> R<Report> {
+    fn export(&mut self, path: &Path, stem: Option<Role>) -> R<Report> {
+        let mut target = self.target;
+        if stem.is_some() {
+            target.integrated_lufs = None;
+        }
         let scratch = Scratch::new(&std::env::temp_dir(), "audio")?;
         let raw = scratch.0.join("mix.f32");
-        let input = self.mix(&raw)?;
+        let input = self.mix(&raw, stem)?;
         let mut warnings = Vec::new();
-        let gain_db = self.target.gain(input, &mut warnings);
+        let gain_db = target.gain(input, &mut warnings);
         let mut result = None;
         atomic(path, false, |stage| {
             self.write(&raw, stage, gain_db)?;
-            let measured = verify(stage, self.samples, self.target.true_peak_dbtp)?;
+            let measured = verify(stage, self.samples, target.true_peak_dbtp)?;
             result = Some(measured);
             Ok(())
         })?;
         let output_measurement = result.ok_or("staged audio verification is missing")?;
-        if let Some(target) = self.target.integrated_lufs {
+        if let Some(target) = target.integrated_lufs {
             if output_measurement
                 .integrated_lufs
                 .is_none_or(|m| (m - target).abs() > 0.2)
@@ -354,14 +391,16 @@ impl Project {
             samples: self.samples,
             duration_seconds: self.samples as f64 / f64::from(RATE),
             tracks: self.clips.len(),
-            target: self.target,
+            target,
+            stem,
+            sound_cues: std::mem::take(&mut self.cue_marks),
             gain_db,
             input_measurement: input,
             output_measurement,
             warnings,
         })
     }
-    fn mix(&mut self, path: &Path) -> R<Measurement> {
+    fn mix(&mut self, path: &Path, stem: Option<Role>) -> R<Measurement> {
         let mut writer = BufWriter::new(File::create(path)?);
         let mut m = Meter::new()?;
         let mut buses = vec![vec![[0.; 2]; BLOCK]; 3];
@@ -378,8 +417,19 @@ impl Project {
             for (i, out) in mixed[..n].iter_mut().enumerate() {
                 let voice = buses[0][i];
                 let duck = self.sidechain.as_mut().map_or(1., |d| d.tick(voice));
+                let effects_duck = self
+                    .effects_sidechain
+                    .as_mut()
+                    .map_or(1., |d| d.tick(voice));
                 for c in 0..2 {
-                    out[c] = voice[c] + duck * buses[1][i][c] + buses[2][i][c];
+                    let music = duck * buses[1][i][c];
+                    let effects = effects_duck * buses[2][i][c];
+                    out[c] = match stem {
+                        Some(Role::Speech) => voice[c],
+                        Some(Role::Music) => music,
+                        Some(Role::Effects) => effects,
+                        None => voice[c] + music + effects,
+                    };
                 }
             }
             for (out, &sample) in bytes.chunks_exact_mut(4).zip(mixed[..n].as_flattened()) {
@@ -461,6 +511,10 @@ struct Report {
     samples: u64,
     duration_seconds: f64,
     tracks: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    stem: Option<Role>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sound_cues: Vec<cues::Mark>,
     target: Target,
     gain_db: f64,
     input_measurement: Measurement,
