@@ -14,6 +14,8 @@ target/release/tramavelo video signal-frames --fps 30 --size 360x640 --count 60 
 
 The [`signal.json` example](../examples/motion/signal.json) is a complete 2-second scene, including a local font and timed word highlights. The `video` command needs FFmpeg and ffprobe. Motion PNG sequences use `frame-000000.png` numbering, but do not yet support managed manifests or `--resume`. The output directory must be new. If the render fails, a partial frame directory remains for inspection, not for encoding.
 
+[Full vertical demo, source JSON and measured results](benchmarks/motion-2d/README.md).
+
 ## Scene format, schema 1
 
 - Root: `schema: 1`, positive `width`, `height`, integer `fps` (1 to 120), total `frames` (1 to 10,000), opaque `background` and ordered `layers`. Optional `fonts` maps aliases to TTF/OTF files next to the scene. All colors are `[red, green, blue, alpha]` byte values. Pixel coordinates start at the top left.
