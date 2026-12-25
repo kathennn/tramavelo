@@ -75,6 +75,30 @@ Tramavelo and Mitsuba figures are medians of three runs; Cycles is one run. This
 
 [LuxCoreRender](https://wiki.luxcorerender.org/Render_Configuration) is another offline path tracer with a CPU path mode, not timed here. [Three.js](https://threejs.org/docs/pages/WebGLRenderer.html) is suited to interactive browser 3D through WebGL 2 or [WebGPU with a WebGL 2 fallback](https://threejs.org/docs/pages/WebGPURenderer.html). We did not benchmark its GPU modes or compare browser FPS to offline PNG time.
 
+## Render gallery
+
+These are original synthetic scenes, rendered for the benchmarks and regression tests.
+
+### Motion Stage Textured
+
+![A vertical render of the original Motion Stage Textured scene, with lit metallic rings in front of a repeating grid](docs/benchmarks/v020-motion-stage/motion-stage-sample.jpg)
+
+[Benchmark settings, raw timing data and decoded RGB comparison](docs/benchmarks/v020-motion-stage/VALIDATION.md)
+
+### Area lights and materials
+
+![Blender EEVEE and Tramavelo compared with the same warm fill light casting shadows and not casting shadows](docs/benchmarks/area-light-fidelity/shadowless-fill.png)
+
+![Blender Cycles and Tramavelo compared with one change at a time: floor roughness, a normal map, and warmer fill](docs/benchmarks/area-light-fidelity/materials.png)
+
+[Lighting comparison and reproduction steps](docs/benchmarks/area-light-fidelity/README.md). These examples do not claim Cycles parity.
+
+### Visual regression cases
+
+![Scalar reference images for depth, shadows, texture sampling, alpha cutouts and three skinned poses](tests/golden/case-preview.png)
+
+[Fixture manifest, exact RGB checks and how to regenerate reference images](tests/golden/README.md)
+
 ## Credits
 
 Copyright (c) 2026 Manuel Echepares Valderrama. The software is free to use under the Tramavelo Creator License, including for commercial work. If you publish a video rendered with Tramavelo, include `Rendered with Tramavelo` in its description or credits. Tramavelo claims no copyright in a video merely because it rendered it. See `LICENSE` for the full terms and applicable exceptions.
