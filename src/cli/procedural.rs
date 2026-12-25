@@ -1,4 +1,5 @@
 //! A bounded declarative authoring path into the ordinary GLB renderer.
+mod catalog;
 mod gltf;
 mod mesh;
 
@@ -188,8 +189,11 @@ pub(super) fn run(args: &[String]) -> R<()> {
     let Some(command) = args.first().map(String::as_str) else {
         return Err("expected scene build or scene check".into());
     };
+    if command == "shot" {
+        return catalog::run(&args[1..]);
+    }
     if matches!(command, "help" | "--help" | "-h") {
-        println!("Experimental built-in 3D authoring\n  scene check PROJECT.json [--format json]\n  scene build PROJECT.json --output NEW_SCENE.glb [--format json]\nSee docs/procedural-3d.md.");
+        println!("Experimental built-in 3D authoring\n  scene check PROJECT.json [--format json]\n  scene build PROJECT.json --output NEW_SCENE.glb [--format json]\n  scene shot help (compose project-local GLB assets)\nSee docs/procedural-3d.md.");
         return Ok(());
     }
     expect(
