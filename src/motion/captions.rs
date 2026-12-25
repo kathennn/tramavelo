@@ -26,6 +26,8 @@ pub struct CaptionSpec {
     #[serde(default = "padding")]
     pub(super) pad: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) portrait: Option<text::portrait::Spec>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) cues: Option<Vec<Cue>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) file: Option<String>,
@@ -50,7 +52,7 @@ pub(super) struct Cue {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) words: Vec<Word>,
 }
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Word {
     pub(super) text: String,
@@ -122,6 +124,100 @@ pub fn convert_cues(path: &Path) -> MotionResult<Vec<u8>> {
     let mut result = serde_json::to_vec_pretty(&cues)?;
     result.push(b'\n');
     Ok(result)
+}
+
+/// Split timed cues into editable short groups without inventing word times.
+/// A boundary must be the existing start of a fully timed word.
+pub fn group_cues(path: &Path, max_words: usize) -> MotionResult<Vec<u8>> {
+    valid(
+        (3..=6).contains(&max_words),
+        "caption group --max-words must be 3..6",
+    )?;
+    let cues = parse_file(path, &read_limited(path, MAX_CUE_FILE)?)?;
+    let mut out = Vec::new();
+    for (idx, cue) in cues.into_iter().enumerate() {
+        let fail = |reason: &str| {
+            format!(
+                "caption cue {} ({}..{} ms): {reason}",
+                idx + 1,
+                cue.start_ms,
+                cue.end_ms
+            )
+        };
+        if cue
+            .text
+            .as_ref()
+            .is_some_and(|p| p.split_whitespace().count() > max_words)
+        {
+            return Err(fail(
+                "long phrase has no word timing; split it manually or supply editable word timing",
+            )
+            .into());
+        }
+        let n = cue.words.len();
+        if n <= max_words {
+            out.push(cue);
+            continue;
+        }
+        let mut best = vec![None; n + 1];
+        best[n] = Some((0usize, n));
+        for from in (0..n).rev() {
+            for to in (from + 1..=(from + max_words).min(n)).rev() {
+                if to < n
+                    && cue.words[to]
+                        .start_ms
+                        .zip(cue.words[to].end_ms)
+                        .is_none_or(|(start, _)| start <= cue.start_ms)
+                {
+                    continue;
+                }
+                let Some((suffix, _)) = best[to] else {
+                    continue;
+                };
+                let len = to - from;
+                let penalty = if len < 3 {
+                    40 + (3 - len) * 10
+                } else {
+                    1 + (max_words - len).pow(2)
+                };
+                let score = penalty + suffix;
+                if best[from].is_none_or(|(old, _)| score < old) {
+                    best[from] = Some((score, to));
+                }
+            }
+        }
+        if best[0].is_none() {
+            return Err(fail("cannot split at real word boundaries; edit this cue or mark more word starts and ends").into());
+        }
+        let mut cursor = 0;
+        let mut start = cue.start_ms;
+        while cursor < n {
+            let (_, to) = best[cursor].ok_or("invalid group path")?;
+            let end = if to == n {
+                cue.end_ms
+            } else {
+                cue.words[to]
+                    .start_ms
+                    .ok_or("missing caption group boundary")?
+            };
+            out.push(Cue {
+                start_ms: start,
+                end_ms: end,
+                text: None,
+                words: cue.words[cursor..to].to_vec(),
+            });
+            cursor = to;
+            start = end;
+        }
+    }
+    validate_cues(&out)?;
+    let mut bytes = serde_json::to_vec_pretty(&out)?;
+    valid(
+        bytes.len() < (MAX_CUE_FILE as usize),
+        "grouped captions exceed the byte budget",
+    )?;
+    bytes.push(b'\n');
+    Ok(bytes)
 }
 
 pub(super) fn parse_file(path: &Path, data: &[u8]) -> MotionResult<Vec<Cue>> {
@@ -268,11 +364,37 @@ impl CaptionOverlay {
         spec: &CaptionSpec,
         origin: [f32; 2],
     ) -> MotionResult<Self> {
+        Self::load_inner(root, fonts, spec, origin, None)
+    }
+
+    /// Compile a caption track in actual project pixels, including portrait placement.
+    pub fn load_for_canvas(
+        root: &Path,
+        fonts: &BTreeMap<String, String>,
+        spec: &CaptionSpec,
+        origin: [f32; 2],
+        canvas: [u32; 2],
+    ) -> MotionResult<Self> {
+        Self::load_inner(root, fonts, spec, origin, Some(canvas))
+    }
+
+    fn load_inner(
+        root: &Path,
+        fonts: &BTreeMap<String, String>,
+        spec: &CaptionSpec,
+        origin: [f32; 2],
+        canvas: Option<[u32; 2]>,
+    ) -> MotionResult<Self> {
+        valid(
+            spec.portrait.is_none() || origin == [0., 0.],
+            "portrait captions use their own placement and require x and y to be zero",
+        )?;
         valid(
             bounded(&origin),
             "caption baseline position is outside its bounds",
         )?;
         let mut build = Builder::new(root.canonicalize()?, false);
+        build.canvas = canvas;
         build.fonts(fonts)?;
         Ok(Self {
             text: build.captions(spec)?,

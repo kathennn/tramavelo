@@ -1,3 +1,4 @@
+pub(super) mod portrait;
 use super::captions::{validate_cues, Cue};
 use super::format::{Align, TextStyle};
 use super::{bounded, draw_pixmap, draw_solid, rounded, valid, Color, MotionResult};
@@ -45,6 +46,7 @@ struct Phrase {
     layout: Layout,
 }
 pub(super) struct Captions {
+    portrait: Option<portrait::Track>,
     phrases: Vec<Phrase>,
     highlight: Color,
     pad: f32,
@@ -221,6 +223,25 @@ impl Compiler {
         }
         Ok(self.layout(s, lines))
     }
+    pub(super) fn portrait(
+        &mut self,
+        style: &TextStyle,
+        spec: &portrait::Spec,
+        pad: f32,
+        cues: &[Cue],
+        canvas: [u32; 2],
+    ) -> MotionResult<Captions> {
+        valid((0. ..=64.).contains(&pad), "invalid caption padding")?;
+        validate_cues(cues)?;
+        let track = portrait::Track::compile(self, style, spec, pad, cues, canvas)?;
+        Ok(Captions {
+            portrait: Some(track),
+            phrases: Vec::new(),
+            highlight: [0; 4],
+            pad: 0.,
+            size: 0.,
+        })
+    }
     pub(super) fn captions(
         &mut self,
         s: &TextStyle,
@@ -255,6 +276,7 @@ impl Compiler {
             });
         }
         Ok(Captions {
+            portrait: None,
             phrases,
             highlight,
             pad,
@@ -300,6 +322,9 @@ impl Layout {
 }
 impl Captions {
     pub(super) fn fits(&self, origin: [f32; 2], rect: [f32; 4]) -> bool {
+        if let Some(track) = &self.portrait {
+            return track.fits(origin, rect);
+        }
         let inside = |x: f32, y: f32, w: f32, h: f32| {
             x + origin[0] >= rect[0]
                 && y + origin[1] >= rect[1]
@@ -333,10 +358,16 @@ impl Captions {
     }
 
     pub(super) fn active_at(&self, t: f64) -> bool {
-        self.phrase(t).is_some()
+        self.portrait
+            .as_ref()
+            .map_or_else(|| self.phrase(t).is_some(), |p| p.active_at(t))
     }
 
     pub(super) fn draw(&self, t: f64, dst: &mut sk::Pixmap, tr: sk::Transform, alpha: f32) {
+        if let Some(track) = &self.portrait {
+            track.draw(t, dst, tr, alpha);
+            return;
+        }
         if let Some(p) = self.phrase(t) {
             p.layout.draw(
                 dst,

@@ -5,7 +5,9 @@ mod preset;
 pub use preset::expand as expand_presets;
 mod text;
 
-pub use captions::{convert_cues, validate_cue_json, CaptionOverlay, CaptionSpec, FONT_LICENSE};
+pub use captions::{
+    convert_cues, group_cues, validate_cue_json, CaptionOverlay, CaptionSpec, FONT_LICENSE,
+};
 use format::*;
 use std::{
     collections::BTreeMap,
@@ -111,6 +113,7 @@ struct Builder {
     text: text::Compiler,
     samples_only: bool,
     project_end_ms: u32,
+    canvas: Option<[u32; 2]>,
 }
 
 fn valid(ok: bool, msg: &str) -> MotionResult<()> {
@@ -192,6 +195,7 @@ impl Project {
             "motion needs layers and at most 16 fonts",
         )?;
         let mut build = Builder::new(root, false);
+        build.canvas = Some([scene.width, scene.height]);
         build.project_end_ms = (scene.frames as u64 * 1000).div_ceil(u64::from(scene.fps)) as u32;
         build.fonts(&scene.fonts)?;
         let layers = build.layers(scene.layers, 0)?;
@@ -268,6 +272,7 @@ impl Builder {
             text: text::Compiler::default(),
             samples_only,
             project_end_ms: MAX_MS,
+            canvas: None,
         }
     }
     fn fonts(&mut self, fonts: &BTreeMap<String, String>) -> MotionResult<()> {
@@ -293,8 +298,19 @@ impl Builder {
             }
             _ => return Err("captions require exactly one of cues or file".into()),
         };
-        self.text
-            .captions(&spec.style, spec.active, spec.highlight, spec.pad, cues)
+        if let Some(p) = &spec.portrait {
+            self.text.portrait(
+                &spec.style,
+                p,
+                spec.pad,
+                cues,
+                self.canvas
+                    .ok_or("portrait captions need a target canvas")?,
+            )
+        } else {
+            self.text
+                .captions(&spec.style, spec.active, spec.highlight, spec.pad, cues)
+        }
     }
 
     fn asset(&self, name: &str) -> MotionResult<PathBuf> {
@@ -482,7 +498,10 @@ impl Builder {
             }
             Content::Image { file } => Draw::Image(self.image(&file)?),
             Content::Text { text, style } => Draw::Text(self.text.label(&style, &text)?),
-            Content::Captions(spec) => Draw::Captions(self.captions(&spec)?),
+            Content::Captions(spec) => {
+                valid(spec.portrait.is_none()||(depth==0&&layer.transform==Pose::default()&&layer.keys.is_empty()),"portrait captions require a top-level layer without a transform or transform keys")?;
+                Draw::Captions(self.captions(&spec)?)
+            }
             Content::Progress {
                 width,
                 height,

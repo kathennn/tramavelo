@@ -1,0 +1,10 @@
+[
+  {"start_ms":100,"end_ms":600,"words":[
+    {"text":"¿Cuándo","start_ms":100,"end_ms":200},
+    {"text":"brilla","start_ms":200,"end_ms":300},
+    {"text":"más","start_ms":300,"end_ms":400},
+    {"text":"la"},
+    {"text":"señal?","start_ms":450,"end_ms":550}
+  ]},
+  {"start_ms":700,"end_ms":1300,"text":"¡Sí, música y acción!"}
+]

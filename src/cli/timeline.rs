@@ -639,8 +639,9 @@ impl<'a> Project<'a> {
                     (0. ..s.width as f32).contains(&c.x) && (0. ..s.height as f32).contains(&c.y),
                     "caption baseline must be inside the timeline canvas",
                 )?;
-                let track = CaptionOverlay::load(root, &s.fonts, &c.track, [c.x, c.y])
-                    .map_err(|e| format!("timeline captions: {e}"))?;
+                let track =
+                    CaptionOverlay::load_for_canvas(root, &s.fonts, &c.track, [c.x, c.y], dims)
+                        .map_err(|e| format!("timeline captions: {e}"))?;
                 ensure(
                     s.safe_area_percent.is_none() || track.fits_in(safe.edges()),
                     "timeline captions leave the configured safe area",
