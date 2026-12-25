@@ -1483,6 +1483,19 @@ pub fn frame(
 ) -> R<Vec<u8>> {
     frame_with_look(asset, pose, areas, w, h, shadow_samples, exposure, None)
 }
+/// Render a CPU shot using the fixed balanced profile for cinematic sequence
+/// authoring, independently of the legacy environment-based profile selector.
+pub fn frame_balanced(
+    asset: &Asset,
+    pose: &Pose,
+    width: usize,
+    height: usize,
+    exposure: f32,
+) -> R<Vec<u8>> {
+    frame_variant::<9, false>(asset, pose, &[], width, height, 2, exposure, None, None)
+        .map(|(pixels, _)| pixels)
+}
+
 pub fn frame_with_look(
     asset: &Asset,
     pose: &Pose,

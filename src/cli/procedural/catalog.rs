@@ -113,7 +113,7 @@ struct Key {
 // Inputs can use directories, but never absolute, drive-qualified, dot, parent,
 // backslash-separated, control-bearing or symlink paths. Keep canonical root
 // validation independent of the spelling checks and do not read outside it.
-fn asset_path(root: &Path, name: &str) -> R<PathBuf> {
+pub(super) fn asset_path(root: &Path, name: &str) -> R<PathBuf> {
     expect(
         !name.is_empty()
             && name.len() <= 240
@@ -148,7 +148,7 @@ fn asset_path(root: &Path, name: &str) -> R<PathBuf> {
     )?;
     Ok(resolved)
 }
-fn read_in(path: &Path, max: u64, root: Option<&Path>) -> R<Vec<u8>> {
+pub(super) fn read_in(path: &Path, max: u64, root: Option<&Path>) -> R<Vec<u8>> {
     let f = File::open(path)?;
     if let Some(root) = root {
         #[cfg(target_os = "linux")]
