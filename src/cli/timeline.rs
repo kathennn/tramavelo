@@ -191,6 +191,16 @@ pub(super) fn run(args: &[String]) -> R<()> {
     Ok(())
 }
 
+/// Validate the no-subprocess subset that can be instantiated by catalog templates.
+pub(super) fn check_template(path: &Path) -> R<()> {
+    let project: Spec = serde_json::from_slice(&read_bounded(path, 1 << 20)?)?;
+    ensure(project.audio.is_none() && project.sources.values().all(|s| !matches!(s, SourceSpec::Mp4 { .. })),
+        "timeline templates accept local PNG picture sources only; add MP4 or audio to the created project")?;
+    let root = fs::canonicalize(parent(path))?;
+    Project::compile(&project, &root, MediaBackend::Ffmpeg)?;
+    Ok(())
+}
+
 fn number(opt: &Opt<'_>, key: &str) -> R<usize> {
     Ok(opt
         .get(key)

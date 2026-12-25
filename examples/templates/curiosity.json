@@ -1,0 +1,689 @@
+{
+  "schema": 1,
+  "id": "curiosity",
+  "title": "Vertical curiosity explainer",
+  "description": "Editable portrait hook, two explanation panels, phrase captions and recap.",
+  "fields": {
+    "series": {
+      "kind": "text",
+      "default": "PREGUNTAS PEQUEÑAS",
+      "max_chars": 23
+    },
+    "hook": {
+      "kind": "text",
+      "default": "¿Por qué flota el hielo?",
+      "max_chars": 38
+    },
+    "panel_one": {
+      "kind": "text",
+      "default": "La misma agua ocupa más espacio al congelarse.",
+      "max_chars": 72
+    },
+    "panel_two": {
+      "kind": "text",
+      "default": "Por eso el hielo es menos denso que el agua líquida.",
+      "max_chars": 72
+    },
+    "recap": {
+      "kind": "text",
+      "default": "Más volumen, menos densidad.",
+      "max_chars": 48
+    },
+    "accent": {
+      "kind": "rgba",
+      "default": [
+        112,
+        229,
+        194,
+        255
+      ]
+    },
+    "caption_hook": {
+      "kind": "text",
+      "default": "Un cubito flota por una razón.",
+      "max_chars": 52
+    },
+    "caption_explanation": {
+      "kind": "text",
+      "default": "El hielo es menos denso.",
+      "max_chars": 52
+    },
+    "caption_recap": {
+      "kind": "text",
+      "default": "Misma agua. Otra densidad.",
+      "max_chars": 52
+    }
+  },
+  "projects": {
+    "project.json": {
+      "kind": "motion",
+      "content": {
+        "schema": 1,
+        "width": 360,
+        "height": 640,
+        "fps": 24,
+        "frames": 240,
+        "background": [
+          11,
+          26,
+          39,
+          255
+        ],
+        "layers": [
+          {
+            "content": {
+              "kind": "shape",
+              "shape": {
+                "kind": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 360,
+                "h": 10,
+                "radius": 0
+              },
+              "fill": {
+                "kind": "solid",
+                "color": {
+                  "$field": "accent"
+                }
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "text",
+              "text": {
+                "$field": "series"
+              },
+              "style": {
+                "size": 17,
+                "color": {
+                  "$field": "accent"
+                },
+                "max_width": 290,
+                "align": "left"
+              }
+            },
+            "transform": {
+              "x": 27,
+              "y": 61
+            }
+          },
+          {
+            "content": {
+              "kind": "shape",
+              "shape": {
+                "kind": "rect",
+                "x": 26,
+                "y": 84,
+                "w": 308,
+                "h": 1,
+                "radius": 0
+              },
+              "fill": {
+                "kind": "solid",
+                "color": [
+                  164,
+                  190,
+                  199,
+                  255
+                ]
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 24,
+                      "y": 138,
+                      "w": 312,
+                      "h": 324,
+                      "radius": 22
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": 134,
+                      "y": 187,
+                      "w": 92,
+                      "h": 92
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "?",
+                    "style": {
+                      "size": 39,
+                      "color": [
+                        11,
+                        26,
+                        39,
+                        255
+                      ],
+                      "max_width": 120,
+                      "align": "center"
+                    }
+                  },
+                  "transform": {
+                    "x": 181,
+                    "y": 249
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "hook"
+                    },
+                    "style": {
+                      "size": 30,
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 320
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "Mira el cubito antes de que se derrita.",
+                    "style": {
+                      "size": 21,
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 370
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 0,
+              "y": 0
+            },
+            "start_ms": 0,
+            "end_ms": 2500
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 24,
+                      "y": 138,
+                      "w": 312,
+                      "h": 324,
+                      "radius": 22
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": 134,
+                      "y": 187,
+                      "w": 92,
+                      "h": 92
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "01",
+                    "style": {
+                      "size": 39,
+                      "color": [
+                        11,
+                        26,
+                        39,
+                        255
+                      ],
+                      "max_width": 120,
+                      "align": "center"
+                    }
+                  },
+                  "transform": {
+                    "x": 181,
+                    "y": 249
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "EL CAMBIO",
+                    "style": {
+                      "size": 30,
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 320
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "panel_one"
+                    },
+                    "style": {
+                      "size": 21,
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 370
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 0,
+              "y": 0
+            },
+            "start_ms": 2500,
+            "end_ms": 5000
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 24,
+                      "y": 138,
+                      "w": 312,
+                      "h": 324,
+                      "radius": 22
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": 134,
+                      "y": 187,
+                      "w": 92,
+                      "h": 92
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "02",
+                    "style": {
+                      "size": 39,
+                      "color": [
+                        11,
+                        26,
+                        39,
+                        255
+                      ],
+                      "max_width": 120,
+                      "align": "center"
+                    }
+                  },
+                  "transform": {
+                    "x": 181,
+                    "y": 249
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "LA RAZÓN",
+                    "style": {
+                      "size": 30,
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 320
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "panel_two"
+                    },
+                    "style": {
+                      "size": 21,
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 370
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 0,
+              "y": 0
+            },
+            "start_ms": 5000,
+            "end_ms": 7500
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 24,
+                      "y": 138,
+                      "w": 312,
+                      "h": 324,
+                      "radius": 22
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": 134,
+                      "y": 187,
+                      "w": 92,
+                      "h": 92
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "OK",
+                    "style": {
+                      "size": 39,
+                      "color": [
+                        11,
+                        26,
+                        39,
+                        255
+                      ],
+                      "max_width": 120,
+                      "align": "center"
+                    }
+                  },
+                  "transform": {
+                    "x": 181,
+                    "y": 249
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "EN RESUMEN",
+                    "style": {
+                      "size": 30,
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 320
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "recap"
+                    },
+                    "style": {
+                      "size": 21,
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 39,
+                    "y": 370
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 0,
+              "y": 0
+            },
+            "start_ms": 7500,
+            "end_ms": 10000
+          },
+          {
+            "content": {
+              "kind": "captions",
+              "style": {
+                "size": 21,
+                "color": [
+                  241,
+                  247,
+                  248,
+                  255
+                ],
+                "align": "center",
+                "max_width": 284
+              },
+              "active": [
+                11,
+                26,
+                39,
+                255
+              ],
+              "highlight": [
+                112,
+                229,
+                194,
+                255
+              ],
+              "cues": [
+                {
+                  "text": {
+                    "$field": "caption_hook"
+                  },
+                  "start_ms": 0,
+                  "end_ms": 2500
+                },
+                {
+                  "text": {
+                    "$field": "caption_explanation"
+                  },
+                  "start_ms": 2500,
+                  "end_ms": 7500
+                },
+                {
+                  "text": {
+                    "$field": "caption_recap"
+                  },
+                  "start_ms": 7500,
+                  "end_ms": 10000
+                }
+              ]
+            },
+            "transform": {
+              "x": 180,
+              "y": 555
+            }
+          },
+          {
+            "content": {
+              "kind": "progress",
+              "width": 280,
+              "height": 5,
+              "radius": 2.5,
+              "track": [
+                25,
+                46,
+                60,
+                255
+              ],
+              "bar": {
+                "$field": "accent"
+              },
+              "from_ms": 0,
+              "to_ms": 10000
+            },
+            "transform": {
+              "x": 40,
+              "y": 603
+            }
+          }
+        ]
+      }
+    }
+  },
+  "assets": {}
+}

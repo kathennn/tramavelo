@@ -215,22 +215,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
         ("check", None) => None,
         _ => return Err("scene build requires --output; scene check does not write output".into()),
     };
-    let meta = path.metadata()?;
-    expect(
-        meta.is_file() && meta.len() <= FILE_LIMIT,
-        "scene input must be a regular JSON file under 1 MiB",
-    )?;
-    let mut bytes = Vec::new();
-    fs::File::open(path)?
-        .take(FILE_LIMIT + 1)
-        .read_to_end(&mut bytes)?;
-    expect(
-        bytes.len() as u64 <= FILE_LIMIT,
-        "scene input exceeds 1 MiB",
-    )?;
-    let scene: Scene = serde_json::from_slice(&bytes)?;
-    let (glb, mut report) = compile(&scene)?;
-    tramavelo::Asset::from_glb(&glb)?;
+    let (glb, mut report) = load_project(path)?;
     if let Some(dst) = output {
         atomic(dst, false, |stage| Ok(fs::write(stage, &glb)?))?;
         report["output"] = json!(dst);
@@ -250,6 +235,28 @@ pub(super) fn run(args: &[String]) -> R<()> {
         );
     }
     Ok(())
+}
+pub(super) fn check_project(path: &Path) -> R<()> {
+    load_project(path).map(|_| ())
+}
+fn load_project(path: &Path) -> R<(Vec<u8>, Value)> {
+    let meta = path.metadata()?;
+    expect(
+        meta.is_file() && meta.len() <= FILE_LIMIT,
+        "scene input must be a regular JSON file under 1 MiB",
+    )?;
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(FILE_LIMIT + 1)
+        .read_to_end(&mut bytes)?;
+    expect(
+        bytes.len() as u64 <= FILE_LIMIT,
+        "scene input exceeds 1 MiB",
+    )?;
+    let scene: Scene = serde_json::from_slice(&bytes)?;
+    let (glb, report) = compile(&scene)?;
+    tramavelo::Asset::from_glb(&glb)?;
+    Ok((glb, report))
 }
 fn expect(valid: bool, message: impl Into<String>) -> R<()> {
     if valid {

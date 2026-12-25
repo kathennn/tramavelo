@@ -1,0 +1,261 @@
+{
+  "schema": 1,
+  "id": "showcase-3d",
+  "title": "3D object showcase",
+  "description": "Editable pedestal, object color and size, light rig and four-second turntable. Uses native 3D scene authoring.",
+  "fields": {
+    "material": {
+      "kind": "choice",
+      "default": "sea",
+      "options": [
+        "sea",
+        "ember",
+        "snow"
+      ]
+    },
+    "size": {
+      "kind": "integer",
+      "default": 2,
+      "min": 1,
+      "max": 5
+    }
+  },
+  "projects": {
+    "scene.json": {
+      "kind": "scene",
+      "content": {
+        "schema": 1,
+        "materials": {
+          "object": {
+            "base_color": {
+              "$select": "material",
+              "cases": {
+                "sea": [
+                  0.045,
+                  0.54,
+                  0.5
+                ],
+                "ember": [
+                  0.93,
+                  0.35,
+                  0.09
+                ],
+                "snow": [
+                  0.83,
+                  0.91,
+                  0.97
+                ]
+              }
+            },
+            "metallic": 0.32,
+            "roughness": 0.39
+          },
+          "plinth": {
+            "base_color": [
+              0.069,
+              0.2,
+              0.28
+            ],
+            "metallic": 0.18,
+            "roughness": 0.49
+          },
+          "accent": {
+            "base_color": [
+              0.85,
+              0.63,
+              0.21
+            ],
+            "emissive": [
+              0.11,
+              0.07,
+              0.02
+            ]
+          }
+        },
+        "nodes": [
+          {
+            "id": "platform",
+            "primitive": {
+              "shape": "cylinder",
+              "material": "plinth"
+            },
+            "scale": [
+              3.6,
+              0.45,
+              3.6
+            ]
+          },
+          {
+            "id": "ring",
+            "primitive": {
+              "shape": "cylinder",
+              "material": "accent"
+            },
+            "translation": [
+              0,
+              0.24,
+              0
+            ],
+            "scale": [
+              3.43,
+              0.085,
+              3.43
+            ]
+          },
+          {
+            "id": "display",
+            "translation": [
+              0,
+              0.79,
+              0
+            ],
+            "scale": [
+              1,
+              {
+                "$field": "size"
+              },
+              1
+            ],
+            "children": [
+              {
+                "id": "body",
+                "primitive": {
+                  "shape": "box",
+                  "material": "object"
+                },
+                "scale": [
+                  1.08,
+                  0.55,
+                  1.08
+                ],
+                "rotation_deg": [
+                  0,
+                  19,
+                  0
+                ]
+              },
+              {
+                "id": "spire",
+                "primitive": {
+                  "shape": "cone",
+                  "material": "accent"
+                },
+                "translation": [
+                  0,
+                  0.4,
+                  0
+                ],
+                "scale": [
+                  0.5,
+                  0.41,
+                  0.5
+                ]
+              }
+            ]
+          },
+          {
+            "id": "camera",
+            "translation": [
+              4,
+              3.3,
+              5.5
+            ],
+            "camera": {
+              "look_at": [
+                0,
+                1.34,
+                0
+              ],
+              "vertical_fov_deg": 42
+            }
+          },
+          {
+            "id": "key",
+            "rotation_deg": [
+              -35,
+              -25,
+              0
+            ],
+            "light": {
+              "kind": "directional",
+              "intensity": 115,
+              "color": [
+                1,
+                0.81,
+                0.65
+              ]
+            }
+          },
+          {
+            "id": "rim",
+            "rotation_deg": [
+              -27,
+              145,
+              0
+            ],
+            "light": {
+              "kind": "directional",
+              "intensity": 66,
+              "color": [
+                0.5,
+                0.86,
+                1
+              ]
+            }
+          }
+        ],
+        "animations": {
+          "Turn": [
+            {
+              "target": "display",
+              "property": "rotation_deg",
+              "keys": [
+                {
+                  "time": 0,
+                  "value": [
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "time": 1,
+                  "value": [
+                    0,
+                    90,
+                    0
+                  ]
+                },
+                {
+                  "time": 2,
+                  "value": [
+                    0,
+                    180,
+                    0
+                  ]
+                },
+                {
+                  "time": 3,
+                  "value": [
+                    0,
+                    270,
+                    0
+                  ]
+                },
+                {
+                  "time": 4,
+                  "value": [
+                    0,
+                    360,
+                    0
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "assets": {}
+}

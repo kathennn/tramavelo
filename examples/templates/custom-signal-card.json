@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "id": "custom-signal-card",
+  "title": "Custom signal card",
+  "description": "Example catalog import with an independent local thumbnail, theme edit and rendered project output.",
+  "fields": {
+    "title": {
+      "kind": "text",
+      "default": "RUIDO BLANCO",
+      "max_chars": 29
+    },
+    "accent": {
+      "kind": "rgba",
+      "default": [
+        255,
+        189,
+        98,
+        255
+      ]
+    }
+  },
+  "projects": {
+    "project.json": {
+      "kind": "motion",
+      "content": {
+        "schema": 1,
+        "width": 360,
+        "height": 640,
+        "fps": 24,
+        "frames": 48,
+        "background": [
+          11,
+          26,
+          39,
+          255
+        ],
+        "layers": [
+          {
+            "content": {
+              "kind": "shape",
+              "shape": {
+                "kind": "rect",
+                "x": 23,
+                "y": 95,
+                "w": 314,
+                "h": 395,
+                "radius": 24
+              },
+              "fill": {
+                "kind": "solid",
+                "color": [
+                  25,
+                  46,
+                  60,
+                  255
+                ]
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "text",
+              "text": {
+                "$field": "title"
+              },
+              "style": {
+                "size": 32,
+                "color": {
+                  "$field": "accent"
+                },
+                "max_width": 275,
+                "align": "center"
+              }
+            },
+            "transform": {
+              "x": 180,
+              "y": 160
+            }
+          },
+          {
+            "content": {
+              "kind": "image",
+              "file": {
+                "$asset": "visual"
+              }
+            },
+            "transform": {
+              "x": 93,
+              "y": 216,
+              "scale_x": 3,
+              "scale_y": 3
+            }
+          },
+          {
+            "content": {
+              "kind": "text",
+              "text": "ARCHIVO DE SEÑALES",
+              "style": {
+                "size": 18,
+                "color": [
+                  164,
+                  190,
+                  199,
+                  255
+                ],
+                "max_width": 240,
+                "align": "center"
+              }
+            },
+            "transform": {
+              "x": 180,
+              "y": 437
+            }
+          }
+        ]
+      }
+    }
+  },
+  "assets": {
+    "visual": "assets/choice-a.png"
+  }
+}

@@ -1,6 +1,8 @@
 # Tramavelo
 
-[Tramavelo on crates.io](https://crates.io/crates/tramavelo) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
+[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
+
+[v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
@@ -80,6 +82,10 @@ Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and suppo
 [Native captions](docs/captions.md) can draw plain SRT/WebVTT phrases and timed JSON words in 2D scenes or over 3D timeline shots, with a bundled English/Spanish font.
 
 [Align a known narration script](docs/narration-alignment.md) to editable caption cues with verified TTS marks or an optional local English/Spanish model. This path is experimental.
+
+## Start from a template (experimental)
+
+Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, import and create local editable projects. Built-in starters cover vertical explainers, an interactive series and its cover, a procedural 3D showcase, and a title/dissolve timeline. Templates are data only and work without an account or downloads. [See the cover, A/B cards, previous winner and finale](docs/templates.md#interactive-series-example).
 
 ## Mix audio (experimental)
 
