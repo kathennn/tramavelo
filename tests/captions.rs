@@ -355,3 +355,190 @@ fn reports_bad_cues_and_missing_glyphs_before_writing() {
         "relative path inside the scene folder",
     );
 }
+
+#[test]
+fn short_groups_preserve_source_timing_punctuation_and_untimed_words() {
+    let d = Temp::new();
+    let cues = json!([
+        {"start_ms":0,"end_ms":850,"words":[
+            {"text":"¿Cuándo","start_ms":20,"end_ms":100},{"text":"brilla"},
+            {"text":"más","start_ms":190,"end_ms":250},{"text":"la","start_ms":300,"end_ms":360},
+            {"text":"señal?","start_ms":390,"end_ms":480},{"text":"¡Ahora,","start_ms":520,"end_ms":600},
+            {"text":"sí!","start_ms":650,"end_ms":700},{"text":"España."}
+        ]},
+        {"start_ms":900,"end_ms":1250,"text":"¡Sí, música!\nEn España."}
+    ]);
+    d.write("source.json", &cues);
+    ok(d.cmd(&[
+        "captions",
+        "group",
+        "source.json",
+        "--max-words",
+        "5",
+        "--output",
+        "grouped.json",
+    ]));
+    let grouped: Vec<Value> =
+        serde_json::from_slice(&fs::read(d.0.join("grouped.json")).unwrap()).unwrap();
+    assert_eq!(grouped.len(), 3);
+    assert_eq!(grouped[0]["start_ms"], 0);
+    assert_eq!(grouped[1]["end_ms"], 850);
+    assert_eq!(grouped[0]["end_ms"], grouped[1]["start_ms"]);
+    assert_eq!(grouped[1]["start_ms"], grouped[1]["words"][0]["start_ms"]);
+    assert!(grouped[..2]
+        .iter()
+        .all(|cue| (3..=5).contains(&cue["words"].as_array().unwrap().len())));
+    let words: Vec<_> = grouped[..2]
+        .iter()
+        .flat_map(|cue| cue["words"].as_array().unwrap().iter().cloned())
+        .collect();
+    assert_eq!(&words, cues[0]["words"].as_array().unwrap());
+    assert_eq!(grouped[2], cues[1]);
+    let bad = json!([{"start_ms":0,"end_ms":500,"text":"Una frase larga sigue sin tener marcas"}]);
+    d.write("bad.json", &bad);
+    fails(
+        d.cmd(&["captions", "group", "bad.json", "--output", "no.json"]),
+        "no word timing",
+    );
+    assert!(!d.0.join("no.json").exists());
+    d.write("bad.json",&json!([{"start_ms":0,"end_ms":500,"words":(0..8).map(|i|json!({"text":format!("w{i}")})).collect::<Vec<_>>()}]));
+    fails(
+        d.cmd(&["captions", "group", "bad.json", "--output", "no.json"]),
+        "cannot split at real word boundaries",
+    );
+    assert!(!d.0.join("no.json").exists());
+}
+
+#[test]
+fn portrait_caps_keep_word_positions_on_2d_and_3d_at_two_sizes() {
+    let d = Temp::new();
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/portrait-captions/make.py");
+    for scale in [1usize, 2] {
+        let (w, h) = (360 * scale, 640 * scale);
+        let path = format!("demo-{scale}");
+        ok(Command::new("python3")
+            .arg(&file)
+            .arg(d.0.join(&path))
+            .arg("--width")
+            .arg(w.to_string())
+            .arg("--tramavelo")
+            .arg(BIN)
+            .output()
+            .unwrap());
+        let render = |frame: usize| {
+            let out = format!("{scale}-{frame}.png");
+            ok(d.cmd(&[
+                "timeline",
+                "preview",
+                &format!("{path}/project.json"),
+                "--frame",
+                &frame.to_string(),
+                "--output",
+                &out,
+            ]));
+            d.rgb(&out)
+        };
+        let frames = [0, 1, 2, 3, 4, 5, 6, 7, 13].map(render);
+        let crop = |data: &[u8], x: usize, y: usize, ww: usize, hh: usize| -> Vec<u8> {
+            let (x, y, ww, hh) = (x * scale, y * scale, ww * scale, hh * scale);
+            (y..y + hh)
+                .flat_map(|j| data[(j * w + x) * 3..(j * w + x + ww) * 3].iter().copied())
+                .collect()
+        };
+        let amber = [255, 199, 83];
+        assert_eq!(pixels(amber, &frames[0]), 0);
+        for i in [1, 2, 3, 5] {
+            assert!(pixels(amber, &frames[i]) > 250 * scale * scale);
+        }
+        for i in [4, 6, 7, 8] {
+            assert_eq!(pixels(amber, &frames[i]), 0);
+        }
+        assert_eq!(
+            frames[6], frames[8],
+            "take caption off at exact 600ms and 1300ms endings"
+        );
+        assert_ne!(frames[6], frames[7]); // phrase-only cue has glyphs but never highlights
+        assert_eq!(
+            crop(&frames[1], 65, 151, 228, 26),
+            crop(&frames[2], 65, 151, 228, 26),
+            "same second line while emphasis changes above it"
+        );
+        assert_eq!(
+            crop(&frames[3], 65, 114, 228, 28),
+            crop(&frames[4], 65, 114, 228, 28),
+            "a word on the second line cannot move the first line"
+        );
+        assert_eq!(
+            crop(&frames[3], 130, 151, 146, 26),
+            crop(&frames[4], 130, 151, 146, 26),
+            "untimed and neighboring words do not jump"
+        );
+        assert_eq!(
+            crop(&frames[3], 30, 424, 300, 120),
+            crop(&frames[6], 30, 424, 300, 120),
+            "caption does not collide with the reserved device band"
+        );
+        assert_ne!(
+            crop(&frames[1], 35, 245, 290, 110),
+            crop(&frames[3], 35, 245, 290, 110),
+            "real 2D-to-3D source cut"
+        );
+        let motion = ok(d.cmd(&[
+            "motion",
+            &format!("{path}/motion-captioned.json"),
+            "--raw-rgb",
+            "--threads",
+            "1",
+        ]));
+        for i in [1, 2, 3, 4, 5] {
+            assert_eq!(
+                crop(
+                    &motion[i * w * h * 3..(i + 1) * w * h * 3],
+                    65,
+                    114,
+                    229,
+                    62
+                ),
+                crop(&frames[i], 65, 114, 229, 62),
+                "shared compositor at width {w}, frame {i}"
+            );
+        }
+        let xy: Vec<_> = frames[1]
+            .chunks_exact(3)
+            .enumerate()
+            .filter(|(_, rgb)| *rgb == amber)
+            .map(|(i, _)| [i % w, i / w])
+            .collect();
+        assert!(xy.iter().all(|[x, y]| *x >= 52 * scale
+            && *x <= 189 * scale
+            && *y >= 108 * scale
+            && *y <= 148 * scale));
+        if scale == 1 {
+            let mut project: Value =
+                serde_json::from_slice(&fs::read(d.0.join(&path).join("project.json")).unwrap())
+                    .unwrap();
+            project["captions"]["track"]["portrait"]["top_percent"] = json!(69);
+            d.write(&format!("{path}/collision.json"), &project);
+            fails(
+                d.cmd(&[
+                    "timeline",
+                    "preview",
+                    &format!("{path}/collision.json"),
+                    "--frame",
+                    "1",
+                    "--output",
+                    "invalid.png",
+                ]),
+                "intersects a reserved overlay",
+            );
+            assert!(!d.0.join("invalid.png").exists());
+            project["captions"]["track"]["portrait"]["top_percent"] = json!(17);
+            project["captions"]["track"]["portrait"]["margins_percent"] = json!([45, 45]);
+            d.write(&format!("{path}/tight.json"), &project);
+            fails(
+                d.cmd(&["timeline", "inspect", &format!("{path}/tight.json")]),
+                "cannot fit between margins",
+            );
+        }
+    }
+}

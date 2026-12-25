@@ -1,5 +1,7 @@
 # Native captions and fonts (experimental)
 
+For short upper subtitle blocks with independent emphasis and margins, see [Short portrait captions](portrait-captions.md).
+
 `tramavelo motion` and `tramavelo timeline` use the same text layout and caption compositor. The captions are drawn into the pixels: motion can draw them during a 2D scene render, and timeline can burn them over PNGs from a 3D render, imported MP4 clips, stills or mixed shots. Neither path uses system fonts or FFmpeg's subtitles filter. `timeline export --media native` also makes the finished MP4 without FFmpeg or ffprobe when its optional media feature is enabled. The separate `video --subtitles` flag still uses FFmpeg; use a composed timeline for native burn-in.
 
 ## Prepare and edit cues
