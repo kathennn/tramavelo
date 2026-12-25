@@ -1,4 +1,5 @@
 //! Experimental, non-destructive editing on a single integer frame timebase.
+mod layers;
 mod media;
 
 use super::{atomic, sequence, video, MediaBackend, Opt, Scratch, WorkerResult, R};
@@ -26,7 +27,7 @@ const MAX_FRAME_PIXELS: u64 = 8_294_400;
 const MAX_TEMP_RGB: u64 = 2 << 30;
 const HELP: &str = "Experimental timeline editor
   timeline inspect PROJECT.json [--format json] [--media ffmpeg|native]
-  timeline preview PROJECT.json --frame N --output still.png [--media ffmpeg|native]
+  timeline preview PROJECT.json --frame N --output still.png [--guides] [--media ffmpeg|native]
   timeline draft PROJECT.json --output NEW_DIR [--size WxH] [--fps N] [--media ffmpeg|native]
   timeline render PROJECT.json --output NEW_FRAME_DIR [--threads N] [--media ffmpeg|native]
   timeline export PROJECT.json --output NEW_FILE.mp4 [--threads N] [--media ffmpeg|native]
@@ -57,7 +58,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
     );
     let (names, switches): (&[&str], &[&str]) = match action {
         "inspect" => (&["format", "media"], &[]),
-        "preview" => (&["output", "frame", "media"], &[]),
+        "preview" => (&["output", "frame", "media"], &["guides"]),
         "draft" => (super::draft::OPTIONS, &[]),
         "render" | "export" => (&["output", "media", "threads"], &[]),
         "trim" => (
@@ -108,7 +109,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             if opt.json()? {
                 println!(
                     "{}",
-                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"captions":project.captions.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve,"transition":c.spec.transition,"motion":c.spec.motion})).collect::<Vec<_>>()})
+                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"captions":project.captions.is_some(),"layers":spec.layers.len(),"safe_area_percent":spec.safe_area_percent,"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve,"transition":c.spec.transition,"motion":c.spec.motion})).collect::<Vec<_>>()})
                 );
             } else {
                 println!(
@@ -140,7 +141,18 @@ pub(super) fn run(args: &[String]) -> R<()> {
             ensure(frame < project.total, "preview frame is out of bounds")?;
             let scratch = Scratch::new(&std::env::temp_dir(), "timeline")?;
             let renderer = project.prepare(&scratch.0, frame, frame + 1)?;
-            renderer.save(out, frame)?;
+            if opt.has("guides") {
+                let mut rgb = renderer.rgb(frame)?;
+                let safe = spec
+                    .safe_area_percent
+                    .unwrap_or(layers::Safe([8., 10., 8., 15.]));
+                super::draft::guide(&mut rgb, [spec.width, spec.height], safe.0);
+                atomic(out, false, |tmp| {
+                    render::save(tmp, spec.width as usize, spec.height as usize, &rgb)
+                })?;
+            } else {
+                renderer.save(out, frame)?;
+            }
             println!("Saved timeline frame {frame} to {}", out.display());
         }
         "render" => {
@@ -221,12 +233,13 @@ pub(super) fn run(args: &[String]) -> R<()> {
 }
 
 fn draft(project: &Project<'_>, opt: &Opt<'_>, started: std::time::Instant) -> R<()> {
-    let plan = super::draft::Plan::new(
+    let mut plan = super::draft::Plan::new(
         opt,
         [project.width, project.height],
         project.fps,
         project.total,
     )?;
+    plan.default_safe_area(project.safe_area.map(|v| v.0));
     let scratch = Scratch::new(&std::env::temp_dir(), "timeline-draft-first")?;
     let source = project.prepare(&scratch.0, plan.first, plan.first + 1)?;
     let record = plan.begin("timeline")?;
@@ -352,6 +365,10 @@ struct Spec {
     audio: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     titles: Vec<Title>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    layers: Vec<layers::Layer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    safe_area_percent: Option<layers::Safe>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     fonts: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -474,6 +491,8 @@ struct Project<'a> {
     clips: Vec<Placed<'a>>,
     sources: BTreeMap<&'a str, Source>,
     overlays: Vec<Overlay>,
+    stack: layers::Stack,
+    safe_area: Option<layers::Safe>,
     captions: Option<CaptionOverlay>,
     audio: Option<PathBuf>,
 }
@@ -584,12 +603,26 @@ impl<'a> Project<'a> {
             };
             sources.insert(id, source);
         }
+        let dims = [s.width, s.height];
+        let safe = s
+            .safe_area_percent
+            .unwrap_or(layers::Safe([0.; 4]))
+            .area(dims)?;
+        let stack = layers::Stack::compile(&s.layers, root, dims, total, safe)?;
         let mut pixels = 0usize;
         let overlays = s
             .titles
             .iter()
             .map(|t| {
                 let overlay = Overlay::compile(t, root, s.width, s.height, total)?;
+                ensure(
+                    s.safe_area_percent.is_none()
+                        || overlay
+                            .pixels
+                            .iter()
+                            .all(|(at, _)| safe.has_pixel(*at / 3, s.width as usize)),
+                    "timeline title leaves the configured safe area",
+                )?;
                 pixels += overlay.pixels.len();
                 ensure(
                     pixels <= 1_000_000,
@@ -606,8 +639,13 @@ impl<'a> Project<'a> {
                     (0. ..s.width as f32).contains(&c.x) && (0. ..s.height as f32).contains(&c.y),
                     "caption baseline must be inside the timeline canvas",
                 )?;
-                CaptionOverlay::load(root, &s.fonts, &c.track, [c.x, c.y])
-                    .map_err(|e| format!("timeline captions: {e}").into())
+                let track = CaptionOverlay::load(root, &s.fonts, &c.track, [c.x, c.y])
+                    .map_err(|e| format!("timeline captions: {e}"))?;
+                ensure(
+                    s.safe_area_percent.is_none() || track.fits_in(safe.edges()),
+                    "timeline captions leave the configured safe area",
+                )?;
+                Ok(track)
             })
             .transpose()?;
         let audio = s
@@ -644,6 +682,8 @@ impl<'a> Project<'a> {
             clips,
             sources,
             overlays,
+            stack,
+            safe_area: s.safe_area_percent,
             captions,
             audio,
         })
@@ -903,6 +943,7 @@ impl Renderer<'_, '_> {
                 );
             }
         }
+        p.stack.draw(frame, &mut pixels);
         for title in &p.overlays {
             if (title.start..title.end).contains(&frame) {
                 for &(at, a) in &title.pixels {

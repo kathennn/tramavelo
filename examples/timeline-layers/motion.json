@@ -1,0 +1,8 @@
+{
+  "schema": 1, "width": 360, "height": 640, "fps": 6, "frames": 5,
+  "background": [15, 26, 46, 255],
+  "layers": [
+    {"content":{"kind":"shape","shape":{"kind":"rect","x":24,"y":200,"w":312,"h":174},"fill":{"kind":"solid","color":[24,54,81,255]}}},
+    {"keys":[{"at_ms":0,"transform":{"x":0}},{"at_ms":650,"transform":{"x":122},"ease":"smooth"}],"content":{"kind":"shape","shape":{"kind":"rect","x":48,"y":274,"w":122,"h":3},"fill":{"kind":"solid","color":[100,226,233,255]}}}
+  ]
+}

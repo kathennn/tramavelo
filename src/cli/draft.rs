@@ -136,6 +136,11 @@ impl Plan {
             progress,
         })
     }
+    pub fn default_safe_area(&mut self, safe: Option<[f32; 4]>) {
+        if self.safe.is_none() {
+            self.safe = safe;
+        }
+    }
     pub fn checkpoint_frames(&self) -> impl Iterator<Item = usize> + '_ {
         self.points.iter().map(|p| p.frame)
     }
@@ -286,7 +291,7 @@ fn draft_frame_path(dir: &Path, frame: usize) -> PathBuf {
     dir.join(format!("draft-{frame:06}.png"))
 }
 
-fn guide(rgb: &mut [u8], dims: [u32; 2], safe: [f32; 4]) {
+pub(super) fn guide(rgb: &mut [u8], dims: [u32; 2], safe: [f32; 4]) {
     let [w, h] = dims.map(|n| n as usize);
     let edge = |p: f32, axis: usize| (p * (axis - 1) as f32 / 100.).round() as usize;
     let [left, top, right, bottom] = [

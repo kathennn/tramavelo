@@ -1,0 +1,19 @@
+{
+  "schema":1, "width":360, "height":640, "fps":6,
+  "safe_area_percent":[7,7,7,14],
+  "sources":{
+    "dispatch":{"kind":"png_sequence","path":"motion-frames","fps":6},
+    "stage":{"kind":"png_sequence","path":"stage-frames","fps":6}
+  },
+  "clips":[{"source":"dispatch","start":1,"count":4},{"source":"stage","start":8,"count":12}],
+  "layers":[
+    {"id":"backplate","at":0,"count":9,"z":-10,"size":[306,66],"parallax":{"travel":[42,0],"depth":0.22},"keys":[{"frame":0,"position":[21,58]}],"source":{"kind":"solid","rgba":[8,18,36,208]}},
+    {"id":"indicator","at":1,"count":8,"z":2,"size":[196,36],"source":{"kind":"group","items":[
+      {"kind":"rect","rect":[0,0,196,35],"rgba":[15,38,55,246]},
+      {"kind":"rect","rect":[9,11,10,10],"rgba":[80,234,184,255]},
+      {"kind":"label","position":[28,6],"text":"SIGNAL ONLINE","font":"type.ttf","px":15,"color":[223,251,245]}
+    ]},"keys":[{"frame":0,"position":[34,72],"opacity":0.2,"easing":"out"},{"frame":2,"position":[42,72],"opacity":1}]},
+    {"id":"foreground-prop","at":2,"count":8,"z":1,"size":[48,36],"clip":[248,64,77,49],"parallax":{"travel":[51,0],"depth":0.9},"source":{"kind":"png","path":"signal-marker.png"},"keys":[{"frame":0,"position":[248,70],"scale":0.9,"easing":"smooth"},{"frame":7,"position":[255,70],"scale":1.1}]},
+    {"id":"choices","at":6,"count":10,"z":5,"size":[294,128],"source":{"kind":"choices","font":"type.ttf","px":15,"a":{"thumbnail":"a.png","label":"WIDE"},"b":{"thumbnail":"b.png","label":"DETAIL"},"winner":{"from":6,"choice":"b"}},"keys":[{"frame":0,"position":[33,417],"opacity":0.45,"easing":"out"},{"frame":2,"position":[33,403],"opacity":1}]}
+  ]
+}
