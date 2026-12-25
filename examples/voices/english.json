@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "language": "en-US",
+  "voice": "pico-en-us",
+  "pace_percent": 100,
+  "segments": [
+    {"text": "This is a short demonstration of a voice that works without an internet connection.", "pause_after_ms": 250},
+    {"text": "Set the pace and render the narration."}
+  ]
+}

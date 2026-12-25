@@ -1,6 +1,6 @@
 # Mix narration, music and effects (experimental)
 
-`tramavelo audio mix` places, trims and mixes prepared WAV files without FFmpeg, ffprobe, an audio editor or the `native-media` feature. It produces a new stereo, 24-bit integer PCM WAV at **48,000 Hz**. Use the same file as the `audio` field in a [timeline project](timeline.md) with 2D or 3D shots, or pass it to `video --audio`. The mixer does not generate speech or music, and does not change your input assets. Pick either media backend separately when making the MP4.
+`tramavelo audio mix` places, trims and mixes prepared WAV files without FFmpeg, ffprobe, an audio editor or the `native-media` feature. It produces a new stereo, 24-bit integer PCM WAV at **48,000 Hz**. Use the same file as the `audio` field in a [timeline project](timeline.md) with 2D or 3D shots, or pass it to `video --audio`. The mixer does not generate speech or music, and does not change your input assets. Supply prerecorded narration or make a WAV with the separate [offline voice catalog](offline-voices.md). Pick either media backend separately when making the MP4.
 
 ## Mix a project
 
