@@ -1,0 +1,2049 @@
+{
+  "schema": 1,
+  "id": "interactive-series",
+  "title": "Interactive vertical series",
+  "description": "Original prototype with a shared cover, start, continuation and finale, editable beats and local A/B card thumbnails.",
+  "fields": {
+    "series": {
+      "kind": "text",
+      "default": "SEÑAL PERDIDA",
+      "max_chars": 24
+    },
+    "part": {
+      "kind": "integer",
+      "default": 1,
+      "min": 1,
+      "max": 999
+    },
+    "episode": {
+      "kind": "choice",
+      "default": "premiere",
+      "options": [
+        "premiere",
+        "continuation",
+        "finale"
+      ]
+    },
+    "winner": {
+      "kind": "choice",
+      "default": "none",
+      "options": [
+        "none",
+        "a",
+        "b"
+      ]
+    },
+    "hook": {
+      "kind": "text",
+      "default": "La radio habla sola.",
+      "max_chars": 34
+    },
+    "rule": {
+      "kind": "text",
+      "default": "No respondas cuando tu propia voz diga tu nombre.",
+      "max_chars": 65
+    },
+    "beat_one": {
+      "kind": "text",
+      "default": "Vuelve a sonar. Hay dos chasquidos.",
+      "max_chars": 62
+    },
+    "beat_two": {
+      "kind": "text",
+      "default": "El receptor se enciende sin corriente.",
+      "max_chars": 62
+    },
+    "turn": {
+      "kind": "text",
+      "default": "La voz conoce lo que estás viendo.",
+      "max_chars": 65
+    },
+    "choice_a": {
+      "kind": "text",
+      "default": "Leer el registro",
+      "max_chars": 26
+    },
+    "choice_b": {
+      "kind": "text",
+      "default": "Seguir la señal",
+      "max_chars": 26
+    },
+    "previous_a": {
+      "kind": "text",
+      "default": "Leer el registro",
+      "max_chars": 24
+    },
+    "previous_b": {
+      "kind": "text",
+      "default": "Seguir la señal",
+      "max_chars": 24
+    },
+    "finale": {
+      "kind": "text",
+      "default": "El silencio vuelve al refugio.",
+      "max_chars": 42
+    },
+    "accent": {
+      "kind": "rgba",
+      "default": [
+        112,
+        229,
+        194,
+        255
+      ]
+    },
+    "background": {
+      "kind": "rgba",
+      "default": [
+        11,
+        26,
+        39,
+        255
+      ]
+    },
+    "type_size": {
+      "kind": "integer",
+      "default": 26,
+      "min": 22,
+      "max": 28
+    },
+    "header_y": {
+      "kind": "integer",
+      "default": 50,
+      "min": 42,
+      "max": 60
+    },
+    "cards_y": {
+      "kind": "integer",
+      "default": 447,
+      "min": 432,
+      "max": 470
+    }
+  },
+  "projects": {
+    "project.json": {
+      "kind": "motion",
+      "content": {
+        "schema": 1,
+        "width": 360,
+        "height": 640,
+        "fps": 24,
+        "frames": 288,
+        "background": {
+          "$field": "background"
+        },
+        "layers": [
+          {
+            "content": {
+              "kind": "shape",
+              "shape": {
+                "kind": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 360,
+                "h": 8,
+                "radius": 0
+              },
+              "fill": {
+                "kind": "solid",
+                "color": {
+                  "$field": "accent"
+                }
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "series"
+                    },
+                    "style": {
+                      "size": 24,
+                      "color": {
+                        "$field": "accent"
+                      },
+                      "max_width": 285,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 0,
+                    "y": 0
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$text": [
+                        "PARTE ",
+                        {
+                          "$field": "part"
+                        }
+                      ]
+                    },
+                    "style": {
+                      "size": 14,
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ],
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 0,
+                    "y": 29
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 0,
+                      "y": 36,
+                      "w": 306,
+                      "h": 1,
+                      "radius": 0
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "$select": "episode",
+                  "cases": {
+                    "premiere": {
+                      "content": {
+                        "kind": "shape",
+                        "shape": {
+                          "kind": "rect",
+                          "x": 0,
+                          "y": 0,
+                          "w": 1,
+                          "h": 1,
+                          "radius": 0
+                        },
+                        "fill": {
+                          "kind": "solid",
+                          "color": [
+                            0,
+                            0,
+                            0,
+                            0
+                          ]
+                        }
+                      }
+                    },
+                    "continuation": {
+                      "$select": "winner",
+                      "cases": {
+                        "none": {
+                          "content": {
+                            "kind": "shape",
+                            "shape": {
+                              "kind": "rect",
+                              "x": 0,
+                              "y": 0,
+                              "w": 1,
+                              "h": 1,
+                              "radius": 0
+                            },
+                            "fill": {
+                              "kind": "solid",
+                              "color": [
+                                0,
+                                0,
+                                0,
+                                0
+                              ]
+                            }
+                          }
+                        },
+                        "a": {
+                          "content": {
+                            "kind": "group",
+                            "layers": [
+                              {
+                                "content": {
+                                  "kind": "shape",
+                                  "shape": {
+                                    "kind": "rect",
+                                    "x": 0,
+                                    "y": 0,
+                                    "w": 302,
+                                    "h": 35,
+                                    "radius": 9
+                                  },
+                                  "fill": {
+                                    "kind": "solid",
+                                    "color": [
+                                      25,
+                                      46,
+                                      60,
+                                      255
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "content": {
+                                  "kind": "text",
+                                  "text": {
+                                    "$text": [
+                                      "GANÓ A · ",
+                                      {
+                                        "$field": "previous_a"
+                                      }
+                                    ]
+                                  },
+                                  "style": {
+                                    "size": 15,
+                                    "color": [
+                                      112,
+                                      229,
+                                      194,
+                                      255
+                                    ],
+                                    "max_width": 290,
+                                    "align": "left"
+                                  }
+                                },
+                                "transform": {
+                                  "x": 12,
+                                  "y": 24
+                                }
+                              }
+                            ]
+                          },
+                          "transform": {
+                            "x": 0,
+                            "y": 43
+                          },
+                          "start_ms": 0,
+                          "end_ms": 1500
+                        },
+                        "b": {
+                          "content": {
+                            "kind": "group",
+                            "layers": [
+                              {
+                                "content": {
+                                  "kind": "shape",
+                                  "shape": {
+                                    "kind": "rect",
+                                    "x": 0,
+                                    "y": 0,
+                                    "w": 302,
+                                    "h": 35,
+                                    "radius": 9
+                                  },
+                                  "fill": {
+                                    "kind": "solid",
+                                    "color": [
+                                      25,
+                                      46,
+                                      60,
+                                      255
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "content": {
+                                  "kind": "text",
+                                  "text": {
+                                    "$text": [
+                                      "GANÓ B · ",
+                                      {
+                                        "$field": "previous_b"
+                                      }
+                                    ]
+                                  },
+                                  "style": {
+                                    "size": 15,
+                                    "color": [
+                                      255,
+                                      189,
+                                      98,
+                                      255
+                                    ],
+                                    "max_width": 290,
+                                    "align": "left"
+                                  }
+                                },
+                                "transform": {
+                                  "x": 12,
+                                  "y": 24
+                                }
+                              }
+                            ]
+                          },
+                          "transform": {
+                            "x": 0,
+                            "y": 43
+                          },
+                          "start_ms": 0,
+                          "end_ms": 1500
+                        }
+                      }
+                    },
+                    "finale": {
+                      "$select": "winner",
+                      "cases": {
+                        "none": {
+                          "content": {
+                            "kind": "shape",
+                            "shape": {
+                              "kind": "rect",
+                              "x": 0,
+                              "y": 0,
+                              "w": 1,
+                              "h": 1,
+                              "radius": 0
+                            },
+                            "fill": {
+                              "kind": "solid",
+                              "color": [
+                                0,
+                                0,
+                                0,
+                                0
+                              ]
+                            }
+                          }
+                        },
+                        "a": {
+                          "content": {
+                            "kind": "group",
+                            "layers": [
+                              {
+                                "content": {
+                                  "kind": "shape",
+                                  "shape": {
+                                    "kind": "rect",
+                                    "x": 0,
+                                    "y": 0,
+                                    "w": 302,
+                                    "h": 35,
+                                    "radius": 9
+                                  },
+                                  "fill": {
+                                    "kind": "solid",
+                                    "color": [
+                                      25,
+                                      46,
+                                      60,
+                                      255
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "content": {
+                                  "kind": "text",
+                                  "text": {
+                                    "$text": [
+                                      "GANÓ A · ",
+                                      {
+                                        "$field": "previous_a"
+                                      }
+                                    ]
+                                  },
+                                  "style": {
+                                    "size": 15,
+                                    "color": [
+                                      112,
+                                      229,
+                                      194,
+                                      255
+                                    ],
+                                    "max_width": 290,
+                                    "align": "left"
+                                  }
+                                },
+                                "transform": {
+                                  "x": 12,
+                                  "y": 24
+                                }
+                              }
+                            ]
+                          },
+                          "transform": {
+                            "x": 0,
+                            "y": 43
+                          },
+                          "start_ms": 0,
+                          "end_ms": 1500
+                        },
+                        "b": {
+                          "content": {
+                            "kind": "group",
+                            "layers": [
+                              {
+                                "content": {
+                                  "kind": "shape",
+                                  "shape": {
+                                    "kind": "rect",
+                                    "x": 0,
+                                    "y": 0,
+                                    "w": 302,
+                                    "h": 35,
+                                    "radius": 9
+                                  },
+                                  "fill": {
+                                    "kind": "solid",
+                                    "color": [
+                                      25,
+                                      46,
+                                      60,
+                                      255
+                                    ]
+                                  }
+                                }
+                              },
+                              {
+                                "content": {
+                                  "kind": "text",
+                                  "text": {
+                                    "$text": [
+                                      "GANÓ B · ",
+                                      {
+                                        "$field": "previous_b"
+                                      }
+                                    ]
+                                  },
+                                  "style": {
+                                    "size": 15,
+                                    "color": [
+                                      255,
+                                      189,
+                                      98,
+                                      255
+                                    ],
+                                    "max_width": 290,
+                                    "align": "left"
+                                  }
+                                },
+                                "transform": {
+                                  "x": 12,
+                                  "y": 24
+                                }
+                              }
+                            ]
+                          },
+                          "transform": {
+                            "x": 0,
+                            "y": 43
+                          },
+                          "start_ms": 0,
+                          "end_ms": 1500
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 27,
+              "y": {
+                "$field": "header_y"
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": -111,
+                      "y": -98,
+                      "w": 222,
+                      "h": 222
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        19,
+                        46,
+                        56,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": -88,
+                      "y": -75,
+                      "w": 176,
+                      "h": 176
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        26,
+                        64,
+                        70,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -55,
+                      "y": -51,
+                      "w": 116,
+                      "h": 108,
+                      "radius": 12
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        22,
+                        32,
+                        38,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -42,
+                      "y": -36,
+                      "w": 91,
+                      "h": 38,
+                      "radius": 8
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        44,
+                        82,
+                        80,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -32,
+                      "y": -22,
+                      "w": 72,
+                      "h": 3,
+                      "radius": 0
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -42,
+                      "y": 12,
+                      "w": 89,
+                      "h": 28,
+                      "radius": 5
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        49,
+                        62,
+                        67,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": 17,
+                      "y": 17,
+                      "w": 19,
+                      "h": 19
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        255,
+                        189,
+                        98,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -45,
+                      "y": -79,
+                      "w": 5,
+                      "h": 32,
+                      "radius": 0
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 180,
+              "y": 244
+            }
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 0,
+                      "y": 0,
+                      "w": 310,
+                      "h": 111,
+                      "radius": 14
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "GANCHO",
+                    "style": {
+                      "size": 14,
+                      "color": {
+                        "$field": "accent"
+                      },
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 26
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "hook"
+                    },
+                    "style": {
+                      "size": {
+                        "$field": "type_size"
+                      },
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 55
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 25,
+              "y": 363
+            },
+            "start_ms": 0,
+            "end_ms": 2300
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 0,
+                      "y": 0,
+                      "w": 310,
+                      "h": 111,
+                      "radius": 14
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "REGLA",
+                    "style": {
+                      "size": 14,
+                      "color": {
+                        "$field": "accent"
+                      },
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 26
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "rule"
+                    },
+                    "style": {
+                      "size": {
+                        "$field": "type_size"
+                      },
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 55
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 25,
+              "y": 363
+            },
+            "start_ms": 2300,
+            "end_ms": 4500
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 0,
+                      "y": 0,
+                      "w": 310,
+                      "h": 111,
+                      "radius": 14
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "PISTA 01",
+                    "style": {
+                      "size": 14,
+                      "color": {
+                        "$field": "accent"
+                      },
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 26
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "beat_one"
+                    },
+                    "style": {
+                      "size": {
+                        "$field": "type_size"
+                      },
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 55
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 25,
+              "y": 363
+            },
+            "start_ms": 4500,
+            "end_ms": 6000
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 0,
+                      "y": 0,
+                      "w": 310,
+                      "h": 111,
+                      "radius": 14
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "PISTA 02",
+                    "style": {
+                      "size": 14,
+                      "color": {
+                        "$field": "accent"
+                      },
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 26
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "beat_two"
+                    },
+                    "style": {
+                      "size": {
+                        "$field": "type_size"
+                      },
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 55
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 25,
+              "y": 363
+            },
+            "start_ms": 6000,
+            "end_ms": 7500
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": 0,
+                      "y": 0,
+                      "w": 310,
+                      "h": 111,
+                      "radius": 14
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        25,
+                        46,
+                        60,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": "GIRO",
+                    "style": {
+                      "size": 14,
+                      "color": {
+                        "$field": "accent"
+                      },
+                      "max_width": 290,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 26
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "text",
+                    "text": {
+                      "$field": "turn"
+                    },
+                    "style": {
+                      "size": {
+                        "$field": "type_size"
+                      },
+                      "color": [
+                        241,
+                        247,
+                        248,
+                        255
+                      ],
+                      "max_width": 280,
+                      "align": "left"
+                    }
+                  },
+                  "transform": {
+                    "x": 14,
+                    "y": 55
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 25,
+              "y": 363
+            },
+            "start_ms": 7500,
+            "end_ms": 9000
+          },
+          {
+            "$select": "episode",
+            "cases": {
+              "premiere": {
+                "content": {
+                  "kind": "group",
+                  "layers": [
+                    {
+                      "content": {
+                        "kind": "text",
+                        "text": "¿QUÉ HACES?",
+                        "style": {
+                          "size": 18,
+                          "color": {
+                            "$field": "accent"
+                          },
+                          "max_width": 290,
+                          "align": "left"
+                        }
+                      },
+                      "transform": {
+                        "x": 1,
+                        "y": -9
+                      }
+                    },
+                    {
+                      "content": {
+                        "kind": "group",
+                        "layers": [
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 302,
+                                "h": 52,
+                                "radius": 10
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  25,
+                                  46,
+                                  60,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 6,
+                                "h": 52,
+                                "radius": 3
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  112,
+                                  229,
+                                  194,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": "A",
+                              "style": {
+                                "size": 25,
+                                "color": [
+                                  112,
+                                  229,
+                                  194,
+                                  255
+                                ],
+                                "max_width": 30,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 16,
+                              "y": 35
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": {
+                                "$field": "choice_a"
+                              },
+                              "style": {
+                                "size": 18,
+                                "color": [
+                                  241,
+                                  247,
+                                  248,
+                                  255
+                                ],
+                                "max_width": 178,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 50,
+                              "y": 33
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "image",
+                              "file": {
+                                "$asset": "a"
+                              }
+                            },
+                            "transform": {
+                              "x": 241,
+                              "y": 1
+                            }
+                          }
+                        ]
+                      },
+                      "transform": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "content": {
+                        "kind": "group",
+                        "layers": [
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 302,
+                                "h": 52,
+                                "radius": 10
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  25,
+                                  46,
+                                  60,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 6,
+                                "h": 52,
+                                "radius": 3
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  255,
+                                  189,
+                                  98,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": "B",
+                              "style": {
+                                "size": 25,
+                                "color": [
+                                  255,
+                                  189,
+                                  98,
+                                  255
+                                ],
+                                "max_width": 30,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 16,
+                              "y": 35
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": {
+                                "$field": "choice_b"
+                              },
+                              "style": {
+                                "size": 18,
+                                "color": [
+                                  241,
+                                  247,
+                                  248,
+                                  255
+                                ],
+                                "max_width": 178,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 50,
+                              "y": 33
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "image",
+                              "file": {
+                                "$asset": "b"
+                              }
+                            },
+                            "transform": {
+                              "x": 241,
+                              "y": 1
+                            }
+                          }
+                        ]
+                      },
+                      "transform": {
+                        "x": 0,
+                        "y": 60
+                      }
+                    }
+                  ]
+                },
+                "transform": {
+                  "x": 29,
+                  "y": {
+                    "$field": "cards_y"
+                  }
+                },
+                "start_ms": 9000
+              },
+              "continuation": {
+                "content": {
+                  "kind": "group",
+                  "layers": [
+                    {
+                      "content": {
+                        "kind": "text",
+                        "text": "¿QUÉ HACES?",
+                        "style": {
+                          "size": 18,
+                          "color": {
+                            "$field": "accent"
+                          },
+                          "max_width": 290,
+                          "align": "left"
+                        }
+                      },
+                      "transform": {
+                        "x": 1,
+                        "y": -9
+                      }
+                    },
+                    {
+                      "content": {
+                        "kind": "group",
+                        "layers": [
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 302,
+                                "h": 52,
+                                "radius": 10
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  25,
+                                  46,
+                                  60,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 6,
+                                "h": 52,
+                                "radius": 3
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  112,
+                                  229,
+                                  194,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": "A",
+                              "style": {
+                                "size": 25,
+                                "color": [
+                                  112,
+                                  229,
+                                  194,
+                                  255
+                                ],
+                                "max_width": 30,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 16,
+                              "y": 35
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": {
+                                "$field": "choice_a"
+                              },
+                              "style": {
+                                "size": 18,
+                                "color": [
+                                  241,
+                                  247,
+                                  248,
+                                  255
+                                ],
+                                "max_width": 178,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 50,
+                              "y": 33
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "image",
+                              "file": {
+                                "$asset": "a"
+                              }
+                            },
+                            "transform": {
+                              "x": 241,
+                              "y": 1
+                            }
+                          }
+                        ]
+                      },
+                      "transform": {
+                        "x": 0,
+                        "y": 0
+                      }
+                    },
+                    {
+                      "content": {
+                        "kind": "group",
+                        "layers": [
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 302,
+                                "h": 52,
+                                "radius": 10
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  25,
+                                  46,
+                                  60,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "shape",
+                              "shape": {
+                                "kind": "rect",
+                                "x": 0,
+                                "y": 0,
+                                "w": 6,
+                                "h": 52,
+                                "radius": 3
+                              },
+                              "fill": {
+                                "kind": "solid",
+                                "color": [
+                                  255,
+                                  189,
+                                  98,
+                                  255
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": "B",
+                              "style": {
+                                "size": 25,
+                                "color": [
+                                  255,
+                                  189,
+                                  98,
+                                  255
+                                ],
+                                "max_width": 30,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 16,
+                              "y": 35
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "text",
+                              "text": {
+                                "$field": "choice_b"
+                              },
+                              "style": {
+                                "size": 18,
+                                "color": [
+                                  241,
+                                  247,
+                                  248,
+                                  255
+                                ],
+                                "max_width": 178,
+                                "align": "left"
+                              }
+                            },
+                            "transform": {
+                              "x": 50,
+                              "y": 33
+                            }
+                          },
+                          {
+                            "content": {
+                              "kind": "image",
+                              "file": {
+                                "$asset": "b"
+                              }
+                            },
+                            "transform": {
+                              "x": 241,
+                              "y": 1
+                            }
+                          }
+                        ]
+                      },
+                      "transform": {
+                        "x": 0,
+                        "y": 60
+                      }
+                    }
+                  ]
+                },
+                "transform": {
+                  "x": 29,
+                  "y": {
+                    "$field": "cards_y"
+                  }
+                },
+                "start_ms": 9000
+              },
+              "finale": {
+                "content": {
+                  "kind": "group",
+                  "layers": [
+                    {
+                      "content": {
+                        "kind": "shape",
+                        "shape": {
+                          "kind": "rect",
+                          "x": 0,
+                          "y": 0,
+                          "w": 302,
+                          "h": 103,
+                          "radius": 15
+                        },
+                        "fill": {
+                          "kind": "solid",
+                          "color": [
+                            25,
+                            46,
+                            60,
+                            255
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "content": {
+                        "kind": "text",
+                        "text": "FIN",
+                        "style": {
+                          "size": 16,
+                          "color": {
+                            "$field": "accent"
+                          },
+                          "max_width": 290,
+                          "align": "left"
+                        }
+                      },
+                      "transform": {
+                        "x": 13,
+                        "y": 30
+                      }
+                    },
+                    {
+                      "content": {
+                        "kind": "text",
+                        "text": {
+                          "$field": "finale"
+                        },
+                        "style": {
+                          "size": 22,
+                          "color": [
+                            241,
+                            247,
+                            248,
+                            255
+                          ],
+                          "max_width": 270,
+                          "align": "left"
+                        }
+                      },
+                      "transform": {
+                        "x": 13,
+                        "y": 62
+                      }
+                    }
+                  ]
+                },
+                "transform": {
+                  "x": 29,
+                  "y": {
+                    "$field": "cards_y"
+                  }
+                },
+                "start_ms": 9000
+              }
+            }
+          }
+        ]
+      }
+    },
+    "cover.json": {
+      "kind": "motion",
+      "content": {
+        "schema": 1,
+        "width": 360,
+        "height": 640,
+        "fps": 24,
+        "frames": 1,
+        "background": {
+          "$field": "background"
+        },
+        "layers": [
+          {
+            "content": {
+              "kind": "shape",
+              "shape": {
+                "kind": "rect",
+                "x": 0,
+                "y": 0,
+                "w": 360,
+                "h": 8,
+                "radius": 0
+              },
+              "fill": {
+                "kind": "solid",
+                "color": {
+                  "$field": "accent"
+                }
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "text",
+              "text": {
+                "$field": "series"
+              },
+              "style": {
+                "size": 24,
+                "color": {
+                  "$field": "accent"
+                },
+                "max_width": 285,
+                "align": "left"
+              }
+            },
+            "transform": {
+              "x": 27,
+              "y": {
+                "$field": "header_y"
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "group",
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": -111,
+                      "y": -98,
+                      "w": 222,
+                      "h": 222
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        19,
+                        46,
+                        56,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": -88,
+                      "y": -75,
+                      "w": 176,
+                      "h": 176
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        26,
+                        64,
+                        70,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -55,
+                      "y": -51,
+                      "w": 116,
+                      "h": 108,
+                      "radius": 12
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        22,
+                        32,
+                        38,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -42,
+                      "y": -36,
+                      "w": 91,
+                      "h": 38,
+                      "radius": 8
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        44,
+                        82,
+                        80,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -32,
+                      "y": -22,
+                      "w": 72,
+                      "h": 3,
+                      "radius": 0
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -42,
+                      "y": 12,
+                      "w": 89,
+                      "h": 28,
+                      "radius": 5
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        49,
+                        62,
+                        67,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "ellipse",
+                      "x": 17,
+                      "y": 17,
+                      "w": 19,
+                      "h": 19
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        255,
+                        189,
+                        98,
+                        255
+                      ]
+                    }
+                  }
+                },
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -45,
+                      "y": -79,
+                      "w": 5,
+                      "h": 32,
+                      "radius": 0
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": [
+                        164,
+                        190,
+                        199,
+                        255
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            "transform": {
+              "x": 180,
+              "y": 264
+            }
+          },
+          {
+            "content": {
+              "kind": "shape",
+              "shape": {
+                "kind": "rect",
+                "x": 30,
+                "y": 419,
+                "w": 300,
+                "h": 124,
+                "radius": 17
+              },
+              "fill": {
+                "kind": "solid",
+                "color": [
+                  25,
+                  46,
+                  60,
+                  255
+                ]
+              }
+            }
+          },
+          {
+            "content": {
+              "kind": "text",
+              "text": {
+                "$field": "hook"
+              },
+              "style": {
+                "size": {
+                  "$field": "type_size"
+                },
+                "color": [
+                  241,
+                  247,
+                  248,
+                  255
+                ],
+                "max_width": 250,
+                "align": "left"
+              }
+            },
+            "transform": {
+              "x": 53,
+              "y": 462
+            }
+          },
+          {
+            "content": {
+              "kind": "text",
+              "text": {
+                "$text": [
+                  "PARTE ",
+                  {
+                    "$field": "part"
+                  }
+                ]
+              },
+              "style": {
+                "size": 20,
+                "color": {
+                  "$field": "accent"
+                },
+                "max_width": 290,
+                "align": "left"
+              }
+            },
+            "transform": {
+              "x": 53,
+              "y": 522
+            }
+          }
+        ]
+      }
+    }
+  },
+  "assets": {
+    "a": "assets/choice-a.png",
+    "b": "assets/choice-b.png"
+  }
+}

@@ -32,8 +32,8 @@ jobs:
           TRAMAVELO_REQUIRE_FFMPEG: "1"
           TRAMAVELO_GOLDEN_ARTIFACTS: ${{ runner.temp }}/tramavelo-render-goldens
         run: bash tests/golden/run-linux-ci.sh
-      - name: Build and render the native procedural 3D example
-        run: cargo test --locked --test procedural
+      - name: Build and render native procedural and gallery projects
+        run: cargo test --locked --test procedural --test templates
       - name: Preserve expected, actual, and diff images
         if: failure()
         uses: actions/upload-artifact@v4
