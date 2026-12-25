@@ -83,9 +83,9 @@ tramavelo video signal-frames --fps 30 --size 360x640 --count 60 --output signal
 
 This produces a silent, two-second `signal.mp4` (60 frames), with timed captions drawn into the picture. The scene and its OFL-licensed font must stay in the same folder.
 
-[![Rendered frame from the metal and wood motion graphics demo](docs/benchmarks/motion-2d/conduction.jpg)](docs/benchmarks/motion-2d/metal-wood.mp4?raw=true)
+**Why does metal feel colder than wood?** Tramavelo drew all 1,226 frames, from the vector illustrations to the active-word subtitles and progress bars. FFmpeg encoded the result and attached the prepared audio. [Scene, gallery and measured results](docs/benchmarks/motion-2d/README.md).
 
-**Why does metal feel colder than wood?** [Watch the 41-second vertical demo](docs/benchmarks/motion-2d/metal-wood.mp4?raw=true) · [Scene, gallery and measured results](docs/benchmarks/motion-2d/README.md). Tramavelo drew all 1,226 frames, from the vector illustrations to the active-word subtitles and progress bars. FFmpeg encoded the result and attached the prepared audio.
+https://github.com/user-attachments/assets/c2d72d62-d44b-48a7-992a-3d3eb6804c94
 
 ## Edit a timeline (experimental)
 
@@ -119,18 +119,19 @@ Generate narration with the [offline voice catalog](docs/offline-voices.md) on L
 
 ### MicroLupa EP-002: El camarón pistola
 
-[<img src="docs/media/microlupa/cavitation-frame.png" width="230" alt="A MicroLupa frame with a lit 3D cavitation model and Spanish captions">](docs/media/microlupa/microlupa-tramavelo-v0.3.0.mp4?raw=true)
+A 40.3-second portrait explainer **generated with Blender and Tramavelo v0.3.0**. The episode uses MicroLupa Style B: a staged 3D walkthrough. [Format and version details](docs/showcase/microlupa.md).
 
-A 40.3-second portrait explainer **generated with Blender and Tramavelo v0.3.0**. The episode uses MicroLupa Style B: a staged 3D walkthrough. [Watch the original MP4](docs/media/microlupa/microlupa-tramavelo-v0.3.0.mp4?raw=true) · [Format and version details](docs/showcase/microlupa.md).
+https://github.com/user-attachments/assets/adad59ed-595c-4d9e-bc86-f2348ce55f52
 
 ### Other examples
 
-- [Orbital Relay](examples/orbital-relay.glb): nested rotating copper rings around a blue core. [Video](docs/media/orbital-relay.mp4)
-- [Prism Steps](examples/prism-steps.glb): staggered iridescent shutters in a dark architectural setting. [Video](docs/media/prism-steps.mp4)
+**[Orbital Relay](examples/orbital-relay.glb):** nested rotating copper rings around a blue core.
 
-[![Orbital Relay preview](docs/media/orbital-relay.png)](docs/media/orbital-relay.mp4)
+https://github.com/user-attachments/assets/1aade164-43e5-4a7e-910c-55698778ecb3
 
-[![Prism Steps preview](docs/media/prism-steps.png)](docs/media/prism-steps.mp4)
+**[Prism Steps](examples/prism-steps.glb):** staggered iridescent shutters in a dark architectural setting.
+
+https://github.com/user-attachments/assets/7438b6f4-8ee9-405e-af0e-2164f45e527a
 
 Both are purpose-built examples included here. No private benchmark scenes, models, voices or textures are distributed with Tramavelo. [Compatibility and commands](docs/usage.md) · [License](LICENSE).
 
@@ -172,22 +173,22 @@ Production showcases, synthetic benchmarks and render test scenes. [Video galler
 
 https://github.com/user-attachments/assets/510b6564-d656-4e24-9daf-f52480d83c9e
 
-[Download the repository MP4 (16 s)](docs/media/kinetic-sculpture-manus.mp4?raw=true) · [Reported sandbox timings](docs/sandbox-timings.md#manus-ai-kinetic-sculpture)
+[Reported sandbox timings](docs/sandbox-timings.md#manus-ai-kinetic-sculpture)
 
 Made by Manus AI with Blender and Tramavelo.
 
 <details>
 <summary>Show a still from the video</summary>
 
-[<img src="docs/media/kinetic-sculpture-manus.jpg" alt="A kinetic sculpture with neon-lit rings and moving arms, rendered with Tramavelo" width="230">](docs/media/kinetic-sculpture-manus.mp4?raw=true)
+<img src="docs/media/kinetic-sculpture-manus.jpg" alt="A kinetic sculpture with neon-lit rings and moving arms, rendered with Tramavelo" width="230">
 
 </details>
 
 ### Orbital Relay: resumable animation workflow
 
-[![Orbital Relay frame 32, rendered in BALANCED at 640×360](docs/benchmarks/animation-video/orbital-relay-workflow.png)](docs/benchmarks/animation-video/orbital-relay-workflow.mp4?raw=true)
+https://github.com/user-attachments/assets/988cf581-bba0-4693-9daf-e80638c58872
 
-[Download the verified 2-second MP4](docs/benchmarks/animation-video/orbital-relay-workflow.mp4?raw=true) · [End-to-end measurements](docs/benchmarks/animation-video/README.md)
+[End-to-end measurements](docs/benchmarks/animation-video/README.md)
 
 ### Motion Stage Textured
 

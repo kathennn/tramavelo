@@ -1,6 +1,10 @@
 # Motion graphics production-style demo
 
-**Why does metal feel colder than wood?** [Watch or download the MP4](metal-wood.mp4?raw=true) · [Reproduce the visuals from JSON](../../../examples/motion/metal-wood.json) · [Format and workflow](../../motion-2d.md) · [Machine-readable results](results.json).
+**Why does metal feel colder than wood?**
+
+https://github.com/user-attachments/assets/c2d72d62-d44b-48a7-992a-3d3eb6804c94
+
+[Reproduce the visuals from JSON](../../../examples/motion/metal-wood.json) · [Format and workflow](../../motion-2d.md) · [Machine-readable results](results.json).
 
 | Two materials | Heat travels through metal | The ice comparison | Recap |
 | --- | --- | --- | --- |
