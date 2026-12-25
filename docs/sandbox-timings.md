@@ -29,7 +29,7 @@ Manus AI reported **23 min 46 s** from request to delivery, from 02:24:23 to 02:
 | Render 192 PNG frames in Tramavelo | 7 min 22 s (442.1 s) |
 | Assemble the 16-second MP4, add titles, mix audio, verify and send | 3 min 53 s |
 
-- **Render:** 46,522 triangles, 4 area lights, 1080×1920, `--quality preview` (4 coverage samples) and `--shadows 2`. On two ARM CPU cores, the reported batch was **2.30 s per rendered PNG**. Per-worker mean was 4.56 s per frame (3.91 to 6.47 s), including a reported mean of 25 ms to save the PNG. CPU model, exact Tramavelo revision and effective backend were not supplied. Do not compare this run directly to `max` or treat it as evidence of the NEON path.
+- **Render:** 46,522 triangles, 4 area lights, 1080×1920, `--quality preview` (4 coverage samples) and `--shadows 2`. On two ARM CPU cores, the reported batch was **2.30 s per rendered PNG**. Per-worker mean was 4.56 s per frame (3.91 to 6.47 s), and the reported mean PNG save time was 25 ms. CPU model, exact Tramavelo revision and effective backend were not supplied. Do not compare this run directly to `max` or treat it as evidence of the NEON path.
 - **Final export as reported by Manus:** 22.9 MB, H.264 at 1080×1920, 24 fps and 11.2 Mb/s; stereo AAC at 48 kHz and 196 kb/s. The source render count is not the final edited video frame count. The [copy supplied for the gallery](media/kinetic-sculpture-manus.mp4) was verified separately: 16 s, 720×1280 at 24 fps, H.264/AAC, 6,658,193 bytes. The gallery copy is not the reported original export.
 
 For a controlled ARM64 comparison at `max`, see [the matched scalar and NEON runs](benchmarks/portable-simd/README.md).

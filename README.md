@@ -87,6 +87,13 @@ https://github.com/user-attachments/assets/510b6564-d656-4e24-9daf-f52480d83c9e
 
 Made by Manus AI with Blender and Tramavelo.
 
+<details>
+<summary>Show a still from the video</summary>
+
+[<img src="docs/media/kinetic-sculpture-manus.jpg" alt="A kinetic sculpture with neon-lit rings and moving arms, rendered with Tramavelo" width="230">](docs/media/kinetic-sculpture-manus.mp4?raw=true)
+
+</details>
+
 ### Motion Stage Textured
 
 ![A vertical render of the original Motion Stage Textured scene, with lit metallic rings in front of a repeating grid](docs/benchmarks/v020-motion-stage/motion-stage-sample.jpg)
