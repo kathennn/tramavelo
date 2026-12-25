@@ -1,5 +1,6 @@
 mod audio;
 mod captions;
+mod draft;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
@@ -28,9 +29,11 @@ Commands:
   inspect SCENE.glb [--format json]
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
   render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
+  draft SCENE.glb --project-frames N --output NEW_DIR [--size WxH] [--fps N]
   bench SCENE.glb [--frames 0..=23] [--warmup 2] [--repeat 3]
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
   motion SCENE.json --check [--format json]
+  motion draft SCENE.json --output NEW_DIR [--size WxH] [--fps N]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   scene check|build PROJECT.json (experimental built-in 3D)
   templates list|check|import|create (experimental)
@@ -38,7 +41,7 @@ Commands:
   voices list|render|pack|license (experimental, Linux)
   audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
   audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)
-  timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
+  timeline inspect|preview|draft|render|export|trim|split|move PROJECT.json (experimental)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
         [--size WxH] [--codec h264] [--progress jsonl] [--media ffmpeg|native]
 
@@ -72,6 +75,7 @@ pub fn is_command(a: &[String]) -> bool {
         matches!(
             x.as_str(),
             "inspect"
+                | "draft"
                 | "validate"
                 | "bench"
                 | "video"
@@ -183,6 +187,9 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "templates" {
         return templates::run(&a[1..]);
     }
+    if cmd == "motion" && a.get(1).is_some_and(|item| item == "draft") {
+        return motion::draft(&a[2..]);
+    }
     if cmd == "scene" {
         return procedural::run(&a[1..]);
     }
@@ -197,6 +204,10 @@ pub fn run(a: &[String]) -> R<()> {
     }
     if cmd == "timeline" {
         return timeline::run(&a[1..]);
+    }
+    if cmd == "draft" && a.get(1).is_some_and(|s| s == "help") {
+        println!("draft SCENE.glb --project-frames N [--project-size WxH] [--project-fps N] [3D camera/shading options]\n{}", draft::HELP);
+        return Ok(());
     }
     let path = Path::new(a.get(1).ok_or("expected input path")?);
     let args = &a[2..];
@@ -258,6 +269,13 @@ pub fn run(a: &[String]) -> R<()> {
             "progress",
             "warmup",
             "repeat",
+            "project-size",
+            "project-fps",
+            "project-frames",
+            "checkpoints",
+            "safe-area",
+            "start",
+            "count",
         ],
         &[
             "overwrite",
@@ -283,11 +301,25 @@ pub fn run(a: &[String]) -> R<()> {
                     | "lut"
                     | "asset-only"
             ),
-            "bench" => !matches!(
+            "bench" => {
+                !matches!(
+                    key,
+                    "asset-only" | "output" | "overwrite" | "manifest" | "resume"
+                ) && !draft_extra(key)
+            }
+            "render" => !matches!(key, "asset-only" | "warmup" | "repeat") && !draft_extra(key),
+            "draft" => !matches!(
                 key,
-                "asset-only" | "output" | "overwrite" | "manifest" | "resume"
+                "asset-only"
+                    | "warmup"
+                    | "repeat"
+                    | "frame"
+                    | "frames"
+                    | "manifest"
+                    | "resume"
+                    | "overwrite"
+                    | "jobs"
             ),
-            "render" => !matches!(key, "asset-only" | "warmup" | "repeat"),
             _ => false,
         };
         if !valid {
@@ -331,8 +363,36 @@ pub fn run(a: &[String]) -> R<()> {
     let clip = choose_clip(&clips, &o)?;
     let (lo, hi) = clip.map(|i| (clips[i].1, clips[i].2)).unwrap_or((0., 0.));
     drop(eps);
-    let (w, h) = size(o.get("size").unwrap_or("720x1280"))?;
-    let fps = o.val("fps", 24f32)?;
+    let (w, h) = size(
+        o.get(if cmd == "draft" {
+            "project-size"
+        } else {
+            "size"
+        })
+        .unwrap_or("720x1280"),
+    )?;
+    let draft_plan = if cmd == "draft" {
+        let total = o.val("project-frames", 0usize)?;
+        if !(1..=10_000).contains(&total) {
+            return Err("draft requires --project-frames 1..=10000".into());
+        }
+        let project_fps = o.val("project-fps", 24u32)?;
+        if !(1..=240).contains(&project_fps) {
+            return Err("--project-fps must be an integer in 1..=240".into());
+        }
+        Some((
+            draft::Plan::new(&o, [w as u32, h as u32], project_fps, total)?,
+            project_fps,
+            total,
+        ))
+    } else {
+        None
+    };
+    let fps = if let Some((_, project_fps, _)) = &draft_plan {
+        *project_fps as f32
+    } else {
+        o.val("fps", 24f32)?
+    };
     if !fps.is_finite() || !(1.0..=240.).contains(&fps) {
         return Err("--fps must be 1..240".into());
     }
@@ -396,7 +456,11 @@ pub fn run(a: &[String]) -> R<()> {
         return Err("invalid repeat/warmup; render writes each output once".into());
     }
     let (areas, look) = prepare_lights(&o)?;
-    let (first, last) = frame_range(&o, cmd)?;
+    let (first, last) = if let Some((_, _, total)) = &draft_plan {
+        (0, total - 1)
+    } else {
+        frame_range(&o, cmd)?
+    };
     let timeline: Option<Vec<f32>> = o
         .get("timeline")
         .map(|f| -> R<Vec<f32>> {
@@ -571,15 +635,7 @@ pub fn run(a: &[String]) -> R<()> {
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()?;
-    let render_one = |(i, t): (usize, f32), write: bool| -> WorkerResult<Value> {
-        if verified.get(i - first).copied().unwrap_or(false) {
-            let row = json!({"frame":i,"sample_time":t,"status":"reused"});
-            if prog.is_some() && write {
-                eprintln!("{row}");
-            }
-            return Ok(row);
-        }
-        let initial = Instant::now();
+    let render_pixels = |t: f32, initial: Instant| -> WorkerResult<_> {
         let mut pose = asset.pose(clip, t).map_err(|e| e.to_string())?;
         if cam >= pose.cameras.len() {
             return Err("selected camera missing in pose".into());
@@ -613,7 +669,28 @@ pub fn run(a: &[String]) -> R<()> {
             )
         }
         .map_err(|e| e.to_string())?;
-        let render_ms = ms(rt);
+        Ok((rgb, paths, pose_ms, ms(rt)))
+    };
+    if let Some((plan, _, _)) = draft_plan {
+        let source = |i: usize| -> R<Vec<u8>> {
+            Ok(pool
+                .install(|| render_pixels(index[i].1, Instant::now()))?
+                .0)
+        };
+        let record = plan.begin("3d")?;
+        let first_ms = plan.first(source(plan.first)?, start)?;
+        return plan.finish(record, source, None, first_ms, start);
+    }
+    let render_one = |(i, t): (usize, f32), write: bool| -> WorkerResult<Value> {
+        if verified.get(i - first).copied().unwrap_or(false) {
+            let row = json!({"frame":i,"sample_time":t,"status":"reused"});
+            if prog.is_some() && write {
+                eprintln!("{row}");
+            }
+            return Ok(row);
+        }
+        let initial = Instant::now();
+        let (rgb, paths, pose_ms, render_ms) = render_pixels(t, initial)?;
         let save_time = Instant::now();
         if write {
             if let Some(s) = &sequence {
@@ -701,6 +778,18 @@ pub fn run(a: &[String]) -> R<()> {
     Ok(())
 }
 
+fn draft_extra(key: &str) -> bool {
+    matches!(
+        key,
+        "project-size"
+            | "project-fps"
+            | "project-frames"
+            | "checkpoints"
+            | "safe-area"
+            | "start"
+            | "count"
+    )
+}
 fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1000.
 }

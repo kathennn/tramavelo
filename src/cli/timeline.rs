@@ -25,6 +25,7 @@ const MAX_TEMP_RGB: u64 = 2 << 30;
 const HELP: &str = "Experimental timeline editor
   timeline inspect PROJECT.json [--format json] [--media ffmpeg|native]
   timeline preview PROJECT.json --frame N --output still.png [--media ffmpeg|native]
+  timeline draft PROJECT.json --output NEW_DIR [--size WxH] [--fps N] [--media ffmpeg|native]
   timeline render PROJECT.json --output NEW_FRAME_DIR [--media ffmpeg|native]
   timeline export PROJECT.json --output NEW_FILE.mp4 [--media ffmpeg|native]
   timeline trim PROJECT.json --clip I --start SOURCE_FRAME --count N --output NEW_PROJECT.json [--media ffmpeg|native] [--drop-audio]
@@ -34,9 +35,18 @@ Frame and clip indices start at zero. See docs/timeline.md.
 ";
 
 pub(super) fn run(args: &[String]) -> R<()> {
+    let started = std::time::Instant::now();
     let action = args.first().map(String::as_str).unwrap_or("help");
     if matches!(action, "help" | "--help" | "-h") {
         print!("{HELP}");
+        return Ok(());
+    }
+    if action == "draft"
+        && args
+            .get(1)
+            .is_some_and(|s| matches!(s.as_str(), "help" | "--help" | "-h"))
+    {
+        print!("timeline draft PROJECT.json\n{}", super::draft::HELP);
         return Ok(());
     }
     let input = Path::new(
@@ -46,6 +56,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
     let (names, switches): (&[&str], &[&str]) = match action {
         "inspect" => (&["format", "media"], &[]),
         "preview" => (&["output", "frame", "media"], &[]),
+        "draft" => (super::draft::OPTIONS, &[]),
         "render" | "export" => (&["output", "media"], &[]),
         "trim" => (
             &["output", "clip", "start", "count", "media"],
@@ -81,6 +92,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
     }
     let project = Project::compile(&spec, root, backend)?;
     match action {
+        "draft" => draft(&project, &opt, started)?,
         "inspect" => {
             if opt.json()? {
                 println!(
@@ -189,6 +201,44 @@ pub(super) fn run(args: &[String]) -> R<()> {
         _ => unreachable!(),
     }
     Ok(())
+}
+
+fn draft(project: &Project<'_>, opt: &Opt<'_>, started: std::time::Instant) -> R<()> {
+    let plan = super::draft::Plan::new(
+        opt,
+        [project.width, project.height],
+        project.fps,
+        project.total,
+    )?;
+    let scratch = Scratch::new(&std::env::temp_dir(), "timeline-draft-first")?;
+    let source = project.prepare(&scratch.0, plan.first, plan.first + 1)?;
+    let record = plan.begin("timeline")?;
+    let elapsed = plan.first(source.rgb(plan.first)?, started)?;
+    drop(source);
+    drop(scratch);
+    // Decode only the range that review frames or named checkpoints will use.
+    let mut remaining = plan
+        .samples
+        .iter()
+        .skip(1)
+        .copied()
+        .chain(plan.checkpoint_frames());
+    let next = remaining.next();
+    let [first, end] = next
+        .map(|head| {
+            let (lo, hi) = remaining.fold((head, head), |(lo, hi), n| (lo.min(n), hi.max(n)));
+            [lo, hi + 1]
+        })
+        .unwrap_or([plan.first, plan.first]);
+    let scratch = Scratch::new(&std::env::temp_dir(), "timeline-draft")?;
+    let renderer = project.prepare(&scratch.0, first, end)?;
+    plan.finish(
+        record,
+        |frame| renderer.rgb(frame),
+        project.audio.as_deref(),
+        elapsed,
+        started,
+    )
 }
 
 /// Validate the no-subprocess subset that can be instantiated by catalog templates.

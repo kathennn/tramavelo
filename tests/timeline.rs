@@ -329,6 +329,50 @@ fn mixed_workflow_fixture_imports_mp4_and_exports_frame_synced_audio() {
     let n = 96 * 54 * 3;
     assert_eq!(frame(&out, 9), video[n..2 * n]);
     assert_eq!(frame(&out, 11), video[3 * n..4 * n]);
+    let draft: Value = serde_json::from_slice(&ok(run(&[
+        "timeline",
+        "draft",
+        "project.json",
+        "--start",
+        "5",
+        "--count",
+        "7",
+        "--fps",
+        "5",
+        "--output",
+        "draft-mix",
+        "--format",
+        "json",
+    ])))
+    .unwrap();
+    assert_eq!(draft["sampled_project_frames"], json!([5, 7, 9, 11]));
+    for (i, original) in [5, 7, 9, 11].into_iter().enumerate() {
+        assert_eq!(
+            rgb(&work.join(format!("draft-mix/draft-frames/draft-{i:06}.png"))),
+            frame(&out, original)
+        );
+    }
+    let one_frame: Value = serde_json::from_slice(&ok(run(&[
+        "timeline",
+        "draft",
+        "project.json",
+        "--start",
+        "9",
+        "--count",
+        "1",
+        "--fps",
+        "5",
+        "--output",
+        "draft-one",
+        "--format",
+        "json",
+    ])))
+    .unwrap();
+    assert_eq!(one_frame["sampled_project_frames"], json!([9]));
+    assert_eq!(
+        rgb(&work.join("draft-one/draft-frames/draft-000000.png")),
+        frame(&out, 9)
+    );
     ok(run(&[
         "timeline",
         "export",

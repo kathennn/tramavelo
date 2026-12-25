@@ -77,7 +77,7 @@ This produces a silent, two-second `signal.mp4` (60 frames), with timed captions
 
 ## Edit a timeline (experimental)
 
-Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and supported MP4 clips in a non-destructive project. Preview a frame or export a cut with one prepared audio track. [Timeline format and mixed 2D/3D example](docs/timeline.md). FFmpeg and ffprobe remain the default for MP4. The [experimental native media backend](docs/native-media.md) handles a narrower MP4 profile in-process when built from source with `--features native-media`.
+Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and supported MP4 clips in a non-destructive project. Preview a frame, [review a lower-rate draft with portrait safe guides](docs/draft-preview.md), or export a cut with one prepared audio track. [Timeline format and mixed 2D/3D example](docs/timeline.md). FFmpeg and ffprobe remain the default for MP4. The [experimental native media backend](docs/native-media.md) handles a narrower MP4 profile in-process when built from source with `--features native-media`.
 
 [Native captions](docs/captions.md) can draw plain SRT/WebVTT phrases and timed JSON words in 2D scenes or over 3D timeline shots, with a bundled English/Spanish font.
 
