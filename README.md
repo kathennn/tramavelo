@@ -99,6 +99,12 @@ These are original synthetic scenes, rendered for the benchmarks and regression 
 
 [Fixture manifest, exact RGB checks and how to regenerate reference images](tests/golden/README.md)
 
+### glTF alpha blending
+
+![Original Tramavelo renders showing texture alpha, a moving transparent layer and intersecting transparent surfaces](tests/golden/alpha-blending-preview.png)
+
+[Transparency behavior and limits](docs/usage.md#material-transparency) · [Regression fixtures](tests/golden/README.md)
+
 ## Credits
 
 Copyright (c) 2026 Manuel Echepares Valderrama. The software is free to use under the Tramavelo Creator License, including for commercial work. If you publish a video rendered with Tramavelo, include `Rendered with Tramavelo` in its description or credits. Tramavelo claims no copyright in a video merely because it rendered it. See `LICENSE` for the full terms and applicable exceptions.

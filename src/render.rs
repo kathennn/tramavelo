@@ -1,3 +1,4 @@
+mod blend;
 #[cfg(target_arch = "x86_64")]
 mod packet;
 #[cfg(target_arch = "x86_64")]
@@ -10,6 +11,7 @@ use std::{error::Error, fs::File, io::BufWriter, path::Path, sync::LazyLock, tim
 
 type R<T> = Result<T, Box<dyn Error>>;
 const TILE: usize = 32;
+const BACKGROUND: Vec3 = Vec3::new(0.007, 0.012, 0.017);
 const OFFSETS: [Vec2; 4] = [
     Vec2::new(0.25, 0.25),
     Vec2::new(0.75, 0.25),
@@ -335,7 +337,7 @@ impl Shadow {
             }
             z
         } else {
-            shadow_depth(&view, pose)
+            shadow_depth(&view, pose, asset)
         };
         Self {
             view,
@@ -395,7 +397,7 @@ struct STri {
     bbox: [usize; 4],
     inv_area: f32,
 }
-fn shadow_depth(view: &View, pose: &Pose) -> Vec<f32> {
+fn shadow_depth(view: &View, pose: &Pose, asset: &Asset) -> Vec<f32> {
     let push = |tris: &mut Vec<STri>, pos: [Vec3; 3]| {
         let min = pos[0].min(pos[1]).min(pos[2]);
         let max = pos[0].max(pos[1]).max(pos[2]);
@@ -428,6 +430,9 @@ fn shadow_depth(view: &View, pose: &Pose) -> Vec<f32> {
         .map(|model| {
             let mut out = Vec::new();
             for p in &model.primitives {
+                if matches!(asset.materials[p.material].alpha, Alpha::Blend) {
+                    continue;
+                }
                 let mut planes = 0x3fu8;
                 // Cull complete primitives against conservative perspective frustum planes.
                 let dx = view.w as f32 * 0.5 / view.f;
@@ -602,6 +607,9 @@ fn geometry(view: &View, pose: &Pose, asset: &Asset, shadow: bool) -> Vec<Tri> {
         .map(|model| {
             let mut out = Vec::new();
             for p in &model.primitives {
+                if shadow && matches!(asset.materials[p.material].alpha, Alpha::Blend) {
+                    continue;
+                }
                 let verts: Vec<_> = p
                     .vertices
                     .iter()
@@ -1495,13 +1503,10 @@ fn frame_variant<const N: usize, const FAST: bool>(
     exposure: f32,
     reference: Option<&ReferenceLook>,
 ) -> R<Vec<u8>> {
-    if asset
+    let has_blend = asset
         .materials
         .iter()
-        .any(|m| matches!(m.alpha, Alpha::Blend))
-    {
-        return Err("alpha blending not yet rendered; gate supports opaque and masks".into());
-    }
+        .any(|m| matches!(m.alpha, Alpha::Blend));
     let (_, camera, mat) = pose.cameras.first().ok_or("no camera exported in scene")?;
     let Projection::Perspective {
         yfov,
@@ -1561,6 +1566,9 @@ fn frame_variant<const N: usize, const FAST: bool>(
         let (visibility, shading) = ("scalar", "scalar");
         eprintln!("profile_backend visibility={visibility} shading={shading}");
     }
+    if profile && has_blend {
+        eprintln!("profile_transparency visibility=scalar shading=scalar sort=per_sample");
+    }
     let histogram = std::env::var_os("AXIOM_COUNTS").is_some_and(|v| v == "1");
     let tiles = b
         .list
@@ -1568,11 +1576,26 @@ fn frame_variant<const N: usize, const FAST: bool>(
         .enumerate()
         .map(|(i, ids)| {
             let vt = profile.then(Instant::now);
-            let hits = if packet {
-                tile_vis_packet::<N>(&view, &tris, i, ids, asset)
+            let opaque_ids: Vec<_> = if has_blend {
+                ids.iter()
+                    .copied()
+                    .filter(|&id| !matches!(asset.materials[tris[id].mat].alpha, Alpha::Blend))
+                    .collect()
             } else {
-                tile_vis::<N>(&view, &tris, i, ids, asset)
+                Vec::new()
             };
+            let depth_ids = if has_blend { &opaque_ids[..] } else { &ids[..] };
+            let hits = if packet {
+                tile_vis_packet::<N>(&view, &tris, i, depth_ids, asset)
+            } else {
+                tile_vis::<N>(&view, &tris, i, depth_ids, asset)
+            };
+            let transparent = if has_blend && opaque_ids.len() < ids.len() {
+                blend::fragments::<N>(&view, &tris, i, ids, &hits, asset)?
+            } else {
+                Vec::new()
+            };
+            let mut next_fragment = 0;
             let sh = profile.then(Instant::now);
             let mut rgb = Vec::with_capacity(hits.len() / N * 3);
             let mut counts = [0usize; 6];
@@ -1605,7 +1628,32 @@ fn frame_variant<const N: usize, const FAST: bool>(
                         }
                     }
                 }
-                let color = if let Some(c) = &batched {
+                let first = next_fragment;
+                while transparent
+                    .get(next_fragment)
+                    .is_some_and(|f| f.slot < (pixel + 1) * N)
+                {
+                    next_fragment += 1;
+                }
+                let color = if next_fragment > first {
+                    let shared = if s[0].inv > 0. && s.iter().all(|h| h.inv > 0. && h.id == s[0].id)
+                    {
+                        batched.as_ref().map(|c| c[pixel])
+                    } else {
+                        None
+                    };
+                    blend::composite::<N, FAST>(
+                        pixel * N,
+                        s,
+                        &transparent[first..next_fragment],
+                        shared,
+                        &tris,
+                        asset,
+                        &lights,
+                        eye,
+                        exposure,
+                    )
+                } else if let Some(c) = &batched {
                     c[pixel]
                 } else if s[0].inv > 0. && s.iter().all(|r| r.inv > 0. && r.id == s[0].id) {
                     // Interior color is shaded at the mean of the four covered subsamples once.
@@ -1661,7 +1709,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
                                             q.inv,
                                         );
                                     } else {
-                                        c += Vec3::new(0.007, 0.012, 0.017);
+                                        c += BACKGROUND;
                                     }
                                 }
                             }
@@ -1681,7 +1729,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
                                     q.inv,
                                 );
                             } else {
-                                c += Vec3::new(0.007, 0.012, 0.017);
+                                c += BACKGROUND;
                             }
                         }
                     }
@@ -1700,7 +1748,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
                                 q.inv,
                             );
                         } else {
-                            c += Vec3::new(0.007, 0.012, 0.017);
+                            c += BACKGROUND;
                         }
                     }
                     c * (1. / N as f32)
@@ -1727,9 +1775,9 @@ fn frame_variant<const N: usize, const FAST: bool>(
             } else {
                 (0., 0.)
             };
-            (rgb, v, s, counts)
+            Ok((rgb, v, s, counts))
         })
-        .collect::<Vec<_>>();
+        .collect::<Result<Vec<_>, String>>()?;
     let mut out = vec![0; w * h * 3];
     for (i, (t, _, _, _)) in tiles.iter().enumerate() {
         blit(i, w, h, 3, t, &mut out);
