@@ -280,6 +280,11 @@ impl CaptionOverlay {
         })
     }
 
+    /// Check glyphs and word highlights against a half-open pixel rectangle.
+    pub fn fits_in(&self, rect: [f32; 4]) -> bool {
+        self.text.fits(self.origin, rect)
+    }
+
     /// Burn captions onto an opaque RGB8 frame at the start of the frame's interval.
     pub fn apply(
         &self,

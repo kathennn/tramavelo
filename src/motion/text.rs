@@ -299,6 +299,32 @@ impl Layout {
     }
 }
 impl Captions {
+    pub(super) fn fits(&self, origin: [f32; 2], rect: [f32; 4]) -> bool {
+        let inside = |x: f32, y: f32, w: f32, h: f32| {
+            x + origin[0] >= rect[0]
+                && y + origin[1] >= rect[1]
+                && x + origin[0] + w <= rect[2]
+                && y + origin[1] + h <= rect[3]
+        };
+        self.phrases.iter().flat_map(|p| &p.layout.runs).all(|r| {
+            (self.highlight[3] == 0
+                || inside(
+                    r.x - self.pad,
+                    r.y - 0.81 * self.size - self.pad,
+                    r.token.width + 2. * self.pad,
+                    self.size + 2. * self.pad,
+                ))
+                && r.token.glyphs.iter().all(|g| {
+                    g.glyph
+                        .sprite
+                        .as_ref()
+                        .or_else(|| g.hot.as_ref().and_then(|h| h.sprite.as_ref()))
+                        .is_none_or(|p| {
+                            inside(r.x + g.x, r.y + g.y, p.width() as f32, p.height() as f32)
+                        })
+                })
+        })
+    }
     fn phrase(&self, t: f64) -> Option<&Phrase> {
         let i = self.phrases.partition_point(|p| f64::from(p.start) <= t);
         i.checked_sub(1)

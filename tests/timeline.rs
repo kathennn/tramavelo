@@ -556,3 +556,243 @@ fn mixed_workflow_fixture_imports_mp4_and_exports_frame_synced_audio() {
     ]));
     assert_eq!(rgb(&work.join("compressed-tail.png")), frame(&out, 11));
 }
+
+#[test]
+fn screen_layers_use_project_frames_after_a_trim_and_never_burn_review_guides() {
+    let s = Scratch::new();
+    fs::create_dir(s.file("seq")).unwrap();
+    for (i, r) in [20, 40, 60, 80].into_iter().enumerate() {
+        render::save(
+            &s.file(&format!("seq/frame-{i:06}.png")),
+            16,
+            24,
+            &[r, 0, 0].repeat(16 * 24),
+        )
+        .unwrap();
+    }
+    render::save(&s.file("other.png"), 16, 24, &[0, 0, 220].repeat(16 * 24)).unwrap();
+    let p = json!({"schema":1,"width":16,"height":24,"fps":6,"safe_area_percent":[12.5,12.5,12.5,12.5],
+    "sources":{"a":{"kind":"png_sequence","path":"seq","fps":6},"b":{"kind":"still","path":"other.png"}},
+    "clips":[{"source":"a","start":1,"count":3},{"source":"b","count":3}],
+    "layers":[
+        {"id":"on-top","at":1,"count":3,"z":5,"size":[4,4],"source":{"kind":"solid","rgba":[200,0,0,128]},"clip":[3,2,1,4],"keys":[{"frame":0,"position":[2,2],"opacity":0.5}]},
+        {"id":"under","at":1,"count":3,"z":-2,"size":[4,4],"source":{"kind":"solid","rgba":[0,100,0,255]},"keys":[{"frame":0,"position":[2,2],"easing":"hold"},{"frame":2,"position":[3,2],"scale":1.5}]}
+    ]});
+    s.json("layers.json", &p);
+    ok(s.cli(&[
+        "timeline",
+        "render",
+        "layers.json",
+        "--threads",
+        "2",
+        "--output",
+        "flat",
+    ]));
+    let read = |dir: &str, i: usize, x: usize, y: usize| {
+        let bytes = frame(&s.file(dir), i);
+        let at = (y * 16 + x) * 3;
+        <[u8; 3]>::try_from(&bytes[at..at + 3]).unwrap()
+    };
+    assert_eq!(read("flat", 0, 3, 2), [40, 0, 0]);
+    assert_eq!(read("flat", 1, 3, 2), [50, 75, 0]); // opacity and PNG alpha multiply before source-over
+    assert_eq!(read("flat", 1, 4, 2), [0, 100, 0]); // fixed clip excludes x=4 for the top layer
+    assert_eq!(read("flat", 2, 2, 2), [0, 100, 0]); // hold keeps position through frame 2
+    assert_eq!(read("flat", 3, 2, 2), [0, 0, 220]); // exact base cut with project-clock layer still active
+    assert_eq!(read("flat", 3, 8, 2), [0, 100, 0]); // scale changes at the exact key frame
+    assert_eq!(read("flat", 4, 3, 2), [0, 0, 220]); // end is exclusive
+    ok(s.cli(&[
+        "timeline",
+        "preview",
+        "layers.json",
+        "--frame",
+        "3",
+        "--output",
+        "clean.png",
+    ]));
+    ok(s.cli(&[
+        "timeline",
+        "preview",
+        "layers.json",
+        "--frame",
+        "3",
+        "--guides",
+        "--output",
+        "guides.png",
+    ]));
+    assert_eq!(rgb(&s.file("clean.png")), frame(&s.file("flat"), 3));
+    assert_ne!(rgb(&s.file("guides.png")), frame(&s.file("flat"), 3));
+    ok(s.cli(&[
+        "timeline",
+        "trim",
+        "layers.json",
+        "--clip",
+        "0",
+        "--start",
+        "2",
+        "--count",
+        "2",
+        "--output",
+        "trimmed.json",
+    ]));
+    ok(s.cli(&["timeline", "render", "trimmed.json", "--output", "trimmed"]));
+    assert_eq!(read("trimmed", 1, 3, 2), [50, 75, 0]);
+    assert_eq!(read("trimmed", 2, 0, 0), [0, 0, 220]); // base cut came one frame earlier
+    assert_eq!(read("trimmed", 3, 8, 2), [0, 100, 0]); // layer key stays at original project frame
+    assert_eq!(read("trimmed", 4, 3, 2), [0, 0, 220]);
+}
+
+#[test]
+fn invalid_layer_media_ranges_capacity_and_safe_text_fail_before_writing() {
+    let s = Scratch::new();
+    inputs(&s);
+    let mut p = baseline();
+    let layer = json!({"id":"ink","at":0,"count":4,"z":0,"size":[4,4],"source":{"kind":"solid","rgba":[255,255,255,255]},"keys":[{"frame":0,"position":[0,0]}]});
+    let font =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/motion/NotoSansDisplay-Bold.ttf");
+    fs::copy(font, s.file("type.ttf")).unwrap();
+    for (field, v, why) in [
+        (
+            "source",
+            json!({"kind":"png","path":"clip.mp4"}),
+            "must be local PNG",
+        ),
+        (
+            "source",
+            json!({"kind":"png","path":"../escape.png"}),
+            "relative paths",
+        ),
+        (
+            "source",
+            json!({"kind":"label","text":"A","font":"type.ttf","px":4,"color":[255,255,255]}),
+            "leaves the safe area",
+        ),
+        (
+            "keys",
+            json!([{"frame":2,"position":[0,0]}]),
+            "keys must start at 0",
+        ),
+        ("count", json!(5), "range must stay inside"),
+    ] {
+        let mut bad = layer.clone();
+        bad[field] = v;
+        p["layers"] = json!([bad]);
+        p["safe_area_percent"] = json!([25, 25, 25, 25]);
+        s.json("bad.json", &p);
+        fails(
+            s.cli(&["timeline", "render", "bad.json", "--output", "bad"]),
+            why,
+        );
+        assert!(!s.file("bad").exists());
+    }
+    p["layers"] = json!((0..13)
+        .map(|i| {
+            let mut l = layer.clone();
+            l["id"] = json!(format!("layer-{i}"));
+            l
+        })
+        .collect::<Vec<_>>());
+    s.json("bad.json", &p);
+    fails(
+        s.cli(&["timeline", "render", "bad.json", "--output", "bad"]),
+        "12 simultaneous",
+    );
+    assert!(!s.file("bad").exists());
+}
+
+#[test]
+fn portrait_25d_fixture_matches_preview_and_encoded_placement() {
+    let s = Scratch::new();
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/timeline-layers/make.py");
+    let python = Command::new("python3")
+        .arg(&script)
+        .arg(s.file("demo"))
+        .arg("--tramavelo")
+        .arg(env!("CARGO_BIN_EXE_tramavelo"))
+        .output()
+        .unwrap();
+    ok(python);
+    ok(s.cli(&[
+        "timeline",
+        "render",
+        "demo/project.json",
+        "--threads",
+        "2",
+        "--output",
+        "rendered",
+    ]));
+    for i in [3, 4, 8, 11, 12] {
+        let name = format!("sample-{i}.png");
+        ok(s.cli(&[
+            "timeline",
+            "preview",
+            "demo/project.json",
+            "--frame",
+            &i.to_string(),
+            "--output",
+            &name,
+        ]));
+        assert_eq!(rgb(&s.file(&name)), frame(&s.file("rendered"), i));
+    }
+    let pixel = |data: &[u8], x: usize, y: usize| {
+        let at = (y * 360 + x) * 3;
+        <[u8; 3]>::try_from(&data[at..at + 3]).unwrap()
+    };
+    assert_eq!(
+        pixel(&frame(&s.file("rendered"), 11), 184, 403),
+        [88, 117, 157]
+    );
+    assert_eq!(
+        pixel(&frame(&s.file("rendered"), 12), 184, 403),
+        [249, 188, 74]
+    );
+    if !["ffmpeg", "ffprobe"].iter().all(|program| {
+        Command::new(program)
+            .arg("-version")
+            .output()
+            .is_ok_and(|r| r.status.success())
+    }) {
+        assert!(std::env::var_os("TRAMAVELO_REQUIRE_FFMPEG").is_none());
+        return;
+    }
+    ok(s.cli(&[
+        "timeline",
+        "export",
+        "demo/project.json",
+        "--output",
+        "result.mp4",
+    ]));
+    let decoded = ok(Command::new("ffmpeg")
+        .args(["-v", "error", "-i"])
+        .arg(s.file("result.mp4"))
+        .args(["-map", "0:v:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .output()
+        .unwrap());
+    let frames: Vec<_> = decoded.chunks_exact(360 * 640 * 3).collect();
+    assert_eq!(frames.len(), 16);
+    let delta = |x: &[u8], y: &[u8]| {
+        x.iter()
+            .zip(y)
+            .map(|(a, b)| a.abs_diff(*b) as u64)
+            .sum::<u64>()
+    };
+    for (a, b) in [(3, 4), (4, 3), (8, 4), (11, 12), (12, 11)] {
+        let right = frame(&s.file("rendered"), a);
+        let wrong = frame(&s.file("rendered"), b);
+        assert!(
+            delta(frames[a], &right) < delta(frames[a], &wrong),
+            "wrong scene or graphic at encoded frame {a}"
+        );
+    }
+    let card = |image: &[u8]| -> i32 {
+        (183..323)
+            .map(|x| {
+                let p = pixel(image, x, 403);
+                i32::from(p[0]) - i32::from(p[2])
+            })
+            .sum()
+    };
+    assert!(
+        card(frames[12]) - card(frames[11]) > 3000,
+        "winner border should change in the same place on the exact encoded frame"
+    );
+}
