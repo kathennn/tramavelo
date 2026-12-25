@@ -39,6 +39,10 @@ Read `backend_requested` for your flag and `backend_selected` for the hardware c
 
 Transparent fragments are shaded and sorted on the scalar path even with SIMD enabled for opaque geometry. A tile that exceeds 262,144 nonzero, visible blend fragments fails with a diagnostic rather than dropping layers. `blend_shadow_limit` is a nonblocking warning: blended surfaces can receive shadows but do not cast partial or colored shadows. `BLEND` does not model refraction, glass transmission or volumetric scattering.
 
+## Built-in 3D authoring
+
+Use [`tramavelo scene`](procedural-3d.md) to build primitives, reusable groups and an animated articulated figure into a self-contained GLB without Blender. Then use the same `validate` and `render` commands you would use on an imported GLB.
+
 ## Blender export checklist
 
 1. Export as `glTF Binary (.glb)`. Include the scene camera and needed lighting; embed the textures. Use only triangle modes supported by Tramavelo, and apply or bake unsupported modifiers or shader nodes deliberately.

@@ -3,6 +3,7 @@ mod captions;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
+mod procedural;
 mod sequence;
 mod timeline;
 mod video;
@@ -30,6 +31,7 @@ Commands:
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
   motion SCENE.json --check [--format json]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
+  scene check|build PROJECT.json (experimental built-in 3D)
   captions import|align|font-license (experimental)
   voices list|render|pack|license (experimental, Linux)
   audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
@@ -74,6 +76,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "timeline"
                 | "audio"
                 | "captions"
+                | "scene"
                 | "voices"
                 | "motion"
                 | "--help"
@@ -173,6 +176,9 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "scene" {
+        return procedural::run(&a[1..]);
     }
     if cmd == "captions" {
         return captions::run(&a[1..]);
