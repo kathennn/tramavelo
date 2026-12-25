@@ -73,7 +73,7 @@ Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and suppo
 
 ## Mix audio (experimental)
 
-Use [`tramavelo audio mix`](docs/audio-mix.md) to place and trim narration, music and effects, add fades and ducking, and export one measured PCM WAV for the timeline. Mixing does not require FFmpeg.
+Use [`tramavelo audio mix`](docs/audio-mix.md) to place and trim narration, music and effects, add fades and ducking, and export one measured PCM WAV for the timeline. Mixing does not require FFmpeg. Use [`tramavelo audio music`](docs/music-bed.md) to generate a simple instrumental bed offline from a seed, tempo, length and intensity.
 
 ## Examples
 

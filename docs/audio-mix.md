@@ -4,7 +4,7 @@
 
 ## Mix a project
 
-Put `mix.json` in the same project directory as the three WAV files. This example makes a three-second mix. It takes a 44.1 kHz mono voice clip, skips its first 4,410 samples (0.1 s) and places the next 44,100 samples starting at output sample 24,000 (0.5 s). The music example assumes a WAV at 48 kHz with at least three seconds of music. The effect example uses the first 4,800 samples of a 48 kHz sound at two seconds.
+Put `mix.json` in the same project directory as the three WAV files. This example makes a three-second mix. It takes a 44.1 kHz mono voice clip, skips its first 4,410 samples (0.1 s) and places the next 44,100 samples starting at output sample 24,000 (0.5 s). The music example assumes a WAV at 48 kHz with at least three seconds of music. You can make one with the separate [offline music generator](music-bed.md). The effect example uses the first 4,800 samples of a 48 kHz sound at two seconds.
 
 ```json
 {
