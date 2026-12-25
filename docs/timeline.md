@@ -15,6 +15,8 @@ tramavelo timeline export sample-timeline/project.json --output sample-timeline/
 
 This renders a 2D motion shot and Orbital Relay GLB shot, makes a PNG still and a short H.264 insert, and adds a title and a two-frame dissolve. It exports 12 frames at 96×54 and 10 fps. A simple audio cue starts at the cut into the MP4 insert (frame 9, 0.9 s). No private media are used. `timeline render` writes the composed PNGs for frame-by-frame inspection. The shell script is only a fixture builder; run the CLI directly on your own media.
 
+For a range or full review at lower resolution or FPS, use [`timeline draft`](draft-preview.md). It keeps the same clock, adds optional safe guides and exact-frame checkpoints, and keeps all review artifacts separate from final renders.
+
 ## Project format, schema 1
 
 | Field | Meaning |

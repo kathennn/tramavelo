@@ -153,3 +153,28 @@ pub(super) fn run(scene: &Path, o: &Opt<'_>) -> R<()> {
     }
     Ok(())
 }
+
+pub(super) fn draft(args: &[String]) -> R<()> {
+    let started = Instant::now();
+    if args
+        .first()
+        .is_some_and(|s| matches!(s.as_str(), "help" | "--help" | "-h"))
+    {
+        print!("motion draft SCENE.json\n{}", super::draft::HELP);
+        return Ok(());
+    }
+    let file = Path::new(args.first().ok_or("motion draft requires SCENE.json")?);
+    let opt = Opt::parse(&args[1..], super::draft::OPTIONS, &[])?;
+    if opt.has("media") {
+        return Err(
+            "motion draft does not accept --media; motion scenes have no audio track".into(),
+        );
+    }
+    let project = Project::open(file).map_err(|e| e.to_string())?;
+    let info = project.info();
+    let plan = super::draft::Plan::new(&opt, [info.width, info.height], info.fps, info.frames)?;
+    let source = |frame| -> R<Vec<u8>> { Ok(project.frame(frame).map_err(|e| e.to_string())?) };
+    let record = plan.begin("motion")?;
+    let first = plan.first(source(plan.first)?, started)?;
+    plan.finish(record, source, None, first, started)
+}
