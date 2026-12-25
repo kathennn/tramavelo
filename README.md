@@ -1,12 +1,12 @@
 # Tramavelo
 
-[Tramavelo on crates.io](https://crates.io/crates/tramavelo) · [v0.2.0 release notes](docs/release-v0.2.0.md) · [Changelog](docs/CHANGELOG.md)
+[Tramavelo on crates.io](https://crates.io/crates/tramavelo) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
 ![Tramavelo. A CPU renderer for glTF scenes, built in Rust.](docs/media/banner.png)
 
-Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU by default. It is built for machines without a GPU and for scenes modeled and animated in Blender. It is a rasterizer, not a Blender or Cycles replacement.
+Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU by default. It is built for machines without a GPU and for scenes modeled and animated in Blender. It also renders declarative 2D motion graphics. It is a rasterizer, not a Blender or Cycles replacement.
 
 ## Install
 
@@ -43,11 +43,23 @@ tramavelo video frames/ --manifest --fps 24 --size 768x432 --codec h264 \
 
 The default `reference` backend is scalar. Use `--backend auto` for runtime CPU dispatch at 25 coverage samples, or choose `avx2`, `avx512` or `neon` explicitly. x86 paths can accelerate coverage and eligible shading, and ARM64 NEON accelerates coverage while keeping scalar shading. [Read the selected and effective backends](docs/usage.md#backend-selection) in the render output. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
 
-Unreleased source builds can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. The normal install and the published v0.2.0 release are CPU-only.
+From v0.3.0, you can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. To install that optional backend, use `cargo install tramavelo --locked --features gpu`. The default installation does not require Vulkan.
 
 ## Experimental 2D motion graphics
 
-The unreleased `motion` command draws flat vector scenes, animated layers, labels, and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. [Try the synthetic Signal demo](examples/motion/) or read the [scene format and integration guide](docs/motion-2d.md).
+The `motion` command, included in the v0.3.0 crate, draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](https://github.com/kathennn/tramavelo/blob/v0.3.0/docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.
+
+### Your first motion video in three commands
+
+After installing Tramavelo 0.3.0 or newer, open a fresh directory. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
+
+```sh
+curl -fsSL --remote-name-all 'https://raw.githubusercontent.com/kathennn/tramavelo/v0.3.0/examples/motion/{signal.json,NotoSansDisplay-Bold.ttf,OFL.txt}'
+tramavelo motion signal.json --output signal-frames
+tramavelo video signal-frames --fps 30 --size 360x640 --count 60 --output signal.mp4
+```
+
+This produces a silent, two-second `signal.mp4` (60 frames), with timed captions drawn into the picture. The scene and its OFL-licensed font must stay in the same folder.
 
 [![Rendered frame from the metal and wood motion graphics demo](docs/benchmarks/motion-2d/conduction.jpg)](docs/benchmarks/motion-2d/metal-wood.mp4?raw=true)
 

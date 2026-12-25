@@ -1,9 +1,9 @@
 [package]
 name = "tramavelo"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 rust-version = "1.89"
-description = "CPU renderer for self-contained glTF scenes"
+description = "CPU renderer for glTF scenes and 2D motion graphics"
 readme = "README.md"
 repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
