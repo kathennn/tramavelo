@@ -1,6 +1,8 @@
 //! Experimental deterministic 2D motion graphics for local assets.
 mod captions;
 mod format;
+mod preset;
+pub use preset::expand as expand_presets;
 mod text;
 
 pub use captions::{convert_cues, validate_cue_json, CaptionOverlay, CaptionSpec, FONT_LICENSE};
@@ -108,6 +110,7 @@ struct Builder {
     images: BTreeMap<PathBuf, Arc<sk::Pixmap>>,
     text: text::Compiler,
     samples_only: bool,
+    project_end_ms: u32,
 }
 
 fn valid(ok: bool, msg: &str) -> MotionResult<()> {
@@ -189,6 +192,7 @@ impl Project {
             "motion needs layers and at most 16 fonts",
         )?;
         let mut build = Builder::new(root, false);
+        build.project_end_ms = (scene.frames as u64 * 1000).div_ceil(u64::from(scene.fps)) as u32;
         build.fonts(&scene.fonts)?;
         let layers = build.layers(scene.layers, 0)?;
         let samples = scene
@@ -263,6 +267,7 @@ impl Builder {
             images: BTreeMap::new(),
             text: text::Compiler::default(),
             samples_only,
+            project_end_ms: MAX_MS,
         }
     }
     fn fonts(&mut self, fonts: &BTreeMap<String, String>) -> MotionResult<()> {
@@ -365,7 +370,7 @@ impl Builder {
         self.compile_node(layer, depth)
             .map_err(|e| format!("motion layer {id}: {e}").into())
     }
-    fn compile_node(&mut self, layer: Layer, depth: usize) -> MotionResult<Node> {
+    fn compile_node(&mut self, mut layer: Layer, depth: usize) -> MotionResult<Node> {
         valid(self.nodes <= 4096, "motion has more than 4096 layers")?;
         let end = layer.end_ms.unwrap_or(MAX_MS);
         valid(
@@ -373,6 +378,22 @@ impl Builder {
             "invalid layer start/end",
         )?;
         layer.transform.validate()?;
+        if !layer.presets.is_empty() {
+            valid(
+                !self.samples_only,
+                "sampled vector frames cannot use named layer presets",
+            )?;
+            valid(
+                layer.keys.is_empty(),
+                "a layer cannot mix named presets with authored transform keys",
+            )?;
+            layer.keys = preset::keys(
+                layer.start_ms,
+                end.min(self.project_end_ms),
+                layer.transform,
+                &layer.presets,
+            )?;
+        }
         valid(layer.keys.len() <= 4096, "too many transform keys")?;
         let mut prev = None;
         for k in &layer.keys {
@@ -525,17 +546,6 @@ impl Pose {
             .post_translate(self.x, self.y)
     }
 }
-impl Ease {
-    fn eval(self, t: f32) -> f32 {
-        match self {
-            Self::Linear => t,
-            Self::Hold => 0.,
-            Self::Smooth => t * t * (3. - 2. * t),
-            Self::In => t * t,
-            Self::Out => 1. - (1. - t) * (1. - t),
-        }
-    }
-}
 impl Node {
     fn sample(&self, t: f64) -> Pose {
         let i = self.keys.partition_point(|k| f64::from(k.at_ms) <= t);
@@ -545,7 +555,7 @@ impl Node {
             (self.keys[i - 1].at_ms, self.keys[i - 1].transform)
         };
         self.keys.get(i).map_or(a, |b| {
-            a.mix(b.transform, b.ease.eval(fraction(t, at, b.at_ms)))
+            a.mix(b.transform, b.ease.sample(fraction(t, at, b.at_ms)))
         })
     }
     fn render(

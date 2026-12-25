@@ -87,6 +87,8 @@ Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and suppo
 
 Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, import and create local editable projects. Built-in starters cover vertical explainers, an interactive series and its cover, a procedural 3D showcase, and a title/dissolve timeline. Templates are data only and work without an account or downloads. [See the cover, A/B cards, previous winner and finale](docs/templates.md#interactive-series-example).
 
+[Named motion and transitions](docs/motion-presets.md) add editable layer effects and clip moves without shifting timeline cuts.
+
 [Editorial research: three reference formats for Tramavelo (Spanish)](docs/research/portrait-editorial-references.md).
 
 ## Mix audio (experimental)
