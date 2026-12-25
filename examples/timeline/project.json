@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "width": 96,
+  "height": 54,
+  "fps": 10,
+  "sources": {
+    "motion": {"kind":"png_sequence", "path":"motion-frames", "fps":10},
+    "still": {"kind":"still", "path":"still.png"},
+    "orbit": {"kind":"png_sequence", "path":"orbit-frames", "fps":10},
+    "video": {"kind":"mp4", "path":"insert.mp4"}
+  },
+  "clips": [
+    {"source":"motion", "start":1, "count":4},
+    {"source":"still", "count":3},
+    {"source":"orbit", "count":4, "dissolve":2},
+    {"source":"video", "start":1, "count":3}
+  ],
+  "titles": [{"at":0, "count":2, "text":"CUT", "font":"NotoSansDisplay-Bold.ttf", "px":12, "x":4, "y":4, "color":[255,255,255]}],
+  "audio": "mix.wav"
+}

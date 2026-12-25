@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "width": 96,
+  "height": 54,
+  "fps": 10,
+  "frames": 5,
+  "background": [142,16,40,255],
+  "layers": [{
+    "keys": [
+      {"at_ms":0,"transform":{"x":5}},
+      {"at_ms":400,"transform":{"x":42},"ease":"linear"}
+    ],
+    "content": {
+      "kind":"shape", "shape":{"kind":"rect","x":0,"y":34,"w":16,"h":16},
+      "fill":{"kind":"solid","color":[145,238,226,255]}
+    }
+  }]
+}

@@ -1,0 +1,723 @@
+//! Experimental, non-destructive editing on a single integer frame timebase.
+mod media;
+
+use super::{atomic, sequence, video, Opt, R, SERIAL};
+use fontdue::{
+    layout::{CoordinateSystem, Layout, LayoutSettings, TextStyle},
+    Font, FontSettings,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs::{self, File},
+    io::{BufReader, Read},
+    path::{Component, Path, PathBuf},
+    sync::atomic::Ordering,
+};
+use tramavelo::render;
+
+const MAX_FRAMES: usize = 10_000;
+const MAX_FRAME_PIXELS: u64 = 8_294_400;
+const MAX_TEMP_RGB: u64 = 2 << 30;
+const HELP: &str = "Experimental timeline editor
+  timeline inspect PROJECT.json [--format json]
+  timeline preview PROJECT.json --frame N --output still.png
+  timeline render PROJECT.json --output NEW_FRAME_DIR
+  timeline export PROJECT.json --output NEW_FILE.mp4
+  timeline trim PROJECT.json --clip I --start SOURCE_FRAME --count N --output NEW_PROJECT.json [--drop-audio]
+  timeline split PROJECT.json --clip I --at CLIP_OFFSET --output NEW_PROJECT.json
+  timeline move PROJECT.json --clip I --to NEW_INDEX --output NEW_PROJECT.json
+Frame and clip indices start at zero. See docs/timeline.md.
+";
+
+pub(super) fn run(args: &[String]) -> R<()> {
+    let action = args.first().map(String::as_str).unwrap_or("help");
+    if matches!(action, "help" | "--help" | "-h") {
+        print!("{HELP}");
+        return Ok(());
+    }
+    let input = Path::new(
+        args.get(1)
+            .ok_or("timeline expects an input project JSON")?,
+    );
+    let (names, switches): (&[&str], &[&str]) = match action {
+        "inspect" => (&["format"], &[]),
+        "preview" => (&["output", "frame"], &[]),
+        "render" | "export" => (&["output"], &[]),
+        "trim" => (&["output", "clip", "start", "count"], &["drop-audio"]),
+        "split" => (&["output", "clip", "at"], &[]),
+        "move" => (&["output", "clip", "to"], &[]),
+        _ => return Err(format!("unknown timeline action {action}; run timeline help").into()),
+    };
+    let opt = Opt::parse(&args[2..], names, switches)?;
+    let path = fs::canonicalize(input)?;
+    let root = path
+        .parent()
+        .ok_or("timeline project has no containing directory")?;
+    let mut spec: Spec = serde_json::from_slice(&read_bounded(&path, 1 << 20)?)?;
+    if matches!(action, "trim" | "split" | "move") {
+        let i = number(&opt, "clip")?;
+        edit(&mut spec, action, i, &opt)?;
+        let out = output(&opt, "json")?;
+        ensure(
+            fs::canonicalize(parent(out))? == root,
+            "edited project must stay next to the original so asset paths stay relative",
+        )?;
+        Project::compile(&spec, root)?;
+        atomic(out, false, |tmp| {
+            let mut bytes = serde_json::to_vec_pretty(&spec)?;
+            bytes.push(b'\n');
+            Ok(fs::write(tmp, bytes)?)
+        })?;
+        println!("Saved edited timeline to {}", out.display());
+        return Ok(());
+    }
+    let project = Project::compile(&spec, root)?;
+    match action {
+        "inspect" => {
+            if opt.json()? {
+                println!(
+                    "{}",
+                    json!({"command":"timeline","experimental":true,"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve})).collect::<Vec<_>>()})
+                );
+            } else {
+                println!(
+                    "Experimental timeline: {}x{}, {} fps, {} frames",
+                    spec.width, spec.height, spec.fps, project.total
+                );
+                for (i, clip) in project.clips.iter().enumerate() {
+                    println!(
+                        "{i}: {} source {}..{}, timeline {}..{}, dissolve {}",
+                        clip.spec.source,
+                        clip.spec.start,
+                        clip.spec.start + clip.spec.count,
+                        clip.at,
+                        clip.at + clip.spec.count,
+                        clip.spec.dissolve
+                    );
+                }
+            }
+        }
+        "preview" => {
+            let out = output(&opt, "png")?;
+            let frame = number(&opt, "frame")?;
+            ensure(frame < project.total, "preview frame is out of bounds")?;
+            let scratch = Scratch::new(&std::env::temp_dir())?;
+            let renderer = project.prepare(&scratch.0, frame, frame + 1)?;
+            renderer.save(out, frame)?;
+            println!("Saved timeline frame {frame} to {}", out.display());
+        }
+        "render" => {
+            let out = Path::new(
+                opt.get("output")
+                    .ok_or("timeline render requires --output NEW_FRAME_DIR")?,
+            );
+            let scratch = Scratch::new(&std::env::temp_dir())?;
+            let renderer = project.prepare(&scratch.0, 0, project.total)?;
+            renderer.save_all(out)?;
+            println!(
+                "Rendered {} timeline frames to {}",
+                project.total,
+                out.display()
+            );
+        }
+        "export" => {
+            let out = output(&opt, "mp4")?;
+            ensure(
+                !sequence::exists(out)?,
+                "timeline export output already exists; choose a new file",
+            )?;
+            let scratch = Scratch::new(&std::env::temp_dir())?;
+            let renderer = project.prepare(&scratch.0, 0, project.total)?;
+            let frames = scratch.0.join("frames");
+            renderer.save_all(&frames)?;
+            let staged = scratch.0.join("staged.mp4");
+            let fps = spec.fps.to_string();
+            let count = project.total.to_string();
+            let dims = format!("{}x{}", spec.width, spec.height);
+            let staged_str = staged
+                .to_str()
+                .ok_or("timeline temporary location must be UTF-8 for video")?;
+            let mut flags = BTreeMap::from([
+                ("output", Some(staged_str)),
+                ("fps", Some(fps.as_str())),
+                ("count", Some(count.as_str())),
+                ("size", Some(dims.as_str())),
+            ]);
+            if let Some(audio) = &project.audio {
+                flags.insert(
+                    "audio",
+                    Some(
+                        audio
+                            .to_str()
+                            .ok_or("timeline audio path must be UTF-8 for video")?,
+                    ),
+                );
+            }
+            video::run_silent(&frames, &Opt { flags })?;
+            media::verify_export(&staged, project.total, spec.fps, project.audio.is_some())?;
+            atomic(out, false, |tmp| {
+                fs::copy(&staged, tmp)?;
+                Ok(())
+            })?;
+            println!("Exported verified timeline to {}", out.display());
+        }
+        _ => unreachable!(),
+    }
+    Ok(())
+}
+
+fn number(opt: &Opt<'_>, key: &str) -> R<usize> {
+    Ok(opt
+        .get(key)
+        .ok_or_else(|| format!("timeline requires --{key}"))?
+        .parse()
+        .map_err(|_| format!("--{key} must be an unsigned integer"))?)
+}
+fn output<'a>(opt: &Opt<'a>, ext: &str) -> R<&'a Path> {
+    let out = Path::new(opt.get("output").ok_or("timeline requires --output")?);
+    ensure(
+        out.extension().and_then(|x| x.to_str()) == Some(ext),
+        format!("timeline output must use .{ext}"),
+    )?;
+    ensure(
+        !sequence::exists(out)?,
+        "timeline output already exists; choose a new path",
+    )?;
+    Ok(out)
+}
+fn parent(path: &Path) -> &Path {
+    path.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+}
+fn ensure(ok: bool, error: impl Into<String>) -> R<()> {
+    if ok {
+        Ok(())
+    } else {
+        Err(error.into().into())
+    }
+}
+fn asset(root: &Path, relative: &Path, is_dir: bool) -> R<PathBuf> {
+    ensure(
+        relative.components().next().is_some()
+            && relative
+                .components()
+                .all(|c| matches!(c, Component::Normal(_) | Component::CurDir)),
+        "timeline assets must use relative paths without '..'",
+    )?;
+    let canonical = fs::canonicalize(root.join(relative))
+        .map_err(|e| format!("timeline asset {}: {e}", relative.display()))?;
+    ensure(
+        canonical.starts_with(root)
+            && if is_dir {
+                canonical.is_dir()
+            } else {
+                canonical.is_file()
+            },
+        format!(
+            "timeline asset {} must stay within the project and have the expected file type",
+            relative.display()
+        ),
+    )?;
+    Ok(canonical)
+}
+fn read_bounded(path: &Path, max: u64) -> R<Vec<u8>> {
+    let file = File::open(path)?;
+    let meta = file.metadata()?;
+    ensure(
+        meta.is_file() && meta.len() <= max,
+        "timeline input must be a regular file within its byte budget",
+    )?;
+    let mut bytes = Vec::new();
+    file.take(max + 1).read_to_end(&mut bytes)?;
+    ensure(
+        bytes.len() as u64 <= max,
+        "timeline input exceeds its byte budget",
+    )?;
+    Ok(bytes)
+}
+
+struct Scratch(PathBuf);
+impl Scratch {
+    fn new(parent: &Path) -> R<Self> {
+        for _ in 0..64 {
+            let path = parent.join(format!(
+                ".tramavelo-timeline-{}-{}",
+                std::process::id(),
+                SERIAL.fetch_add(1, Ordering::Relaxed)
+            ));
+            let mut builder = fs::DirBuilder::new();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::DirBuilderExt;
+                builder.mode(0o700);
+            }
+            match builder.create(&path) {
+                Ok(()) => return Ok(Self(path)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e.into()),
+            }
+        }
+        Err("could not reserve a private timeline staging directory".into())
+    }
+}
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Spec {
+    schema: u32,
+    width: u32,
+    height: u32,
+    fps: u32,
+    sources: BTreeMap<String, SourceSpec>,
+    clips: Vec<Clip>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    audio: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    titles: Vec<Title>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum SourceSpec {
+    PngSequence { path: PathBuf, fps: u32 },
+    Still { path: PathBuf },
+    Mp4 { path: PathBuf },
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Clip {
+    source: String,
+    #[serde(default)]
+    start: usize,
+    count: usize,
+    #[serde(default)]
+    dissolve: usize,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Title {
+    at: usize,
+    count: usize,
+    text: String,
+    font: PathBuf,
+    px: u32,
+    x: u32,
+    y: u32,
+    color: [u8; 3],
+}
+
+fn edit(spec: &mut Spec, action: &str, i: usize, opt: &Opt<'_>) -> R<()> {
+    let clip = spec.clips.get(i).ok_or("clip index out of bounds")?.clone();
+    match action {
+        "trim" => {
+            let start = number(opt, "start")?;
+            let count = number(opt, "count")?;
+            ensure(
+                count > 0
+                    && start >= clip.start
+                    && start.checked_add(count).is_some_and(|end| {
+                        clip.start
+                            .checked_add(clip.count)
+                            .is_some_and(|old_end| end <= old_end)
+                    }),
+                "trim range must stay within the selected clip",
+            )?;
+            spec.clips[i].start = start;
+            spec.clips[i].count = count;
+            if opt.has("drop-audio") {
+                spec.audio = None;
+            }
+        }
+        "split" => {
+            let at = number(opt, "at")?;
+            let outgoing = spec.clips.get(i + 1).map_or(0, |c| c.dissolve);
+            ensure(
+                at > clip.dissolve && at < clip.count.saturating_sub(outgoing),
+                "split must leave at least one frame outside each dissolve",
+            )?;
+            spec.clips[i].count = at;
+            spec.clips.insert(
+                i + 1,
+                Clip {
+                    start: clip.start.checked_add(at).ok_or("source index overflow")?,
+                    count: clip.count - at,
+                    dissolve: 0,
+                    ..clip
+                },
+            );
+        }
+        "move" => {
+            let to = number(opt, "to")?;
+            ensure(to < spec.clips.len(), "destination index out of bounds")?;
+            let clip = spec.clips.remove(i);
+            spec.clips.insert(to, clip);
+        }
+        _ => unreachable!(),
+    }
+    Ok(())
+}
+
+struct Placed<'a> {
+    spec: &'a Clip,
+    at: usize,
+}
+enum Source {
+    Pngs(BTreeMap<usize, PathBuf>),
+    Still(PathBuf),
+    Mp4(PathBuf),
+}
+struct Project<'a> {
+    width: u32,
+    height: u32,
+    total: usize,
+    clips: Vec<Placed<'a>>,
+    sources: BTreeMap<&'a str, Source>,
+    overlays: Vec<Overlay>,
+    audio: Option<PathBuf>,
+}
+struct Overlay {
+    start: usize,
+    end: usize,
+    color: [u8; 3],
+    pixels: Vec<(usize, u8)>,
+}
+
+impl<'a> Project<'a> {
+    fn compile(s: &'a Spec, root: &Path) -> R<Self> {
+        ensure(s.schema == 1, "unsupported timeline schema; expected 1")?;
+        ensure((2..=4096).contains(&s.width) && (2..=4096).contains(&s.height)
+            && s.width % 2 == 0 && s.height % 2 == 0 && u64::from(s.width)*u64::from(s.height) <= MAX_FRAME_PIXELS
+            && (1..=120).contains(&s.fps), "timeline requires even dimensions in 2..=4096 within its pixel budget, and integer FPS in 1..=120")?;
+        ensure(
+            (1..=256).contains(&s.clips.len())
+                && (1..=128).contains(&s.sources.len())
+                && s.titles.len() <= 32,
+            "timeline supports 1..=256 clips, 1..=128 sources and at most 32 titles",
+        )?;
+        let mut total = 0usize;
+        let mut clips = Vec::new();
+        let mut needed = BTreeMap::<&str, BTreeSet<usize>>::new();
+        for (i, c) in s.clips.iter().enumerate() {
+            ensure(
+                (1..=MAX_FRAMES).contains(&c.count)
+                    && c.start <= 999_999
+                    && c.count <= 1_000_000 - c.start,
+                format!("clip {i}: invalid frame range"),
+            )?;
+            let out = s.clips.get(i + 1).map_or(0, |next| next.dissolve);
+            ensure(
+                c.dissolve < c.count
+                    && out < c.count
+                    && c.dissolve + out <= c.count
+                    && (i > 0 || c.dissolve == 0),
+                format!("clip {i}: invalid dissolve (no first-clip or three-way overlap)"),
+            )?;
+            let at = total - c.dissolve;
+            total = at + c.count;
+            ensure(total <= MAX_FRAMES, "timeline exceeds 10000 output frames")?;
+            clips.push(Placed { spec: c, at });
+            needed
+                .entry(&c.source)
+                .or_default()
+                .extend(c.start..c.start + c.count);
+        }
+        let mut sources = BTreeMap::new();
+        for (id, indices) in needed {
+            let src = s
+                .sources
+                .get(id)
+                .ok_or_else(|| format!("unknown timeline source {id}"))?;
+            let source = match src {
+                SourceSpec::Still { path } => {
+                    let path = asset(root, path, false)?;
+                    png_header(&path, s.width, s.height)?;
+                    Source::Still(path)
+                }
+                SourceSpec::PngSequence { path, fps } => {
+                    ensure(
+                        *fps == s.fps,
+                        format!("PNG source {id} FPS disagrees with timeline"),
+                    )?;
+                    asset(root, path, true)?;
+                    let mut paths = BTreeMap::new();
+                    for i in indices {
+                        let file = asset(root, &path.join(format!("frame-{i:06}.png")), false)?;
+                        png_header(&file, s.width, s.height)?;
+                        paths.insert(i, file);
+                    }
+                    Source::Pngs(paths)
+                }
+                SourceSpec::Mp4 { path } => {
+                    ensure(
+                        path.extension().and_then(|x| x.to_str()) == Some("mp4"),
+                        "timeline MP4 sources must use .mp4",
+                    )?;
+                    let path = asset(root, path, false)?;
+                    let count = media::video_frames(&path, s.width, s.height, s.fps)?;
+                    ensure(
+                        indices.last().is_some_and(|&last| last < count),
+                        format!("MP4 source {id} range exceeds its {count} frames"),
+                    )?;
+                    Source::Mp4(path)
+                }
+            };
+            sources.insert(id, source);
+        }
+        let mut pixels = 0usize;
+        let overlays = s
+            .titles
+            .iter()
+            .map(|t| {
+                let overlay = Overlay::compile(t, root, s.width, s.height, total)?;
+                pixels += overlay.pixels.len();
+                ensure(
+                    pixels <= 1_000_000,
+                    "timeline titles exceed their pixel budget",
+                )?;
+                Ok(overlay)
+            })
+            .collect::<R<_>>()?;
+        let audio = s
+            .audio
+            .as_ref()
+            .map(|p| -> R<PathBuf> {
+                ensure(
+                    p.extension().and_then(|x| x.to_str()) == Some("wav"),
+                    "timeline audio must use .wav",
+                )?;
+                let p = asset(root, p, false)?;
+                media::audio(&p, total, s.fps)?;
+                Ok(p)
+            })
+            .transpose()?;
+        Ok(Self {
+            width: s.width,
+            height: s.height,
+            total,
+            clips,
+            sources,
+            overlays,
+            audio,
+        })
+    }
+
+    fn prepare(&self, scratch: &Path, first: usize, end: usize) -> R<Renderer<'_, 'a>> {
+        let size = self.width as u64 * self.height as u64 * 3;
+        let mut spans = BTreeMap::<&str, (usize, usize)>::new();
+        for c in &self.clips {
+            if !matches!(self.sources[c.spec.source.as_str()], Source::Mp4(_)) {
+                continue;
+            }
+            let lo = c.at.max(first);
+            let hi = (c.at + c.spec.count).min(end);
+            if lo >= hi {
+                continue;
+            }
+            let start = lo - c.at + c.spec.start;
+            let end = hi - c.at + c.spec.start;
+            let span = spans.entry(&c.spec.source).or_insert((start, end));
+            *span = (span.0.min(start), span.1.max(end));
+        }
+        let bytes: u64 = spans.values().map(|&(a, b)| (b - a) as u64 * size).sum();
+        ensure(bytes <= MAX_TEMP_RGB, "timeline MP4 decode scratch would exceed 2 GiB; use shorter sources, PNG renders or preview one frame")?;
+        let mut videos = BTreeMap::new();
+        for (i, (id, (start, end))) in spans.into_iter().enumerate() {
+            let Source::Mp4(path) = &self.sources[id] else {
+                unreachable!()
+            };
+            let out = scratch.join(format!("clip-{i}.rgb"));
+            media::decode(path, &out, start, end - start, size)?;
+            videos.insert(id, (start, out));
+        }
+        Ok(Renderer {
+            project: self,
+            videos,
+        })
+    }
+}
+
+fn png_header(path: &Path, width: u32, height: u32) -> R<()> {
+    let file = File::open(path)?;
+    let meta = file.metadata()?;
+    ensure(
+        meta.is_file() && meta.len() <= 64 << 20,
+        format!("{}: oversized or non-regular PNG", path.display()),
+    )?;
+    let mut decoder = png::Decoder::new(BufReader::new(file));
+    let info = decoder.read_header_info()?;
+    ensure(
+        info.width == width && info.height == height,
+        format!(
+            "{}: source PNG dimensions do not match {width}x{height}",
+            path.display()
+        ),
+    )
+}
+fn png_rgb(path: &Path, width: u32, height: u32) -> R<Vec<u8>> {
+    png_header(path, width, height)?;
+    let mut decoder = png::Decoder::new(BufReader::new(File::open(path)?));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info()?;
+    ensure(
+        reader.info().width == width && reader.info().height == height,
+        "timeline PNG dimensions changed after preflight",
+    )?;
+    let n = reader
+        .output_buffer_size()
+        .ok_or("timeline PNG output is too large")?;
+    ensure(
+        n <= width as usize * height as usize * 4,
+        "timeline PNG decode exceeds the expected frame size",
+    )?;
+    let mut buf = vec![0; n];
+    let result = reader.next_frame(&mut buf)?;
+    let data = &buf[..result.buffer_size()];
+    let mut rgb = Vec::with_capacity(width as usize * height as usize * 3);
+    let black = |x: u8, a: u8| ((u16::from(x) * u16::from(a) + 127) / 255) as u8;
+    match result.color_type {
+        png::ColorType::Rgb => rgb.extend_from_slice(data),
+        png::ColorType::Rgba => data
+            .chunks_exact(4)
+            .for_each(|p| rgb.extend(p[..3].iter().map(|&x| black(x, p[3])))),
+        png::ColorType::Grayscale => data.iter().for_each(|&x| rgb.extend([x; 3])),
+        png::ColorType::GrayscaleAlpha => data
+            .chunks_exact(2)
+            .for_each(|p| rgb.extend([black(p[0], p[1]); 3])),
+        _ => return Err("unsupported timeline PNG color type after decode".into()),
+    }
+    Ok(rgb)
+}
+
+impl Overlay {
+    fn compile(t: &Title, root: &Path, width: u32, height: u32, total: usize) -> R<Self> {
+        let end = t.at.checked_add(t.count).ok_or("title range overflow")?;
+        ensure(
+            t.count > 0
+                && end <= total
+                && (4..=128).contains(&t.px)
+                && t.x < width
+                && t.y < height
+                && !t.text.trim().is_empty()
+                && t.text.chars().count() <= 160
+                && !t.text.chars().any(char::is_control),
+            "invalid timeline title text, placement, font size or frame range",
+        )?;
+        let font = Font::from_bytes(
+            read_bounded(&asset(root, &t.font, false)?, 4 << 20)?,
+            FontSettings::default(),
+        )?;
+        ensure(
+            t.text.chars().all(|c| c == ' ' || font.has_glyph(c)),
+            "timeline title font lacks a requested glyph",
+        )?;
+        let mut layout = Layout::new(CoordinateSystem::PositiveYDown);
+        layout.reset(&LayoutSettings {
+            x: t.x as f32,
+            y: t.y as f32,
+            ..Default::default()
+        });
+        layout.append(&[&font], &TextStyle::new(&t.text, t.px as f32, 0));
+        let mut pixels = Vec::new();
+        for glyph in layout.glyphs() {
+            if glyph.width == 0 || glyph.height == 0 {
+                continue;
+            }
+            let x = glyph.x as i32;
+            let y = glyph.y as i32;
+            ensure(
+                x >= 0
+                    && y >= 0
+                    && x as usize + glyph.width <= width as usize
+                    && y as usize + glyph.height <= height as usize,
+                "timeline title does not fit the canvas",
+            )?;
+            let (_, bitmap) = font.rasterize_config(glyph.key);
+            for (k, a) in bitmap.into_iter().enumerate().filter(|&(_, a)| a > 0) {
+                let offset = ((y as usize + k / glyph.width) * width as usize
+                    + x as usize
+                    + k % glyph.width)
+                    * 3;
+                pixels.push((offset, a));
+                ensure(
+                    pixels.len() <= 1_000_000,
+                    "timeline title exceeds its pixel budget",
+                )?;
+            }
+        }
+        Ok(Self {
+            start: t.at,
+            end,
+            color: t.color,
+            pixels,
+        })
+    }
+}
+
+struct Renderer<'p, 's> {
+    project: &'p Project<'s>,
+    videos: BTreeMap<&'s str, (usize, PathBuf)>,
+}
+impl Renderer<'_, '_> {
+    fn source(&self, c: &Placed<'_>, frame: usize) -> R<Vec<u8>> {
+        let p = self.project;
+        let id = c.spec.source.as_str();
+        let index = c.spec.start + frame - c.at;
+        match &p.sources[id] {
+            Source::Still(path) => png_rgb(path, p.width, p.height),
+            Source::Pngs(paths) => png_rgb(&paths[&index], p.width, p.height),
+            Source::Mp4(_) => {
+                let (start, path) = &self.videos[id];
+                media::read_rgb(
+                    path,
+                    index - start,
+                    p.width as usize * p.height as usize * 3,
+                )
+            }
+        }
+    }
+    fn save(&self, out: &Path, frame: usize) -> R<()> {
+        let p = self.project;
+        let i = p.clips.partition_point(|c| c.at <= frame) - 1;
+        let c = &p.clips[i];
+        let mut pixels = self.source(c, frame)?;
+        let offset = frame - c.at;
+        if offset < c.spec.dissolve {
+            let old = self.source(&p.clips[i - 1], frame)?;
+            let n = c.spec.dissolve + 1;
+            let k = offset + 1;
+            for (a, b) in pixels.iter_mut().zip(old) {
+                *a = ((usize::from(b) * (n - k) + usize::from(*a) * k + n / 2) / n) as u8;
+            }
+        }
+        for title in &p.overlays {
+            if (title.start..title.end).contains(&frame) {
+                for &(at, a) in &title.pixels {
+                    for (x, c) in pixels[at..at + 3].iter_mut().zip(title.color) {
+                        *x = ((u32::from(*x) * (255 - u32::from(a))
+                            + u32::from(c) * u32::from(a)
+                            + 127)
+                            / 255) as u8;
+                    }
+                }
+            }
+        }
+        atomic(out, false, |tmp| {
+            render::save(tmp, p.width as usize, p.height as usize, &pixels)
+        })
+    }
+    fn save_all(&self, out: &Path) -> R<()> {
+        fs::create_dir(out)
+            .map_err(|e| format!("timeline render requires a new output directory: {e}"))?;
+        for i in 0..self.project.total {
+            self.save(&sequence::frame_path(out, i), i)?;
+        }
+        Ok(())
+    }
+}
