@@ -12,7 +12,7 @@
 
 **AI-generated promotional video (Muse Video AI). It was not rendered by Tramavelo.**
 
-[<img src="docs/media/promo/tramavelo-promo-cover.jpg" width="220" alt="Cover of the AI-generated Tramavelo promotional trailer">](docs/media/promo/tramavelo-promo.mp4?raw=true)
+https://github.com/user-attachments/assets/61780831-827b-499e-b2b6-543e60efea42
 
 [Download the 33-second trailer (MP4, 13 MB)](docs/media/promo/tramavelo-promo.mp4?raw=true) · [See examples made with Tramavelo](#examples)
 
