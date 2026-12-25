@@ -1,0 +1,34 @@
+{
+  "formats": [
+    {
+      "camera": {
+        "name": "GoldenCamera"
+      },
+      "area_lights_and_proxies": [
+        {
+          "name": "Off-axis area key",
+          "position_m_gltf": [
+            -1.7,
+            1.4,
+            -1.1
+          ],
+          "direction_gltf": [
+            1.7,
+            -1.4,
+            -2.8
+          ],
+          "shape": "RECTANGLE",
+          "size_m": 0.45,
+          "size_y_m": 0.35,
+          "linear_rgb": [
+            1,
+            0.89,
+            0.73
+          ],
+          "power_w_blender": 420,
+          "casts_shadow": false
+        }
+      ]
+    }
+  ]
+}
