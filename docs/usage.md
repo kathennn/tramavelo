@@ -28,3 +28,18 @@ No-clobber output uses a same-filesystem hard link for the final commit. If a re
 Within `formats[].area_lights_and_proxies[]`, set `"casts_shadow": false` to keep an area light's direct contribution but skip that light's visibility test. The field is optional and defaults to `true`. The compatibility alias `blender_casts_shadow` applies only when `casts_shadow` is absent. The selected value must be a JSON boolean. `--shadows 0` still disables all area-light shadow tests, regardless of their flags. The field does not affect glTF punctual lights, which use a different renderer path.
 
 This is a direct-light control, not a bounce light or a Cycles material match. See [the synthetic lighting comparison](benchmarks/area-light-fidelity/README.md) for tested examples, caveats and reproduction steps.
+
+## glTF compatibility report
+
+```sh
+tramavelo inspect scene.glb
+tramavelo inspect scene.glb --format json
+tramavelo validate scene.glb --camera MyCamera --format json
+tramavelo validate scene.glb --asset-only --format json
+```
+
+`inspect` inventories the exported GLB and checks whether this renderer understands its declared features. `validate` also checks selected camera and lighting inputs and samples animation poses. Use `--asset-only` to skip render-camera checks; this does not turn unsupported mesh or material features into valid inputs. The commands never write frames, load external resources, or claim that a successful check guarantees lighting or animation at every time.
+
+Compatibility JSON has `compatibility_schema: 1`, `ok`, `inventory`, `diagnostics`, `omitted_diagnostics`, and the existing `summary`, `triangles`, `cameras` and `clips` fields. Unavailable post-import data is `null` or an empty list, not a fake count. `inventory` includes count plus indexed entries for scenes, nodes, meshes, materials, textures, images, lights, cameras, animations and skins, with a geometry summary and an extension list. `entries_truncated` means a group exceeded 128 listed entries. The report scans up to 16 MiB of GLB JSON while allowing the existing binary file budget. The diagnostic list is capped at 128 entries; omitted blockers still cause failure.
+
+Each diagnostic has stable `code` and `severity` fields, `path` as a JSON pointer into the raw glTF where available, optional `name`, and a human-readable `message` and `hint`. `blocking` makes a command exit nonzero; `approximated` describes substituted behavior, and `ignored` explains unused optional data or a camera that can be bypassed. Supported declared extensions appear in the inventory without a warning unless their lighting is approximated. Example blockers include sparse accessors, morph targets, required geometry compression, linked image data, orthographic-only camera exports and `BLEND` materials. `--format json` writes the structured report to stdout even when the compatibility check fails; option syntax errors are still reported on stderr before inspection starts.
