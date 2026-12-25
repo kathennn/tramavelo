@@ -109,8 +109,18 @@ jobs:
       - name: Check WAV interoperability, native captions and offline voices
         env:
           TRAMAVELO_REQUIRE_FFMPEG: "1"
-        run: cargo test --release --locked --features native-media --test audio --test captions --test voices
+        run: cargo test --release --locked --features native-media --test audio --test captions --test voices --test alignment
       - name: Exercise the CLI without FFmpeg or ffprobe on its PATH
         run: |
           cargo build --release --locked --features native-media --bin tramavelo
           python3 tests/native-media/run.py target/release/tramavelo
+      - name: Check offline known-script word estimates against the manual fixture
+        if: matrix.runner == 'ubuntu-latest'
+        env:
+          GGML_NATIVE: 'OFF'
+          WHISPER_DONT_GENERATE_BINDINGS: '1'
+        run: |
+          model="${RUNNER_TEMP}/ggml-base-q5_1.bin"
+          curl -fL --retry 3 -o "$model" 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin'
+          echo "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898  $model" | sha256sum -c -
+          TRAMAVELO_TEST_ALIGNMENT_MODEL="$model" cargo test --locked --release --features speech-alignment --test alignment -- --ignored

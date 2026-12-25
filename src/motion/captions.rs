@@ -105,6 +105,16 @@ pub(super) fn validate_cues(cues: &[Cue]) -> MotionResult<()> {
     Ok(())
 }
 
+/// Validate JSON in the exact cue format used by the compositor.
+pub fn validate_cue_json(data: &[u8]) -> MotionResult<()> {
+    valid(
+        data.len() <= MAX_CUE_FILE as usize,
+        "caption file exceeds the byte budget",
+    )?;
+    let cues: Vec<Cue> = serde_json::from_slice(data)?;
+    validate_cues(&cues)
+}
+
 /// Read SRT, plain WebVTT or a JSON cue array and return a validated editable
 /// JSON array as UTF-8, without adding any word timing information.
 pub fn convert_cues(path: &Path) -> MotionResult<Vec<u8>> {

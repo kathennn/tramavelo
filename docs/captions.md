@@ -4,6 +4,8 @@
 
 ## Prepare and edit cues
 
+Generate editable cues from a known script and a local narration WAV with [experimental narration alignment](narration-alignment.md).
+
 A caption track has one cue source: inline `cues` in the project, or a local `file` ending in `.srt`, `.vtt` or `.json`. JSON cue files contain the same array as `cues`. Plain-text SRT and WebVTT imports render phrases only. They accept `HH:MM:SS,mmm` SRT or `HH:MM:SS.mmm` / `MM:SS.mmm` WebVTT times and preserve phrase line breaks. The WebVTT subset accepts cue identifiers, comments and the `&amp;`, `&lt;`, `&gt;` and `&nbsp;` escapes. It does not interpret cue settings, CSS, regions, voice/HTML tags, or timestamp maps.
 
 To edit text and timing from SRT or WebVTT as JSON, import to a new file, then edit the array or paste it into the project's `cues`:

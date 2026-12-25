@@ -1,3 +1,5 @@
+mod align;
+
 use super::{atomic, sequence, Opt, R};
 use std::{fs, path::Path};
 use tramavelo::motion::{convert_cues, FONT_LICENSE};
@@ -5,13 +7,14 @@ use tramavelo::motion::{convert_cues, FONT_LICENSE};
 pub(super) fn run(args: &[String]) -> R<()> {
     match args.first().map(String::as_str) {
         None | Some("help" | "--help" | "-h") => {
-            println!("Experimental native captions\n  captions import INPUT.srt|vtt|json --output NEW_CUES.json\n  captions font-license\nEdit cue JSON in your project, or reference the JSON file. See docs/captions.md.");
+            println!("Experimental native captions\n  captions import INPUT.srt|vtt|json --output NEW_CUES.json\n  captions align SCRIPT.txt --audio NARRATION.wav --output NEW_CUES.json [--marks MARKS.json|--model MODEL.bin --language en|es]\n  captions font-license\nEdit cue JSON in your project, or reference the JSON file. See docs/captions.md.");
             return Ok(());
         }
         Some("font-license") if args.len() == 1 => {
             print!("{FONT_LICENSE}");
             return Ok(());
         }
+        Some("align") => return align::run(&args[1..]),
         Some("import") => {}
         _ => return Err("unknown captions action or arguments; run captions help".into()),
     }

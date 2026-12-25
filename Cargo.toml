@@ -13,6 +13,7 @@ include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICEN
 
 [features]
 default = []
+speech-alignment = ["dep:whisper-rs"]
 gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
 native-media = ["dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-format", "dep:rff-format-mp4", "dep:rusty_aac"]
 
@@ -31,6 +32,7 @@ wgpu = { version = "26.0.1", default-features = false, features = ["std", "vulka
 tiny-skia = { version = "0.11.4", default-features = false, features = ["std", "simd"] }
 fontdue = "0.9.3"
 hound = "=3.5.1"
+whisper-rs = { version = "=0.16.0", default-features = false, optional = true }
 ebur128 = "=0.1.11"
 rff-core = { version = "=0.9.15", optional = true }
 rff-codec = { version = "=0.9.15", optional = true }
