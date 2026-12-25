@@ -1,6 +1,6 @@
 [package]
 name = "tramavelo"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 description = "CPU renderer for self-contained glTF scenes"
@@ -9,7 +9,7 @@ repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
 categories = ["command-line-utilities", "rendering"]
 license-file = "LICENSE"
-include = ["/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**"]
+include = ["/Cargo.toml", "/Cargo.lock", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/production/axiom-24/*.jpg"]
 
 [dependencies]
 gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }
