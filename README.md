@@ -8,6 +8,8 @@ Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on 
 
 ## Install
 
+Tramavelo requires Rust 1.89 or newer. Rust 1.89 stabilized the intrinsics used by the AVX-512 backend.
+
 Install from [crates.io](https://crates.io/crates/tramavelo):
 
 ```sh
