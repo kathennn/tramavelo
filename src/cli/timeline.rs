@@ -14,7 +14,10 @@ use std::{
     io::{BufReader, Read},
     path::{Component, Path, PathBuf},
 };
-use tramavelo::render;
+use tramavelo::{
+    motion::{CaptionOverlay, CaptionSpec},
+    render,
+};
 
 const MAX_FRAMES: usize = 10_000;
 const MAX_FRAME_PIXELS: u64 = 8_294_400;
@@ -82,7 +85,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
             if opt.json()? {
                 println!(
                     "{}",
-                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve})).collect::<Vec<_>>()})
+                    json!({"command":"timeline","experimental":true,"media_backend":backend.name(),"schema":spec.schema,"width":spec.width,"height":spec.height,"fps":spec.fps,"frames":project.total,"audio":project.audio.is_some(),"captions":project.captions.is_some(),"clips":project.clips.iter().map(|c| json!({"source":c.spec.source,"source_start":c.spec.start,"count":c.spec.count,"timeline_start":c.at,"dissolve":c.spec.dissolve})).collect::<Vec<_>>()})
                 );
             } else {
                 println!(
@@ -272,6 +275,17 @@ struct Spec {
     audio: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     titles: Vec<Title>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    fonts: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    captions: Option<CaptionPlacement>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CaptionPlacement {
+    x: f32,
+    y: f32,
+    track: CaptionSpec,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -365,7 +379,6 @@ enum Source {
 }
 struct Project<'a> {
     backend: MediaBackend,
-    #[cfg(feature = "native-media")]
     fps: u32,
     width: u32,
     height: u32,
@@ -373,6 +386,7 @@ struct Project<'a> {
     clips: Vec<Placed<'a>>,
     sources: BTreeMap<&'a str, Source>,
     overlays: Vec<Overlay>,
+    captions: Option<CaptionOverlay>,
     audio: Option<PathBuf>,
 }
 struct Overlay {
@@ -486,6 +500,18 @@ impl<'a> Project<'a> {
                 Ok(overlay)
             })
             .collect::<R<_>>()?;
+        let captions = s
+            .captions
+            .as_ref()
+            .map(|c| -> R<CaptionOverlay> {
+                ensure(
+                    (0. ..s.width as f32).contains(&c.x) && (0. ..s.height as f32).contains(&c.y),
+                    "caption baseline must be inside the timeline canvas",
+                )?;
+                CaptionOverlay::load(root, &s.fonts, &c.track, [c.x, c.y])
+                    .map_err(|e| format!("timeline captions: {e}").into())
+            })
+            .transpose()?;
         let audio = s
             .audio
             .as_ref()
@@ -513,7 +539,6 @@ impl<'a> Project<'a> {
             .transpose()?;
         Ok(Self {
             backend,
-            #[cfg(feature = "native-media")]
             fps: s.fps,
             width: s.width,
             height: s.height,
@@ -521,6 +546,7 @@ impl<'a> Project<'a> {
             clips,
             sources,
             overlays,
+            captions,
             audio,
         })
     }
@@ -746,6 +772,11 @@ impl Renderer<'_, '_> {
                     }
                 }
             }
+        }
+        if let Some(captions) = &p.captions {
+            captions
+                .apply(frame, p.fps, p.width, p.height, &mut pixels)
+                .map_err(|e| format!("timeline captions: {e}"))?;
         }
         Ok(pixels)
     }

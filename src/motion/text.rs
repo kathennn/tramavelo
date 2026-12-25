@@ -1,5 +1,6 @@
-use super::format::{Align, Cue, TextStyle};
-use super::{bounded, draw_pixmap, draw_solid, rounded, valid, valid_time, Color, MotionResult};
+use super::captions::{validate_cues, Cue};
+use super::format::{Align, TextStyle};
+use super::{bounded, draw_pixmap, draw_solid, rounded, valid, Color, MotionResult};
 use fontdue::{Font, FontSettings, Metrics};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -61,7 +62,10 @@ impl Compiler {
         self.fonts.insert(name, font);
         Ok(())
     }
-    fn style(&self, s: &TextStyle) -> MotionResult<()> {
+    fn style(&mut self, s: &TextStyle) -> MotionResult<()> {
+        if s.font == "default" && !self.fonts.contains_key("default") {
+            self.add_font("default".to_owned(), super::captions::DEFAULT_FONT.to_vec())?;
+        }
         valid(
             self.fonts.contains_key(&s.font),
             "text references an unknown font alias",
@@ -223,43 +227,31 @@ impl Compiler {
         active: Color,
         highlight: Color,
         pad: f32,
-        cues: Vec<Cue>,
+        cues: &[Cue],
     ) -> MotionResult<Captions> {
         self.style(s)?;
-        valid(
-            (0.0..=64.0).contains(&pad) && (1..=2000).contains(&cues.len()),
-            "invalid caption padding or cue count",
-        )?;
+        valid((0.0..=64.0).contains(&pad), "invalid caption padding")?;
+        validate_cues(cues)?;
         let mut phrases = Vec::with_capacity(cues.len());
-        let mut last = 0;
         for cue in cues {
-            valid(
-                last <= cue.start_ms
-                    && cue.start_ms < cue.end_ms
-                    && valid_time(cue.end_ms)
-                    && (1..=128).contains(&cue.words.len()),
-                "captions must be sorted, non-overlapping and contain words",
-            )?;
-            last = cue.end_ms;
-            let mut word_end = cue.start_ms;
-            let mut words = Vec::with_capacity(cue.words.len());
-            for w in cue.words {
-                valid(
-                    w.start_ms >= word_end
-                        && w.start_ms < w.end_ms
-                        && w.end_ms <= cue.end_ms
-                        && !w.text.is_empty()
-                        && w.text.len() <= 128
-                        && !w.text.contains(char::is_whitespace),
-                    "caption words must be sorted non-overlapping single tokens inside their cue",
-                )?;
-                word_end = w.end_ms;
-                words.push((self.token(s, &w.text, Some(active))?, w.start_ms, w.end_ms));
-            }
+            let layout = if let Some(phrase) = &cue.text {
+                self.label(s, phrase)?
+            } else {
+                let words = cue
+                    .words
+                    .iter()
+                    .map(|w| {
+                        let (start, end) = w.start_ms.zip(w.end_ms).unwrap_or((0, 0));
+                        let hot = (start < end).then_some(active);
+                        Ok((self.token(s, &w.text, hot)?, start, end))
+                    })
+                    .collect::<MotionResult<_>>()?;
+                self.layout(s, vec![words])
+            };
             phrases.push(Phrase {
                 start: cue.start_ms,
                 end: cue.end_ms,
-                layout: self.layout(s, vec![words]),
+                layout,
             });
         }
         Ok(Captions {
@@ -307,13 +299,19 @@ impl Layout {
     }
 }
 impl Captions {
-    pub(super) fn draw(&self, t: f64, dst: &mut sk::Pixmap, tr: sk::Transform, alpha: f32) {
+    fn phrase(&self, t: f64) -> Option<&Phrase> {
         let i = self.phrases.partition_point(|p| f64::from(p.start) <= t);
-        if let Some(p) = i
-            .checked_sub(1)
+        i.checked_sub(1)
             .and_then(|i| self.phrases.get(i))
             .filter(|p| t < f64::from(p.end))
-        {
+    }
+
+    pub(super) fn active_at(&self, t: f64) -> bool {
+        self.phrase(t).is_some()
+    }
+
+    pub(super) fn draw(&self, t: f64, dst: &mut sk::Pixmap, tr: sk::Transform, alpha: f32) {
+        if let Some(p) = self.phrase(t) {
             p.layout.draw(
                 dst,
                 tr,

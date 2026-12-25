@@ -1,4 +1,5 @@
-use serde::Deserialize;
+use super::captions::CaptionSpec;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 #[derive(Deserialize)]
@@ -160,14 +161,7 @@ pub(super) enum Content {
         text: String,
         style: TextStyle,
     },
-    Captions {
-        style: TextStyle,
-        active: Color,
-        highlight: Color,
-        #[serde(default = "pad")]
-        pad: f32,
-        cues: Vec<Cue>,
-    },
+    Captions(CaptionSpec),
     Progress {
         width: f32,
         height: f32,
@@ -179,13 +173,10 @@ pub(super) enum Content {
         to_ms: u32,
     },
 }
-fn pad() -> f32 {
-    4.
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TextStyle {
+    #[serde(default = "default_font")]
     pub font: String,
     pub size: u16,
     pub color: Color,
@@ -195,27 +186,15 @@ pub(super) struct TextStyle {
     pub line_height: Option<f32>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
+fn default_font() -> String {
+    "default".to_owned()
+}
+
+#[derive(Clone, Copy, Default, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Align {
     #[default]
     Left,
     Center,
     Right,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Cue {
-    pub start_ms: u32,
-    pub end_ms: u32,
-    pub words: Vec<Word>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Word {
-    pub text: String,
-    pub start_ms: u32,
-    pub end_ms: u32,
 }
