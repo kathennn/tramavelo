@@ -1,4 +1,6 @@
 mod motion;
+#[cfg(feature = "native-media")]
+mod native_media;
 mod sequence;
 mod timeline;
 mod video;
@@ -27,7 +29,7 @@ Commands:
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
   timeline inspect|preview|render|export|trim|split|move PROJECT.json (experimental)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
-        [--size WxH] [--codec h264] [--progress jsonl]
+        [--size WxH] [--codec h264] [--progress jsonl] [--media ffmpeg|native]
 
 Managed render: --manifest starts a verified frame directory; --resume reopens it.
 
@@ -120,6 +122,36 @@ impl<'a> Opt<'a> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MediaBackend {
+    Ffmpeg,
+    #[cfg(feature = "native-media")]
+    Native,
+}
+
+impl MediaBackend {
+    fn parse(opt: &Opt<'_>) -> R<Self> {
+        match opt.get("media").unwrap_or("ffmpeg") {
+            "ffmpeg" => Ok(Self::Ffmpeg),
+            #[cfg(feature = "native-media")]
+            "native" => Ok(Self::Native),
+            #[cfg(not(feature = "native-media"))]
+            "native" => Err(
+                "experimental --media native requires a build with --features native-media".into(),
+            ),
+            _ => Err("--media must be ffmpeg or native".into()),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Ffmpeg => "ffmpeg",
+            #[cfg(feature = "native-media")]
+            Self::Native => "native",
+        }
+    }
+}
+
 pub fn run(a: &[String]) -> R<()> {
     let cmd = a.first().map(String::as_str).unwrap_or("help");
     if matches!(cmd, "help" | "-h" | "--help")
@@ -161,6 +193,7 @@ pub fn run(a: &[String]) -> R<()> {
                     "subtitles",
                     "size",
                     "codec",
+                    "media",
                     "progress",
                     "format",
                 ],

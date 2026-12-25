@@ -410,3 +410,16 @@ fn auto_falls_back_for_small_coverage_but_explicit_incompatible_backend_errors()
         "requested backend {unavailable} unavailable on this CPU"
     )));
 }
+
+#[cfg(not(feature = "native-media"))]
+#[test]
+fn default_binary_explains_missing_native_media_feature() {
+    for args in [
+        &["video", "unused", "--media", "native"][..],
+        &["timeline", "inspect", "unused", "--media", "native"][..],
+    ] {
+        let out = run(args);
+        assert!(!out.status.success());
+        assert!(String::from_utf8_lossy(&out.stderr).contains("build with --features native-media"));
+    }
+}

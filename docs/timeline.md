@@ -1,6 +1,6 @@
 # Editing a timeline (experimental)
 
-`tramavelo timeline` edits and composes existing media without a separate video editor. It uses a JSON project, leaves source media untouched and writes a new file for edits or export. The first milestone is CLI-only; a visual editor belongs to the [desktop app](https://github.com/kathennn/tramavelo/issues/30). Nothing here requires Blender after the 3D shot exists. MP4 import/export and checking a prepared WAV still require FFmpeg and ffprobe; [native media I/O](https://github.com/kathennn/tramavelo/issues/24) is separate.
+`tramavelo timeline` edits and composes existing media without a separate video editor. It uses a JSON project, leaves source media untouched and writes a new file for edits or export. The first milestone is CLI-only; a visual editor belongs to the [desktop app](https://github.com/kathennn/tramavelo/issues/30). Nothing here requires Blender after the 3D shot exists. By default, MP4 import/export and checking a prepared WAV use FFmpeg and ffprobe. A source build with `--features native-media` can select `--media native` on any timeline action. See [the experimental native profile](native-media.md) for stricter limits and a workflow with neither executable on PATH.
 
 ## Try the mixed project
 
@@ -39,4 +39,4 @@ These are syntax examples for a project with a sufficiently long third clip. Cli
 
 `inspect` checks schema, clip bounds, referenced paths, PNG headers, MP4 timestamps and WAV duration. Rendering also decodes actual pixel data. Frame outputs use a new directory and may be partial if rendering fails; do not use a partial directory as a final export. `export` uses disposable staging, checks frame count, FPS, dimensions and audio start/duration, and fully decodes the MP4 before committing a new output. Existing files are never replaced. Use local storage that supports hard links for these atomic outputs, and keep source files unchanged while running the editor.
 
-Audio mixing, captions on the shared project timeline, motion presets and a visual editor are separate roadmap items. The renderer's existing `motion`, `render` and `video` commands remain unchanged.
+Audio mixing, captions on the shared project timeline, motion presets and a visual editor are separate roadmap items. The `motion` and `render` commands do not need either media backend; `video` can select either backend.
