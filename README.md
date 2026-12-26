@@ -37,6 +37,20 @@ cargo install --path . --locked
 
 FFmpeg with libx264 and ffprobe is optional and used only to turn frames into a verified MP4.
 
+## App
+
+Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The current prototype opens the bundled 2D/3D timeline, previews frames and short silent clips, edits clips and exports a local MP4 without a network connection. The interface has English and Spanish. No desktop download is available here yet.
+
+**Running prototype (Linux Wayland, software drawing):** [English home](docs/media/desktop/wayland/home-en.png) · [Spanish home](docs/media/desktop/wayland/home-es.png) · [2D preview](docs/media/desktop/wayland/editor-2d.png) · [3D preview](docs/media/desktop/wayland/editor-3d.png) · [Verified local export](docs/media/desktop/wayland/exported.png) · [Optional chat](docs/media/desktop/wayland/optional-chat.png) · [Timed CPU preview](docs/media/desktop/wayland/timeline-playing.png) · [3D source preview with actual renderer paths](docs/media/desktop/wayland/source-3d-cpu.png).
+
+[Build and package checks](docs/desktop.md).
+
+<img width="560" alt="Running Tramavelo Desktop prototype in Spanish showing a 3D portrait preview and clip timeline" src="docs/media/desktop/wayland/editor-3d.png">
+
+**Approved design mockups, not running-app screenshots:** [Home](docs/media/desktop/mockup/01-home.png) · [Editor](docs/media/desktop/mockup/02-editor.png) · [Export](docs/media/desktop/mockup/03-export.png) · [Optional AI](docs/media/desktop/mockup/04-optional-ai.png).
+
+<img width="460" alt="Tramavelo Desktop editor design with a portrait preview, inspector and timeline" src="docs/media/desktop/mockup/02-editor.png">
+
 ## Render a scene
 
 ```sh

@@ -1,0 +1,199 @@
+#include "Workbench.h"
+
+#include <QAccessible>
+#include <QCoreApplication>
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QImage>
+#include <QQuickItem>
+#include <QQuickWindow>
+#include <QTest>
+#include <QSGRendererInterface>
+#include <QTimer>
+#include <QVariantMap>
+#include <cstdio>
+
+namespace {
+class Smoke final : public QObject {
+public:
+    Smoke(Workbench &studio, QQuickWindow &window, const QDir &output)
+        : QObject(&studio), studio_(studio), window_(window), output_(output) {
+        connect(&studio_, &Workbench::changed, this, [this] { advanceLater(); });
+        QTimer::singleShot(600, this, [this] { advance(); });
+        QTimer::singleShot(45000, this, [this] { fail("timeout"); });
+    }
+private:
+    void advanceLater() {
+        if (scheduled_) return;
+        scheduled_ = true;
+        QTimer::singleShot(150, this, [this] { scheduled_ = false; advance(); });
+    }
+    void fail(const char *reason) {
+        std::fprintf(stderr, "desktop smoke: %s (stage %d, state %d, %s, source %d, %s)\n", reason, stage_, studio_.state(), qPrintable(studio_.details()),
+            studio_.sourceState(), qPrintable(studio_.sourceDetails()));
+        QCoreApplication::exit(1);
+    }
+    bool capture(const char *name) {
+        auto img = window_.grabWindow();
+        if (img.isNull() || img.width() < 900 || img.height() < 650) return false;
+        bool nonUniform = false;
+        auto reference = img.pixel(0, 0);
+        for (int y = 23; y < img.height() && !nonUniform; y += 31)
+            for (int x = 23; x < img.width(); x += 29)
+                if (img.pixel(x, y) != reference) { nonUniform = true; break; }
+        return nonUniform && img.save(output_.filePath(QString::fromLatin1(name)));
+    }
+    bool buttonAccessible(const char *name) const {
+        auto *object = window_.findChild<QObject *>(QString::fromLatin1(name));
+        auto *iface = object ? QAccessible::queryAccessibleInterface(object) : nullptr;
+        return iface && iface->isValid() && iface->role() == QAccessible::Button &&
+               !iface->text(QAccessible::Name).isEmpty();
+    }
+    QByteArray sha(const QString &path) const {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly)) return {};
+        QCryptographicHash digest(QCryptographicHash::Sha256);
+        return digest.addData(&file) ? digest.result() : QByteArray{};
+    }
+    void advance() {
+        if (studio_.busy()) return;
+        const auto first = output_.filePath("verified.mp4");
+        const auto cancelled = output_.filePath("cancelled.mp4");
+        switch (stage_) {
+        case 0:
+            if (!window_.isExposed()) { advanceLater(); return; }
+            if (studio_.safeMode() && window_.rendererInterface()->graphicsApi() != QSGRendererInterface::Software) {
+                fail("requested software interface did not start"); return;
+            }
+            studio_.setLanguage("en"); ++stage_; advanceLater(); break;
+        case 1:
+            if (!capture("home-en.png")) { fail("English first window blank or unavailable"); return; }
+            if (!buttonAccessible("newTimelineButton")) { fail("new project button is missing from the accessibility tree"); return; }
+            if (!output_.mkdir("project")) { fail("could not reserve a new project directory"); return; }
+            studio_.setLanguage("es"); ++stage_; advanceLater(); break;
+        case 2:
+            if (!capture("home-es.png") || sha(output_.filePath("home-en.png")) == sha(output_.filePath("home-es.png"))) {
+                fail("changing the UI language did not change the first window"); return;
+            }
+            ++stage_; studio_.createProject(QUrl::fromLocalFile(output_.filePath("project"))); break;
+        case 3:
+            if (studio_.state() != Workbench::Ready || studio_.frames() != 48 || !studio_.hasAudio() || !studio_.hasCaptions()) {
+                fail("could not open the bilingual example fixture"); return;
+            }
+            if (!capture("editor-2d.png")) { fail("could not capture the editor"); return; }
+            ++stage_; studio_.seek(12); break;
+        case 4:
+            if (studio_.frame() != 12 || studio_.previewImage().isEmpty() || !capture("editor-3d.png")) {
+                fail("the 3D preview frame did not render"); return;
+            }
+            if (!buttonAccessible("splitTimelineButton") || !buttonAccessible("exportTimelineButton")) {
+                fail("editing or export button is missing from the accessibility tree"); return;
+            }
+            if (auto *split = window_.findChild<QQuickItem *>("splitTimelineButton")) {
+                auto *input = window_.findChild<QObject *>("splitFrameInput");
+                if (!input || !input->setProperty("value", 8)) { fail("split frame field is missing"); return; }
+                split->forceActiveFocus(Qt::TabFocusReason);
+                if (!split->hasActiveFocus()) { fail("split button cannot take keyboard focus"); return; }
+                ++stage_;
+                QTest::keyClick(&window_, Qt::Key_Space);
+                if (!studio_.busy()) advanceLater();
+            } else { fail("could not locate the split button"); return; }
+            break;
+        case 5:
+            if (studio_.state() != Workbench::Ready || studio_.clips().size() != 4 || studio_.frames() != 48 ||
+                studio_.clips().at(1).toMap().value("count").toInt() != 8) {
+                fail("the validated edit did not persist"); return;
+            }
+            ++stage_; studio_.exportMp4(QUrl::fromLocalFile(first)); break;
+        case 6:
+            savedSha_ = sha(first);
+            if (studio_.state() != Workbench::Exported || savedSha_.isEmpty() || studio_.progress() != 48 || !capture("exported.png")) {
+                fail("validated MP4 was not exported"); return;
+            }
+            ++stage_; studio_.exportMp4(QUrl::fromLocalFile(first)); break;
+        case 7:
+            if (studio_.state() != Workbench::InvalidOutput || sha(first) != savedSha_) {
+                fail("an existing output was not preserved"); return;
+            }
+            ++stage_; studio_.exportMp4(QUrl::fromLocalFile(cancelled)); studio_.cancel(); break;
+        case 8:
+            if (studio_.state() != Workbench::Stopped || QFileInfo::exists(cancelled) || sha(first) != savedSha_ ||
+                !output_.entryList({".tramavelo-export-*"}, QDir::Hidden | QDir::Dirs).isEmpty()) {
+                fail("cancelling an export did not clean up or preserve the prior output"); return;
+            }
+            if (!buttonAccessible("playTimelinePreview")) { fail("playback button lacks an accessibility role or name"); return; }
+            if (auto *button = window_.findChild<QQuickItem *>("playTimelinePreview")) {
+                button->forceActiveFocus(Qt::TabFocusReason);
+                if (!button->hasActiveFocus()) { fail("playback button cannot take keyboard focus"); return; }
+                ++stage_;
+                QTest::keyClick(&window_, Qt::Key_Space);
+                if (!studio_.busy()) advanceLater();
+            } else { fail("could not locate the playback button"); return; }
+            break;
+        case 9:
+            if (!studio_.playing()) { fail("timed CPU preview never started"); return; }
+            if (studio_.frame() < 15) { advanceLater(); return; }
+            if (!capture("timeline-playing.png")) { fail("could not capture timed preview"); return; }
+            ++stage_;
+            studio_.stopPreview();
+            break;
+        case 10:
+            if (studio_.playing() || studio_.state() != Workbench::Ready || studio_.frame() < 15) {
+                fail("stopping timed preview did not keep the frame"); return;
+            }
+            if (!buttonAccessible("sourcePreviewButton")) { fail("3D source tool lacks an accessibility role or name"); return; }
+            if (auto *button = window_.findChild<QObject *>("sourcePreviewButton");
+                !button || !QMetaObject::invokeMethod(button, "clicked")) {
+                fail("could not open the 3D source tool"); return;
+            }
+            ++stage_; advanceLater(); break;
+        case 11:
+            if (!buttonAccessible("renderSourceButton")) { fail("3D render button lacks an accessibility role or name"); return; }
+            if (auto *button = window_.findChild<QQuickItem *>("renderSourceButton")) {
+                button->forceActiveFocus(Qt::TabFocusReason);
+                if (!button->hasActiveFocus()) { fail("3D render button cannot take keyboard focus"); return; }
+                ++stage_;
+                QTest::keyClick(&window_, Qt::Key_Space);
+                if (!studio_.busy()) advanceLater();
+            } else { fail("could not locate the 3D render button"); return; }
+            break;
+        case 12:
+            if (studio_.sourceImage().isEmpty() || !studio_.sourceBackend().endsWith(" / 0") ||
+                studio_.sourceBackend().contains("gpu", Qt::CaseInsensitive) || !capture("source-3d-cpu.png")) {
+                fail("source preview did not report actual CPU paths"); return;
+            }
+            if (auto *dialog = window_.findChild<QObject *>("sourcePreviewDialog");
+                !dialog || !QMetaObject::invokeMethod(dialog, "close")) {
+                fail("could not close 3D source preview"); return;
+            }
+            if (auto *button = window_.findChild<QObject *>("aiChatButton");
+                !button || !QMetaObject::invokeMethod(button, "clicked")) {
+                fail("could not open the opt-in chat panel"); return;
+            }
+            ++stage_; advanceLater(); break;
+        case 13:
+            if (!capture("optional-chat.png")) { fail("could not capture the opt-in chat panel"); return; }
+            ++stage_;
+            std::printf("desktop smoke: %s; locale switch, edit, verified export and cancellation passed\n",
+                qPrintable(QGuiApplication::platformName()));
+            QCoreApplication::quit(); break;
+        default: break;
+        }
+    }
+    Workbench &studio_;
+    QQuickWindow &window_;
+    QDir output_;
+    QByteArray savedSha_;
+    int stage_ = 0;
+    bool scheduled_ = false;
+};
+}
+
+bool startSmoke(Workbench &studio, QQuickWindow &window, const QString &path) {
+    const QDir dest(path);
+    if (!dest.exists() || !dest.isEmpty(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot)) return false;
+    new Smoke(studio, window, dest);
+    return true;
+}

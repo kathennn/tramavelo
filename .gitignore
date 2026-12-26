@@ -1,4 +1,7 @@
 /target/
+/.desktop-ci/
+/desktop-build/
+/desktop-pack/
 /gate-input/
 /GATE-NOTES.md
 /bake_agx.py
@@ -7,3 +10,5 @@
 /.render-temp-*
 /frames/
 *.tmp
+
+__pycache__/

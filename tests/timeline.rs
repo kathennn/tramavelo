@@ -796,3 +796,40 @@ fn portrait_25d_fixture_matches_preview_and_encoded_placement() {
         "winner border should change in the same place on the exact encoded frame"
     );
 }
+
+#[test]
+fn bounded_preview_range_matches_timeline_and_does_not_replace_a_folder() {
+    let s = Scratch::new();
+    inputs(&s);
+    s.json("p.json", &baseline());
+    let args = |start, count, step, out| {
+        [
+            "timeline",
+            "preview-range",
+            "p.json",
+            "--start",
+            start,
+            "--count",
+            count,
+            "--step",
+            step,
+            "--output",
+            out,
+        ]
+    };
+    let report: Value = serde_json::from_slice(&ok(s.cli(&args("1", "3", "2", "review")))).unwrap();
+    assert_eq!(
+        report,
+        json!({"command":"preview-range","first":1,"end":4,"step":2,"samples":2})
+    );
+    assert_eq!(frame(&s.file("review"), 0), [120, 0, 60].repeat(64));
+    assert_eq!(frame(&s.file("review"), 1), [0, 0, 180].repeat(64));
+    assert!(!s.file("review/frame-000002.png").exists());
+    fails(
+        s.cli(&args("1", "3", "1", "review")),
+        "new output directory",
+    );
+    fails(s.cli(&args("1", "3", "0", "unsafe")), "in-bounds range");
+    fails(s.cli(&args("1", "4", "1", "unsafe")), "in-bounds range");
+    assert!(!s.file("unsafe").exists());
+}
