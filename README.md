@@ -1,6 +1,6 @@
 # Tramavelo 0.4.0
 
-[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo/0.4.0) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
+[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo/0.4.0) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
 **Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040--26-december-2026) · [Cargo installation](#install-the-stable-cli).
 
