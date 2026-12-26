@@ -8,7 +8,7 @@ No changes listed.
 
 ## v0.4.0
 
-Stable Rust CLI and engine version. Check [crates.io](https://crates.io/crates/tramavelo) for registry availability. [Release notes](release-v0.4.0.md)
+Tramavelo 0.4.0 is the stable Rust CLI and engine. [0.4.0 release notes](release-v0.4.0.md) · [Cargo installation and availability](release-v0.4.0.md#install-the-cli). Beta 1 below refers only to the desktop app.
 
 ### CLI and engine
 

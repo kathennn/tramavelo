@@ -1,11 +1,10 @@
-# Tramavelo
+# Tramavelo 0.4.0
 
-[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
+[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-- **Tramavelo CLI and engine:** [0.4.0 stable CLI notes](docs/release-v0.4.0.md#cli) · [Install from Cargo](#install-the-stable-cli). The latest published crate is [0.3.0](https://crates.io/crates/tramavelo/0.3.0); 0.4.0 is not on crates.io yet.
-- **Tramavelo Desktop:** [Download Desktop Beta 1](#download-desktop-beta-1). Only the optional desktop app is in beta.
+**Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040) · [Cargo installation](#install-the-stable-cli).
 
-[Changelog](docs/CHANGELOG.md)
+**Only the desktop app is in beta.** [Download Tramavelo Desktop Beta 1](#download-desktop-beta-1).
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
