@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """Independent check of the installed app's sample export (test-only)."""
+import argparse
 import json
 from pathlib import Path
 import subprocess
-import sys
 
-folder = Path(sys.argv[1])
-for video, report in [(folder / "verified.mp4", "ffprobe.json"),
-                      (folder / "bridge-output/review.mp4", "bridge-ffprobe.json")]:
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('folder', type=Path)
+parser.add_argument('--bridge', action='store_true', help='also require the local MCP export')
+args = parser.parse_args()
+folder = args.folder
+outputs = [(folder / 'verified.mp4', 'ffprobe.json')]
+if args.bridge:
+    outputs.append((folder / 'bridge-output/review.mp4', 'bridge-ffprobe.json'))
+for video, report in outputs:
     raw = subprocess.check_output([
         'ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,width,height,nb_frames,duration',
         '-of', 'json', str(video),

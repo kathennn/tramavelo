@@ -71,8 +71,16 @@ def main():
         env['PATH'] = f'{system / "System32"};{system}'
     with tempfile.TemporaryDirectory(prefix='tramavelo-installed-') as base:
         with install(installers[0], Path(base)) as executable:
-            run(executable, '--software', '--smoke-test', captures, timeout=75, env=env)
-    run(sys.executable, Path(__file__).with_name('verify-smoke-media.py'), captures, timeout=15)
+            try:
+                run(executable, '--software', '--smoke-test', captures, timeout=75, env=env)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                failure = captures / 'smoke-failure.txt'
+                if failure.is_file():
+                    print(failure.read_text(encoding='utf-8'), file=sys.stderr, flush=True)
+                else:
+                    print('The app exited before writing a smoke diagnostic.', file=sys.stderr, flush=True)
+                raise
+    run(sys.executable, Path(__file__).with_name('verify-smoke-media.py'), captures, '--bridge', timeout=15)
 
 
 if __name__ == '__main__':

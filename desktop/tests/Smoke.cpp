@@ -36,8 +36,13 @@ private:
         QTimer::singleShot(150, this, [this] { scheduled_ = false; advance(); });
     }
     void fail(const char *reason) {
-        std::fprintf(stderr, "desktop smoke: %s (stage %d, state %d, %s, source %d, %s)\n", reason, stage_, studio_.state(), qPrintable(studio_.details()),
-            studio_.sourceState(), qPrintable(studio_.sourceDetails()));
+        const auto diagnostic = QStringLiteral("desktop smoke: %1 (stage %2, state %3, %4, source %5, %6, local bridge %7)\n")
+            .arg(QString::fromUtf8(reason)).arg(stage_).arg(studio_.state()).arg(studio_.details())
+            .arg(studio_.sourceState()).arg(studio_.sourceDetails()).arg(bridge_.status());
+        const auto bytes = diagnostic.toUtf8();
+        std::fprintf(stderr, "%s", bytes.constData());
+        QFile saved(output_.filePath("smoke-failure.txt"));
+        if (saved.open(QIODevice::WriteOnly)) saved.write(bytes);
         QCoreApplication::exit(1);
     }
     bool capture(const char *name) {
