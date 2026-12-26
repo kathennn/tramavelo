@@ -1,0 +1,15 @@
+name: Stage tested beta assets in the unpublished draft
+# Manual only. Rebuilds and re-tests the release branch and attaches the tested
+# files to the matching unpublished beta draft. It never publishes a release.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stage:
+    if: github.repository == 'kathennn/tramavelo' && github.ref == 'refs/heads/release/v0.4.0'
+    uses: ./.github/workflows/desktop-packaging.yml
+    permissions:
+      contents: write
+    with:
+      stage: true
