@@ -2,7 +2,7 @@
 
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-**Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040) · [Cargo installation](#install-the-stable-cli).
+**Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040--26-december-2026) · [Cargo installation](#install-the-stable-cli).
 
 **Only the desktop app is in beta.** [Download Tramavelo Desktop Beta 1](#download-desktop-beta-1).
 
