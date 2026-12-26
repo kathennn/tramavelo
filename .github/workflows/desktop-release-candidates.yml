@@ -18,10 +18,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {runner: ubuntu-24.04, platform: linux-x86_64}
-          - {runner: windows-2022, platform: windows-x86_64}
-          - {runner: macos-15, platform: macos-arm64}
-          - {runner: macos-15-intel, platform: macos-x86_64}
+          - {runner: ubuntu-24.04, platform: linux-x86_64, qt-arch: linux_gcc_64}
+          - {runner: windows-2022, platform: windows-x86_64, qt-arch: win64_msvc2022_64}
+          - {runner: macos-15, platform: macos-arm64, qt-arch: clang_64}
+          - {runner: macos-15-intel, platform: macos-x86_64, qt-arch: clang_64}
     env:
       RUSTUP_TOOLCHAIN: '1.89.0'
     steps:
@@ -32,12 +32,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston patchelf at-spi2-core python3-pyatspi dbus squashfs-tools
-      - name: Select Linux system Python for AT-SPI integration
-        if: runner.os == 'Linux'
-        run: python3 -c 'import sys; assert sys.version_info >= (3, 11)'
+          sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston xvfb xauth patchelf at-spi2-core python3-pyatspi dbus squashfs-tools
       - name: Install media verifier on macOS
         if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
         run: command -v ffprobe || brew install ffmpeg
       - name: Install NSIS and media verifier on Windows
         if: runner.os == 'Windows'
@@ -53,10 +54,12 @@ jobs:
             choco install ffmpeg --no-progress -y
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           }
-      - name: Install Qt 6.8.3
+      - name: Install Qt 6.12.1
         uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
         with:
-          version: '6.8.3'
+          version: '6.12.1'
+          arch: ${{ matrix.qt-arch }}
+          aqtversion: '==3.3.0'
       - name: Install pinned Rust
         run: rustup toolchain install 1.89.0 --profile minimal --no-self-update
       - name: Get pinned QtKeychain 0.18.0 sources

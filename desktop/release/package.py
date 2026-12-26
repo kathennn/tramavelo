@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-QT_VERSION = '6.8.3'
+QT_VERSION = '6.12.1'
 QTKEYCHAIN_REV = 'e86bc3cbb50b172be61ed857803a372412b6ad85'
 LINUX_TOOLING = (
     ('appimagetool', 'https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage',
@@ -93,6 +93,13 @@ def inventory(destination, qt, qtkeychain, features, native_target):
     shutil.copyfile(qtkeychain / 'COPYING', destination / 'QtKeychain.txt')
     shutil.copyfile(ROOT / 'examples/motion/OFL.txt', destination / 'Noto-Font-LICENSE.txt')
     shutil.copyfile(ROOT / 'LICENSE', destination / 'Tramavelo-LICENSE.txt')
+    notices = ROOT / 'desktop/release/notices'
+    for filename in ('Qt-GPL-3.0-only.txt', 'Qt-LGPL-3.0-only.txt'):
+        shutil.copyfile(notices / filename, destination / filename)
+    if native_target.endswith('-linux-gnu'):
+        pico = ROOT / 'vendor/pico'
+        shutil.copytree(pico / 'notices', destination / 'svox-pico')
+        shutil.copyfile(pico / 'PROVENANCE.md', destination / 'svox-pico/PROVENANCE.md')
     shutil.copyfile(ROOT / 'desktop/release/BUNDLED-COMPONENTS.txt', destination / 'BUNDLED-COMPONENTS.txt')
 
 
@@ -112,6 +119,8 @@ def linux_packages(out, stage, work, version):
     appdir = work / 'Tramavelo.AppDir'
     appdir.mkdir()
     shutil.copytree(bundle, appdir / 'usr', symlinks=True)
+    shutil.copyfile(ROOT / 'desktop/release/notices/AppImage-runtime-LICENSE.txt',
+                    appdir / 'usr/share/tramavelo/licenses/AppImage-runtime-LICENSE.txt')
     shutil.copyfile(ROOT / 'desktop/branding/tramavelo.desktop', appdir / 'tramavelo.desktop')
     shutil.copyfile(ROOT / 'docs/media/logo.png', appdir / 'tramavelo.png')
     (appdir / '.DirIcon').symlink_to('tramavelo.png')
@@ -193,8 +202,13 @@ def main():
     run('cmake', '--build', app_build, '--config', 'Release', '--parallel', '3')
     run('cmake', '--install', app_build, '--config', 'Release', '--prefix', stage / 'opt/tramavelo' if linux else stage)
     inventory_path = out / f'inventory-{system}-{arch}.json'
-    entries = [dict(path=f.relative_to(stage).as_posix(), sha256=digest(f), bytes=f.stat().st_size)
-               for f in sorted(stage.rglob('*')) if f.is_file() and not f.is_symlink()]
+    entries = []
+    for f in sorted(stage.rglob('*')):
+        name = f.relative_to(stage).as_posix()
+        if f.is_symlink():
+            entries.append(dict(path=name, symlink=os.readlink(f)))
+        elif f.is_file():
+            entries.append(dict(path=name, sha256=digest(f), bytes=f.stat().st_size))
     write_json(inventory_path, {'version': version, 'source_commit': sha, 'system': system, 'arch': arch,
                'qt': QT_VERSION, 'qtkeychain_commit': QTKEYCHAIN_REV, 'rust_target': native_target,
                'features': features, 'signed': False, 'notarized': False,

@@ -109,7 +109,6 @@ def verify(folder, mode):
         env['PATH'] = '/usr/bin:/bin:/usr/sbin:/sbin'
     else:
         env['PATH'] = '/usr/bin:/bin'
-        env['QT_QPA_PLATFORM'] = 'offscreen'
     with tempfile.TemporaryDirectory(prefix='tramavelo-release-smoke-') as root:
         work = Path(root)
         env['XDG_CONFIG_HOME'] = str(work / 'config')
@@ -120,10 +119,11 @@ def verify(folder, mode):
             if not (resources / 'licenses/BUNDLED-COMPONENTS.txt').is_file():
                 raise RuntimeError('The third-party notice is missing from the installed candidate')
             project = resources / 'example/project.json'
-            try:
-                launcher_check(gui, project, work, env)
-            finally:
-                print((work / 'gui.log').read_text(encoding='utf-8', errors='replace'), flush=True)
+            if not sys.platform.startswith('linux'):
+                try:
+                    launcher_check(gui, project, work, env)
+                finally:
+                    print((work / 'gui.log').read_text(encoding='utf-8', errors='replace'), flush=True)
             run(engine, 'timeline', 'export', project, '--output', work / 'verified.mp4', '--media', 'native',
                 env=env, timeout=100)
             run(sys.executable, TESTS / 'verify-smoke-media.py', work, timeout=20)
@@ -132,6 +132,16 @@ def verify(folder, mode):
             if sys.platform.startswith('linux'):
                 # The independent Wayland test drives production GUI controls and checks its export.
                 run('bash', Path(__file__).with_name('smoke-wayland.sh'), gui, work / 'wayland', timeout=75)
+                # Check Qt's other public Linux platform path outside the SDK.
+                x11 = work / 'x11'
+                x11.mkdir()
+                env['QT_QPA_PLATFORM'] = 'xcb'
+                env['XDG_CONFIG_HOME'] = str(x11 / 'config')
+                env['XDG_DATA_HOME'] = str(x11 / 'data')
+                env['XDG_CACHE_HOME'] = str(x11 / 'cache')
+                run('xvfb-run', '--auto-servernum', '--server-args=-screen 0 1440x900x24',
+                    'dbus-run-session', '--', 'bash', TESTS / 'linux-atspi-installed.sh', gui, x11,
+                    env=env, timeout=75)
     print(f'Unsigned {mode} candidate verified for {manifest["source_commit"]}.')
 
 

@@ -9,7 +9,7 @@ repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
 categories = ["command-line-utilities", "rendering"]
 license-file = "LICENSE"
-include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/production/axiom-24/*.jpg"]
+include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/media/directed-narration/audition/*.wav", "!/docs/production/axiom-24/*.jpg"]
 
 [features]
 default = []
