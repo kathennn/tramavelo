@@ -30,7 +30,7 @@ The CLI's default build does not require a GPU. Experimental Vulkan visibility i
 
 ## Install the CLI
 
-Install the stable CLI with `cargo install tramavelo --version 0.4.0 --locked` once version 0.4.0 is available on crates.io. The registry release is separate from the desktop beta. Cargo builds the Rust source archive locally. The default feature set has no native H.264/AAC implementation, desktop Qt or Vulkan requirement. MP4 import and export can use FFmpeg/ffprobe installed separately; the experimental `native-media` feature is an opt-in local build, not a codec shipped with the desktop beta. Whether particular codec use or further distribution needs patent rights depends on the applicable terms and jurisdiction; the project's source license does not settle that question.
+Install the stable CLI from [crates.io](https://crates.io/crates/tramavelo/0.4.0) with `cargo install tramavelo --version 0.4.0 --locked`. The registry release is separate from the desktop beta. Cargo builds the Rust source archive locally. The default feature set has no native H.264/AAC implementation, desktop Qt or Vulkan requirement. MP4 import and export can use FFmpeg/ffprobe installed separately; the experimental `native-media` feature is an opt-in local build, not a codec shipped with the desktop beta. Whether particular codec use or further distribution needs patent rights depends on the applicable terms and jurisdiction; the project's source license does not settle that question.
 
 ## Requirements and license
 

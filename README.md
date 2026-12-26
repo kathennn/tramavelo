@@ -1,6 +1,6 @@
 # Tramavelo 0.4.0
 
-[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
+[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo/0.4.0) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
 **Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040--26-december-2026) · [Cargo installation](#install-the-stable-cli).
 
@@ -26,7 +26,7 @@ Tramavelo 0.4.0 is the stable CLI and Rust engine release for production workflo
 
 Tramavelo requires Rust 1.89 or newer. Rust 1.89 stabilized the intrinsics used by the AVX-512 backend.
 
-Install 0.4.0 from [crates.io](https://crates.io/crates/tramavelo) once that version is listed in the registry:
+Install 0.4.0 from [crates.io](https://crates.io/crates/tramavelo/0.4.0):
 
 ```sh
 cargo install tramavelo --version 0.4.0 --locked
@@ -87,7 +87,7 @@ tramavelo video frames/ --manifest --fps 24 --size 768x432 --codec h264 \
 
 The default `reference` backend is scalar. Use `--backend auto` for runtime CPU dispatch at 25 coverage samples, or choose `avx2`, `avx512` or `neon` explicitly. x86 paths can accelerate coverage and eligible shading, and ARM64 NEON accelerates coverage while keeping scalar shading. [Read the selected and effective backends](docs/usage.md#backend-selection) in the render output. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
 
-From v0.3.0, you can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. To install that optional backend, use `cargo install tramavelo --version 0.4.0 --locked --features gpu` once 0.4.0 is listed. The default installation does not require Vulkan.
+From v0.3.0, you can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. To install that optional backend, use `cargo install tramavelo --version 0.4.0 --locked --features gpu`. The default installation does not require Vulkan.
 
 ## Build a 3D scene without Blender (experimental)
 

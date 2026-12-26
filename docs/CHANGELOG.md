@@ -8,7 +8,7 @@ No changes listed.
 
 ## v0.4.0 · 26 December 2026
 
-Official stable release of the Tramavelo Rust CLI and engine. [0.4.0 release notes](release-v0.4.0.md) · [Cargo installation and availability](release-v0.4.0.md#install-the-cli). Beta 1 below refers only to the desktop app.
+Official stable release of the Tramavelo Rust CLI and engine. [GitHub source release](https://github.com/kathennn/tramavelo/releases/tag/v0.4.0) · [crates.io 0.4.0](https://crates.io/crates/tramavelo/0.4.0) · [0.4.0 release notes](release-v0.4.0.md) · [Cargo installation and availability](release-v0.4.0.md#install-the-cli). Beta 1 below refers only to the desktop app.
 
 ### CLI and engine
 
