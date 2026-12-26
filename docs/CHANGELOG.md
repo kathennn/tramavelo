@@ -8,7 +8,7 @@ No changes listed.
 
 ## v0.4.0
 
-Stable Rust CLI and engine release. [Release notes](release-v0.4.0.md)
+Stable Rust CLI and engine version. Check [crates.io](https://crates.io/crates/tramavelo) for registry availability. [Release notes](release-v0.4.0.md)
 
 ### CLI and engine
 
@@ -19,7 +19,7 @@ Stable Rust CLI and engine release. [Release notes](release-v0.4.0.md)
 
 ## Tramavelo Desktop v0.4.0 Beta 1
 
-The Beta 1 label applies only to the optional desktop app.
+The Beta 1 label applies only to the optional desktop app. [Installers and checksums](https://github.com/kathennn/tramavelo/releases/tag/v0.4.0-beta.1).
 
 - Added the bilingual Qt Quick workbench, with editable local project paths, a 2D/3D sample, silent short previews, time-based cuts and verified MP4 export using a separately installed FFmpeg in the beta. [#66](https://github.com/kathennn/tramavelo/pull/66)
 - Added an opt-in local MCP 2025-11-25 stdio bridge, isolated project and output scopes, session review in the desktop app and a generic client example. The beta keeps MCP editing and validation but does not offer MCP rendering/export. [#67](https://github.com/kathennn/tramavelo/pull/67)

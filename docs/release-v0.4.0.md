@@ -4,6 +4,8 @@ Tramavelo 0.4.0 is the stable release of the Rust CLI and engine for production 
 
 ## Desktop app (Beta 1)
 
+[Download the five installers](https://github.com/kathennn/tramavelo/releases/tag/v0.4.0-beta.1) for Linux x86-64, Windows x86-64, and macOS Apple Silicon and Intel. The release includes per-platform checksums and inventories.
+
 - **Edit and preview in English or Spanish.** The app uses Qt Quick and the same Rust engine as the CLI. It offers frame stepping, a short silent preview, timeline editing, export progress and keyboard-editable project and export paths. It is a timeline editor, not a general-purpose 2D drawing or 3D modeling tool. [Desktop guide](desktop.md) · [App captures](media/desktop/wayland/)
 - **Export MP4 with FFmpeg installed separately.** The beta ships no native H.264/AAC encoders, FFmpeg or ffprobe. Use a build with libx264, an AAC encoder and ffprobe. The app shows an [installation prompt](media/desktop/beta/ffmpeg-install-help.png) when the tools are missing. You do not need separate software to edit or preview the bundled PNG and WAV project. MP4 sources also need FFmpeg.
 - **Use local actions only when you turn them on.** The optional stdio bridge speaks MCP 2025-11-25 and exposes inspection, validation and timeline edits, with permission by session and an explicit review of proposed actions in the app. Edits are staged separately and source files stay unchanged. There is no listener, background sharing or automatic publication. The beta does not expose the MCP render/export tools. Optional provider chat is separate. [Local bridge guide](local-bridge.md)

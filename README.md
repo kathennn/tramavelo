@@ -24,14 +24,14 @@ Tramavelo 0.4.0 is the stable CLI and Rust engine release for production workflo
 
 Tramavelo requires Rust 1.89 or newer. Rust 1.89 stabilized the intrinsics used by the AVX-512 backend.
 
-Install from [crates.io](https://crates.io/crates/tramavelo):
+Install 0.4.0 from [crates.io](https://crates.io/crates/tramavelo) once that version is listed in the registry:
 
 ```sh
-cargo install tramavelo --locked
+cargo install tramavelo --version 0.4.0 --locked
 tramavelo --help
 ```
 
-For development, run this from the root of a local checkout:
+To build 0.4.0 from source, run this from the root of a 0.4.0 checkout:
 
 ```sh
 cargo install --path . --locked
@@ -41,7 +41,21 @@ The default install does not require Qt, a GPU, or native MP4 codecs. For MP4 im
 
 ## Desktop app (Beta 1)
 
-Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The app opens the bundled 2D/3D timeline, previews frames and short silent clips, and edits clips in English or Spanish. The unsigned beta uses separately installed FFmpeg for MP4 export and MP4 project sources. [See the in-app FFmpeg prompt](docs/media/desktop/beta/ffmpeg-install-help.png). Check [GitHub Releases](https://github.com/kathennn/tramavelo/releases) for available desktop downloads.
+Tramavelo Desktop uses Qt 6 and the same Rust engine as the CLI. The app opens the bundled 2D/3D timeline, previews frames and short silent clips, and edits clips in English or Spanish.
+
+### Download Desktop Beta 1
+
+| System | Direct download |
+| --- | --- |
+| Windows x86-64 (`.exe`) | [![Download Windows x86-64 installer](docs/media/desktop/download-beta.svg)](https://github.com/kathennn/tramavelo/releases/download/v0.4.0-beta.1/TramaveloDesktop-0.4.0-beta.1-windows-x86_64.exe) |
+| macOS Apple Silicon (M series) (`.dmg`) | [![Download macOS Apple Silicon DMG](docs/media/desktop/download-beta.svg)](https://github.com/kathennn/tramavelo/releases/download/v0.4.0-beta.1/TramaveloDesktop-0.4.0-beta.1-macos-arm64.dmg) |
+| macOS Intel (`.dmg`) | [![Download macOS Intel DMG](docs/media/desktop/download-beta.svg)](https://github.com/kathennn/tramavelo/releases/download/v0.4.0-beta.1/TramaveloDesktop-0.4.0-beta.1-macos-x86_64.dmg) |
+| Linux x86-64, Debian/Ubuntu (`.deb`) | [![Download Linux x86-64 DEB](docs/media/desktop/download-beta.svg)](https://github.com/kathennn/tramavelo/releases/download/v0.4.0-beta.1/tramavelo-desktop_0.4.0-beta.1_amd64.deb) |
+| Linux x86-64, portable (`.AppImage`) | [![Download Linux x86-64 AppImage](docs/media/desktop/download-beta.svg)](https://github.com/kathennn/tramavelo/releases/download/v0.4.0-beta.1/TramaveloDesktop-0.4.0-beta.1-linux-x86_64.AppImage) |
+
+**Before installing:** This desktop beta has no trusted release signature or macOS notarization. Windows or macOS may warn or refuse to open it. Do not bypass system security or managed-device policies. Qt 6.12.1 has a [known font-loading issue](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt) that can close the app. The packages passed automated checks; physical hardware and an AppImage FUSE mount are not qualified. Get SHA-256 checksums, source bundles and full notes from the [official Desktop Beta 1 release](https://github.com/kathennn/tramavelo/releases/tag/v0.4.0-beta.1). A checksum is not a signature.
+
+To use MP4 sources or export MP4, install FFmpeg with libx264, AAC and ffprobe separately. The bundled PNG/WAV project works without FFmpeg. [See the in-app FFmpeg prompt](docs/media/desktop/beta/ffmpeg-install-help.png).
 
 **Running prototype (Linux Wayland, software drawing):** [English home](docs/media/desktop/wayland/home-en.png) · [Spanish home](docs/media/desktop/wayland/home-es.png) · [2D preview](docs/media/desktop/wayland/editor-2d.png) · [3D preview](docs/media/desktop/wayland/editor-3d.png) · [Verified local export](docs/media/desktop/wayland/exported.png) · [Optional chat](docs/media/desktop/wayland/optional-chat.png) · [Timed CPU preview](docs/media/desktop/wayland/timeline-playing.png) · [3D source preview with actual renderer paths](docs/media/desktop/wayland/source-3d-cpu.png) · [Keyboard-ready export path](docs/media/desktop/wayland/export-path-accessible.png).
 
@@ -71,11 +85,11 @@ tramavelo video frames/ --manifest --fps 24 --size 768x432 --codec h264 \
 
 The default `reference` backend is scalar. Use `--backend auto` for runtime CPU dispatch at 25 coverage samples, or choose `avx2`, `avx512` or `neon` explicitly. x86 paths can accelerate coverage and eligible shading, and ARM64 NEON accelerates coverage while keeping scalar shading. [Read the selected and effective backends](docs/usage.md#backend-selection) in the render output. On a new scene or CPU, test reference and candidate renders before relying on identical output. `--jobs 2` lets two frames overlap within the chosen worker pool; it uses more memory and can improve throughput, not individual frame latency.
 
-From v0.3.0, you can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. To install that optional backend, use `cargo install tramavelo --locked --features gpu`. The default installation does not require Vulkan.
+From v0.3.0, you can opt into [experimental Vulkan visibility](docs/experimental-gpu.md) with `--features gpu` and `--device gpu`. To install that optional backend, use `cargo install tramavelo --version 0.4.0 --locked --features gpu` once 0.4.0 is listed. The default installation does not require Vulkan.
 
 ## Build a 3D scene without Blender (experimental)
 
-In current source builds, `tramavelo scene` builds a self-contained GLB from a versioned JSON description. This original Beacon Keeper example uses built-in primitives, a jointed arm, reusable beacon props and an animated camera. [Generate and render the example](docs/procedural-3d.md) · [Editable scene](examples/procedural/beacon-keeper.json).
+In 0.4.0, `tramavelo scene` builds a self-contained GLB from a versioned JSON description. This original Beacon Keeper example uses built-in primitives, a jointed arm, reusable beacon props and an animated camera. [Generate and render the example](docs/procedural-3d.md) · [Editable scene](examples/procedural/beacon-keeper.json).
 
 | Start (0 s) | Signal (1 s) | Return (2 s) |
 | --- | --- | --- |
@@ -87,11 +101,11 @@ In current source builds, `tramavelo scene` builds a self-contained GLB from a v
 
 ## 2D motion graphics
 
-The `motion` command, included in the v0.3.0 crate, draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](https://github.com/kathennn/tramavelo/blob/v0.3.0/docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.
+The `motion` command draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.
 
 ### Your first motion video in three commands
 
-After installing Tramavelo 0.3.0 or newer, open a fresh directory. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
+After installing Tramavelo 0.4.0, open a fresh directory. The sample files below are pinned to their original public revision. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
 
 ```sh
 curl -fsSL --remote-name-all 'https://raw.githubusercontent.com/kathennn/tramavelo/v0.3.0/examples/motion/{signal.json,NotoSansDisplay-Bold.ttf,OFL.txt}'
@@ -119,7 +133,7 @@ Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and suppo
 
 ## Start from a template
 
-Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, import and create local editable projects. Built-in starters cover vertical explainers, an interactive series and its cover, a procedural 3D showcase, and a title/dissolve timeline. Templates are data only and work without an account or downloads. [See the cover, A/B cards, previous winner and finale](docs/templates.md#interactive-series-example).
+Use [`tramavelo templates`](docs/templates.md) to list, check, import and create local editable projects. Built-in starters cover vertical explainers, an interactive series and its cover, a procedural 3D showcase, and a title/dissolve timeline. Templates are data only and work without an account or downloads. [See the cover, A/B cards, previous winner and finale](docs/templates.md#interactive-series-example).
 
 [Named motion and transitions](docs/motion-presets.md) add editable layer effects and clip moves without shifting timeline cuts.
 
