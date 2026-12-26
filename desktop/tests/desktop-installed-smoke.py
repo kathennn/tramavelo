@@ -63,7 +63,11 @@ def main():
     if mac:
         env['PATH'] = '/usr/bin:/bin:/usr/sbin:/sbin'
     else:
-        system = Path(env['SystemRoot'])
+        # Windows exposes environment keys in uppercase when copied to a dict.
+        system_root = env.get('SYSTEMROOT') or env.get('WINDIR')
+        if not system_root:
+            raise SystemExit('SYSTEMROOT or WINDIR is required for the isolated Windows smoke test')
+        system = Path(system_root)
         env['PATH'] = f'{system / "System32"};{system}'
     with tempfile.TemporaryDirectory(prefix='tramavelo-installed-') as base:
         with install(installers[0], Path(base)) as executable:
