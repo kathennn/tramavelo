@@ -28,6 +28,7 @@ public:
     bool ready() const { return ready_; }
     bool waiting() const { return pending_ != 0 || stopping_; }
     QString status() const { return status_; }
+    QString startupDiagnostic() const { return startupDiagnostic_; }
     QString response() const { return response_; }
     QString proposedAction() const { return proposed_; }
     qint64 lastJob() const { return lastJob_; }
@@ -46,7 +47,8 @@ private:
     std::unique_ptr<QTemporaryDir> scratch_;
     QProcess process_;
     QTimer limit_;
-    QByteArray incoming_;
+    QByteArray incoming_, engineErrors_;
+    QString startupDiagnostic_;
     QString status_, response_, proposed_;
     QJsonObject reviewed_;
     qint64 nextId_ = 0, pending_ = 0, lastJob_ = 0;

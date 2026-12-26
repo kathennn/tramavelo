@@ -173,7 +173,17 @@ impl Session {
     fn open(project: &Path, output: &Path) -> Result<Self> {
         let (mut scope, bytes) = Scope::new(project, output)?;
         let project = SessionProject::parse(&bytes).map_err(|_| Fault::invalid())?;
-        let summary = stage(&mut scope, &project)?;
+        let summary = stage(&mut scope, &project).map_err(|error| match error.code {
+            "scope_denied" => Fault::new(
+                "project_asset_denied",
+                "A declared project asset could not be opened within the approved scope.",
+            ),
+            "io_error" => Fault::new(
+                "project_snapshot_failed",
+                "A declared project asset could not be copied to the private working directory.",
+            ),
+            _ => error,
+        })?;
         Ok(Self {
             work: None,
             scope,

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Use the macOS disk image or Windows NSIS installer, not the build tree."""
 from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import shutil
@@ -42,6 +43,28 @@ def windows_install(package, root):
             raise RuntimeError('NSIS uninstaller left the desktop executable installed')
 
 
+def windows_bridge_probe(executable, parent, env):
+    engine = executable.with_name('tramavelo-engine.exe')
+    sample = executable.parent.parent / 'share' / 'tramavelo' / 'example'
+    with tempfile.TemporaryDirectory(prefix='bridge-probe-', dir=parent) as work:
+        root = Path(work)
+        inputs, output = root / 'project', root / 'exports'
+        shutil.copytree(sample, inputs)
+        output.mkdir()
+        params = {'protocolVersion': '2025-11-25', 'capabilities': {},
+                  'clientInfo': {'name': 'installed-smoke', 'version': '1'}}
+        request = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': params}) + '\n'
+        completed = subprocess.run([str(engine), 'mcp', '--authorize-local', '--project', str(inputs / 'project.json'),
+                                    '--output', str(output)], input=request, encoding='utf-8', errors='replace',
+                                   env=env, capture_output=True, timeout=30, check=False)
+        if completed.returncode != 0:
+            raise RuntimeError(f'Installed console bridge exited {completed.returncode}: {completed.stderr.strip()[:512]}')
+        reply = json.loads(completed.stdout)
+        if reply.get('id') != 1 or reply.get('result', {}).get('protocolVersion') != '2025-11-25':
+            raise RuntimeError('Installed console bridge did not initialize as MCP 2025-11-25')
+        print('Independent Windows console bridge initialization passed.', flush=True)
+
+
 def main():
     if len(sys.argv) != 3 or sys.platform not in ('darwin', 'win32'):
         raise SystemExit('usage: desktop-installed-smoke.py <package folder> <new captures directory> (macOS/Windows)')
@@ -71,6 +94,8 @@ def main():
         env['PATH'] = f'{system / "System32"};{system}'
     with tempfile.TemporaryDirectory(prefix='tramavelo-installed-') as base:
         with install(installers[0], Path(base)) as executable:
+            if not mac:
+                windows_bridge_probe(executable, captures.parent, env)
             try:
                 run(executable, '--software', '--smoke-test', captures, timeout=75, env=env)
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired):

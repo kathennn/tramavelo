@@ -36,9 +36,9 @@ private:
         QTimer::singleShot(150, this, [this] { scheduled_ = false; advance(); });
     }
     void fail(const char *reason) {
-        const auto diagnostic = QStringLiteral("desktop smoke: %1 (stage %2, state %3, %4, source %5, %6, local bridge %7)\n")
+        const auto diagnostic = QStringLiteral("desktop smoke: %1 (stage %2, state %3, %4, source %5, %6, local bridge %7 [%8])\n")
             .arg(QString::fromUtf8(reason)).arg(stage_).arg(studio_.state()).arg(studio_.details())
-            .arg(studio_.sourceState()).arg(studio_.sourceDetails()).arg(bridge_.status());
+            .arg(studio_.sourceState()).arg(studio_.sourceDetails()).arg(bridge_.status(), bridge_.startupDiagnostic());
         const auto bytes = diagnostic.toUtf8();
         std::fprintf(stderr, "%s", bytes.constData());
         QFile saved(output_.filePath("smoke-failure.txt"));

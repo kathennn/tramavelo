@@ -83,6 +83,7 @@ fn identity(dir: &Dir) -> Result<(u64, u64)> {
     Ok((metadata.dev(), metadata.ino()))
 }
 
+#[cfg(not(windows))]
 fn under_identity(descendant: &Path, ancestor: &Dir) -> Result<bool> {
     let id = identity(ancestor)?;
     for path in descendant.ancestors() {
@@ -96,6 +97,24 @@ fn under_identity(descendant: &Path, ancestor: &Dir) -> Result<bool> {
         }
     }
     Ok(false)
+}
+
+#[cfg(windows)]
+fn overlapping(input: &Path, read: &Dir, output: &Path, write: &Dir) -> Result<bool> {
+    // Both names are handle-resolved canonical paths. Compare whole components so
+    // case variants cannot turn a parent into a separate folder. Do not open the
+    // ancestors (in particular, a drive root need not be readable by the owner).
+    let normalize = |path: &Path| path.to_string_lossy().to_lowercase().replace('/', "\\");
+    let input = PathBuf::from(normalize(input));
+    let output = PathBuf::from(normalize(output));
+    Ok(input.starts_with(&output)
+        || output.starts_with(&input)
+        || identity(read)? == identity(write)?)
+}
+
+#[cfg(not(windows))]
+fn overlapping(input: &Path, read: &Dir, output: &Path, write: &Dir) -> Result<bool> {
+    Ok(under_identity(input, write)? || under_identity(output, read)?)
 }
 
 fn inside(root: &Dir, path: &Path) -> Result<Dir> {
@@ -154,9 +173,25 @@ impl Scope {
                 .and_then(|s| s.to_str())
                 .ok_or_else(Fault::scope)?,
         )?;
-        let (input, input_name) = anchored_dir(project.parent().ok_or_else(Fault::scope)?)?;
-        let (output, output_name) = anchored_dir(output)?;
-        if under_identity(&input_name, &output)? || under_identity(&output_name, &input)? {
+        let (input, input_name) = anchored_dir(project.parent().ok_or_else(Fault::scope)?)
+            .map_err(|_| {
+                Fault::new(
+                    "project_scope_unavailable",
+                    "Could not open the approved project directory.",
+                )
+            })?;
+        let (output, output_name) = anchored_dir(output).map_err(|_| {
+            Fault::new(
+                "output_scope_unavailable",
+                "Could not open the approved output directory.",
+            )
+        })?;
+        if overlapping(&input_name, &input, &output_name, &output).map_err(|_| {
+            Fault::new(
+                "scope_check_failed",
+                "Could not compare the approved directories.",
+            )
+        })? {
             return Err(Fault::new(
                 "invalid_scope",
                 "Choose separate, non-overlapping project and output directories.",
@@ -165,11 +200,27 @@ impl Scope {
         let work = tempfile::Builder::new()
             .prefix("tramavelo-local-")
             .tempdir()
-            .map_err(|_| Fault::io())?;
+            .map_err(|_| {
+                Fault::new(
+                    "working_folder_unavailable",
+                    "Could not create the private working directory.",
+                )
+            })?;
         let root = work.path().join("project");
-        fs::create_dir(&root).map_err(|_| Fault::io())?;
+        fs::create_dir(&root).map_err(|_| {
+            Fault::new(
+                "working_folder_unavailable",
+                "Could not create the private working directory.",
+            )
+        })?;
         let mut bytes = Vec::new();
-        open_file(&input, &name)?
+        open_file(&input, &name)
+            .map_err(|_| {
+                Fault::new(
+                    "project_read_denied",
+                    "Could not open the approved project file.",
+                )
+            })?
             .take((1 << 20) + 1)
             .read_to_end(&mut bytes)
             .map_err(|_| Fault::io())?;

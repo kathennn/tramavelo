@@ -31,11 +31,24 @@ LocalBridge::LocalBridge(Workbench &studio) : studio_(studio) {
                                      {"clientInfo", QJsonObject{{"name", "tramavelo-desktop"}, {"version", "1"}}}}}});
     });
     connect(&process_, &QProcess::readyReadStandardOutput, this, &LocalBridge::consume);
-    // These logs are not sent to the provider or surfaced as chat data.
-    connect(&process_, &QProcess::readyReadStandardError, this, [this] { process_.readAllStandardError(); });
+    // Keep only bounded startup diagnostics. Raw engine output never becomes chat data.
+    connect(&process_, &QProcess::readyReadStandardError, this, [this] {
+        const auto err = process_.readAllStandardError();
+        if (!ready_ && engineErrors_.size() < 2048) engineErrors_ += err.left(2048 - engineErrors_.size());
+    });
     connect(&process_, &QProcess::finished, this, [this](int code, QProcess::ExitStatus exit) {
         limit_.stop();
         const bool intended = stopping_;
+        if (!ready_ && !intended) {
+            const auto err = engineErrors_ + process_.readAllStandardError().left(2048);
+            for (const char *tag : {"scope_denied", "project_scope_unavailable", "output_scope_unavailable",
+                                    "scope_check_failed", "invalid_scope", "working_folder_unavailable",
+                                    "project_read_denied", "project_asset_denied", "project_snapshot_failed",
+                                    "invalid_project", "budget_exceeded", "io_error"}) {
+                if (err.startsWith(QByteArray("error: ") + tag + ':')) { startupDiagnostic_ = QString::fromLatin1(tag); break; }
+            }
+            if (startupDiagnostic_.isEmpty()) startupDiagnostic_ = QStringLiteral("engine_exit_%1").arg(code);
+        }
         stopping_ = ready_ = false;
         pending_ = 0;
         scratch_.reset();
@@ -45,6 +58,7 @@ LocalBridge::LocalBridge(Workbench &studio) : studio_(studio) {
     connect(&process_, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             limit_.stop(); pending_ = 0; stopping_ = ready_ = false; scratch_.reset();
+            startupDiagnostic_ = QStringLiteral("process_start_failed");
             report(tr("The local bridge could not start."));
         }
     });
@@ -77,6 +91,7 @@ void LocalBridge::start(const QUrl &output) {
     scratch_ = std::make_unique<QTemporaryDir>(QDir::tempPath() + "/tramavelo-local-XXXXXX");
     if (!scratch_->isValid()) { scratch_.reset(); report(tr("Could not create a private local working folder.")); return; }
     reviewed_ = {}; incoming_.clear(); response_.clear(); proposed_.clear();
+    engineErrors_.clear(); startupDiagnostic_.clear();
     pending_ = nextId_ = lastJob_ = 0;
     stopping_ = ready_ = false;
     QProcessEnvironment env;
