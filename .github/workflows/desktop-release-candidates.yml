@@ -85,8 +85,27 @@ jobs:
         run: |
           python desktop/release/smoke.py .desktop-ci/candidate/artifacts deb
           python desktop/release/smoke.py .desktop-ci/candidate/artifacts appimage
-      - name: Install media verifier on macOS
-        if: runner.os == 'macOS'
+      - name: Install the pinned media verifier on Intel macOS
+        if: matrix.platform == 'macos-x86_64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v ffprobe; then exit 0; fi
+          dir="$RUNNER_TEMP/tramavelo-media-verifier"
+          mkdir -p "$dir"
+          cd "$dir"
+          # This is a test dependency from FFmpeg's listed macOS build provider,
+          # not a distributed application component. The archive digest was
+          # pinned after verifying its upstream detached signature.
+          curl --proto '=https' --fail --silent --show-error --location --max-time 90 \
+            https://evermeet.cx/pub/ffprobe/ffprobe-8.1.zip -o ffprobe.zip
+          printf '%s  %s\n' b6e9bf4f4ab2992dace205498d99d9e2ede684e3e8ae89485cadd3b91711ea04 ffprobe.zip | shasum -a 256 -c -
+          unzip -p ffprobe.zip ffprobe > ffprobe
+          chmod 755 ffprobe
+          ./ffprobe -version
+          printf '%s\n' "$dir" >> "$GITHUB_PATH"
+      - name: Install media verifier on Apple Silicon macOS
+        if: matrix.platform == 'macos-arm64'
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
