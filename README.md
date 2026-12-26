@@ -43,7 +43,9 @@ Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CL
 
 **Running prototype (Linux Wayland, software drawing):** [English home](docs/media/desktop/wayland/home-en.png) · [Spanish home](docs/media/desktop/wayland/home-es.png) · [2D preview](docs/media/desktop/wayland/editor-2d.png) · [3D preview](docs/media/desktop/wayland/editor-3d.png) · [Verified local export](docs/media/desktop/wayland/exported.png) · [Optional chat](docs/media/desktop/wayland/optional-chat.png) · [Timed CPU preview](docs/media/desktop/wayland/timeline-playing.png) · [3D source preview with actual renderer paths](docs/media/desktop/wayland/source-3d-cpu.png) · [Keyboard-ready export path](docs/media/desktop/wayland/export-path-accessible.png).
 
-[Build and package checks](docs/desktop.md).
+[Build and package checks](docs/desktop.md) · [Local MCP bridge guide](docs/local-bridge.md).
+
+**Local actions in the running app (Linux Wayland):** [Awaiting permission (English)](docs/media/desktop/wayland/local-bridge-off-en.png) · [Review an edit (Spanish)](docs/media/desktop/wayland/local-bridge-review.png) · [Verified local export (Spanish)](docs/media/desktop/wayland/local-bridge-result.png).
 
 <img width="560" alt="Running Tramavelo Desktop prototype in Spanish showing a 3D portrait preview and clip timeline" src="docs/media/desktop/wayland/editor-3d.png">
 

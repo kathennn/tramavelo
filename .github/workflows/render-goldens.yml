@@ -112,6 +112,8 @@ jobs:
         env:
           TRAMAVELO_REQUIRE_FFMPEG: "1"
         run: cargo test --release --locked --features native-media --test audio --test captions --test voices --test alignment --test draft --test presets --test queue
+      - name: Exercise the opt-in local MCP bridge and scope limits
+        run: cargo test --release --locked --features local-bridge --test local_bridge
       - name: Exercise the CLI without FFmpeg or ffprobe on its PATH
         run: |
           cargo build --release --locked --features native-media --bin tramavelo

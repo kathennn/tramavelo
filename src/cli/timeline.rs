@@ -1,4 +1,6 @@
 //! Experimental, non-destructive editing on a single integer frame timebase.
+#[cfg(feature = "local-bridge")]
+pub(super) mod bridge_ops;
 mod layers;
 mod media;
 

@@ -1,6 +1,7 @@
 #include "Workbench.h"
 #include "Assistant.h"
 #include "PathChooser.h"
+#include "LocalBridge.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
@@ -15,7 +16,7 @@
 #include <QVariant>
 
 #ifdef TRAMAVELO_ENABLE_SMOKE
-bool startSmoke(Workbench &, QQuickWindow &, const QString &);
+bool startSmoke(Workbench &, LocalBridge &, QQuickWindow &, const QString &);
 #endif
 
 int main(int argc, char *argv[]) {
@@ -39,6 +40,7 @@ int main(int argc, char *argv[]) {
     Workbench studio(useSoftware);
     Assistant assistant(studio);
     PathChooser pathChooser;
+    LocalBridge localBridge(studio);
     QTranslator translator, qtTranslator, controlsTranslator;
     QQmlApplicationEngine engine;
     auto translate = [&] {
@@ -55,13 +57,13 @@ int main(int argc, char *argv[]) {
     };
     translate();
     QObject::connect(&studio, &Workbench::languageChanged, &engine, translate);
-    engine.setInitialProperties({{"studio", QVariant::fromValue(&studio)}, {"assistant", QVariant::fromValue(&assistant)}, {"pathChooser", QVariant::fromValue(&pathChooser)}});
+    engine.setInitialProperties({{"studio", QVariant::fromValue(&studio)}, {"assistant", QVariant::fromValue(&assistant)}, {"pathChooser", QVariant::fromValue(&pathChooser)}, {"localBridge", QVariant::fromValue(&localBridge)}});
     engine.loadFromModule("Tramavelo.Desktop", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
 #ifdef TRAMAVELO_ENABLE_SMOKE
     if (parser.isSet(verify)) {
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().front());
-        if (!window || !startSmoke(studio, *window, parser.value(verify))) return 2;
+        if (!window || !startSmoke(studio, localBridge, *window, parser.value(verify))) return 2;
         return app.exec();
     }
 #endif

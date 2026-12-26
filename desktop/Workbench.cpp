@@ -97,6 +97,7 @@ void Workbench::closeProject() {
     if (busy() || playing()) return;
     if (preview_.isLocalFile()) QFile::remove(preview_.toLocalFile());
     preview_ = QUrl{}; project_.clear(); report_ = {}; frame_ = 0;
+    emit projectChanged();
     exported_ = QUrl{}; progress_ = 0; progressTotal_ = 0;
     fail(Ready);
 }
@@ -361,6 +362,7 @@ void Workbench::finish(bool ok) {
         const bool same = candidate_ == project_;
         project_ = candidate_;
         report_ = data;
+        emit projectChanged();
         const int target = same ? std::clamp(frame_, 0, frames()-1) : 0;
         if (!same && preview_.isLocalFile()) { QFile::remove(preview_.toLocalFile()); preview_ = QUrl{}; }
         exported_ = QUrl{};
