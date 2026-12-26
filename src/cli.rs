@@ -158,6 +158,8 @@ impl<'a> Opt<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MediaBackend {
     Ffmpeg,
+    #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+    Scoped,
     #[cfg(feature = "native-media")]
     Native,
 }
@@ -179,6 +181,8 @@ impl MediaBackend {
     fn name(self) -> &'static str {
         match self {
             Self::Ffmpeg => "ffmpeg",
+            #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+            Self::Scoped => "scoped",
             #[cfg(feature = "native-media")]
             Self::Native => "native",
         }

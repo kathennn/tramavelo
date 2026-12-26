@@ -6,14 +6,16 @@ Changes in development and in the published versions. See [usage and compatibili
 
 No changes listed.
 
-## v0.4.0
+## v0.4.0 Beta 1
 
 [Release notes](release-v0.4.0.md)
 
 ### Desktop
 
-- Added the bilingual Qt Quick workbench, with editable local project paths, a 2D/3D sample, silent short previews, time-based cuts and verified native MP4 export. [#66](https://github.com/kathennn/tramavelo/pull/66)
-- Added an opt-in local MCP 2025-11-25 stdio bridge, isolated project and output scopes, session review in the desktop app and a generic client example. [#67](https://github.com/kathennn/tramavelo/pull/67)
+- Added the bilingual Qt Quick workbench, with editable local project paths, a 2D/3D sample, silent short previews, time-based cuts and verified MP4 export using a separately installed FFmpeg in the beta. [#66](https://github.com/kathennn/tramavelo/pull/66)
+- Added an opt-in local MCP 2025-11-25 stdio bridge, isolated project and output scopes, session review in the desktop app and a generic client example. The beta keeps MCP editing and validation but does not offer MCP rendering/export. [#67](https://github.com/kathennn/tramavelo/pull/67)
+
+- The desktop beta is unsigned and not notarized. Qt 6.12.1 has a known [font-loading issue](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt). This is an automated package qualification, not a physical hardware or machine-support claim.
 
 ### CLI and engine
 

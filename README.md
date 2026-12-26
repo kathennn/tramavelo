@@ -2,7 +2,7 @@
 
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-[v0.4.0 release preparation](docs/release-v0.4.0.md) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
+[v0.4.0 Beta 1 notes](docs/release-v0.4.0.md) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
@@ -35,17 +35,17 @@ For development, run this from the root of a local checkout:
 cargo install --path . --locked
 ```
 
-FFmpeg with libx264 and ffprobe is optional and used only to turn frames into a verified MP4.
+The default install does not require Qt, a GPU, or native MP4 codecs. For MP4 import/export, install FFmpeg with libx264, AAC and ffprobe separately.
 
 ## App
 
-Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The current prototype opens the bundled 2D/3D timeline, previews frames and short silent clips, edits clips and exports a local MP4 without a network connection. The interface has English and Spanish. No desktop download is available here yet.
+Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The app opens the bundled 2D/3D timeline, previews frames and short silent clips, and edits clips in English or Spanish. The unsigned beta uses separately installed FFmpeg for MP4 export and MP4 project sources. [See the in-app FFmpeg prompt](docs/media/desktop/beta/ffmpeg-install-help.png). No desktop download is available here yet.
 
 **Running prototype (Linux Wayland, software drawing):** [English home](docs/media/desktop/wayland/home-en.png) · [Spanish home](docs/media/desktop/wayland/home-es.png) · [2D preview](docs/media/desktop/wayland/editor-2d.png) · [3D preview](docs/media/desktop/wayland/editor-3d.png) · [Verified local export](docs/media/desktop/wayland/exported.png) · [Optional chat](docs/media/desktop/wayland/optional-chat.png) · [Timed CPU preview](docs/media/desktop/wayland/timeline-playing.png) · [3D source preview with actual renderer paths](docs/media/desktop/wayland/source-3d-cpu.png) · [Keyboard-ready export path](docs/media/desktop/wayland/export-path-accessible.png).
 
 [Build and package checks](docs/desktop.md) · [Local MCP bridge guide](docs/local-bridge.md).
 
-**Local actions in the running app (Linux Wayland):** [Awaiting permission (English)](docs/media/desktop/wayland/local-bridge-off-en.png) · [Review an edit (Spanish)](docs/media/desktop/wayland/local-bridge-review.png) · [Verified local export (Spanish)](docs/media/desktop/wayland/local-bridge-result.png).
+**Local actions in the native-media development build (Linux Wayland):** [Awaiting permission (English)](docs/media/desktop/wayland/local-bridge-off-en.png) · [Review an edit (Spanish)](docs/media/desktop/wayland/local-bridge-review.png) · [Verified local export (Spanish)](docs/media/desktop/wayland/local-bridge-result.png).
 
 <img width="560" alt="Running Tramavelo Desktop prototype in Spanish showing a 3D portrait preview and clip timeline" src="docs/media/desktop/wayland/editor-3d.png">
 

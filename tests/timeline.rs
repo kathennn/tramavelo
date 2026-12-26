@@ -86,6 +86,33 @@ fn inputs(s: &Scratch) {
 }
 
 #[test]
+fn cancelled_external_export_leaves_no_output_or_project_changes() {
+    let s = Scratch::new();
+    inputs(&s);
+    s.json("p.json", &baseline());
+    let initial = fs::read(s.file("p.json")).unwrap();
+    fs::write(s.file("cancel"), b"cancel").unwrap();
+    fails(
+        s.cli(&[
+            "timeline",
+            "export",
+            "p.json",
+            "--media",
+            "ffmpeg",
+            "--output",
+            "out.mp4",
+            "--progress",
+            "jsonl",
+            "--cancel-file",
+            "cancel",
+        ]),
+        "timeline export cancelled",
+    );
+    assert!(!s.file("out.mp4").exists());
+    assert_eq!(fs::read(s.file("p.json")).unwrap(), initial);
+}
+
+#[test]
 fn cuts_dissolve_and_edits_are_frame_exact_and_non_destructive() {
     let s = Scratch::new();
     inputs(&s);

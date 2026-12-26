@@ -1,0 +1,70 @@
+--- a/source/common/ucnv.cpp
++++ b/source/common/ucnv.cpp
+@@ -208,0 +209,7 @@
++    }
++    else if (cnv->extraInfo != nullptr)
++    {
++        /* private data that is owned by cnv cannot be shared with a bitwise copy */
++        *status = U_UNSUPPORTED_ERROR;
++        UTRACE_EXIT_STATUS(*status);
++        return nullptr;
+--- a/source/common/ucnv_cnv.h
++++ b/source/common/ucnv_cnv.h
+@@ -174 +174,3 @@
+- * after the converter is done opening.
++ * after the converter is done opening, and it fails with U_UNSUPPORTED_ERROR
++ * for a converter with extraInfo. A converter that allocates extraInfo must
++ * set this function.
+--- a/source/common/ucnv_ct.cpp
++++ b/source/common/ucnv_ct.cpp
+@@ -317 +317,3 @@
+-        uprv_free(converter->extraInfo);
++        if (!converter->isExtraLocal) {
++            uprv_free(converter->extraInfo);
++        }
+@@ -598,0 +601,42 @@
++
++/* structure for SafeClone calculations */
++struct cloneCompoundTextStruct
++{
++    UConverter cnv;
++    UConverterDataCompoundText mydata;
++};
++
++static UConverter * U_CALLCONV
++_CompoundTextSafeClone(const UConverter *cnv,
++                       void *stackBuffer,
++                       int32_t *pBufferSize,
++                       UErrorCode *status)
++{
++    if (U_FAILURE(*status)) {
++        return nullptr;
++    }
++
++    if (*pBufferSize <= 0) {
++        *pBufferSize = static_cast<int32_t>(sizeof(cloneCompoundTextStruct));
++        return nullptr;
++    }
++
++    const UConverterDataCompoundText *myConverterData =
++        static_cast<const UConverterDataCompoundText *>(cnv->extraInfo);
++    cloneCompoundTextStruct *localClone =
++        static_cast<cloneCompoundTextStruct *>(stackBuffer);
++    /* ucnv.c/ucnv_safeClone() copied the main UConverter already */
++
++    uprv_memcpy(&localClone->mydata, myConverterData, sizeof(UConverterDataCompoundText));
++
++    /* share the subconverters */
++    for (int32_t i = 0; i < NUM_OF_CONVERTERS; i++) {
++        if (myConverterData->myConverterArray[i] != nullptr) {
++            ucnv_incrementRefCount(myConverterData->myConverterArray[i]);
++        }
++    }
++
++    localClone->cnv.extraInfo = &localClone->mydata;
++    localClone->cnv.isExtraLocal = true;
++    return &localClone->cnv;
++}
+@@ -621 +665 @@
+-    nullptr,
++    _CompoundTextSafeClone,

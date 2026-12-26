@@ -21,6 +21,20 @@ namespace {
 constexpr qsizetype maxJson = 1 << 20;
 constexpr qsizetype maxLog = 32 << 10;
 QString id() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
+#ifndef TRAMAVELO_DESKTOP_NATIVE_MEDIA
+QString mediaTool(const QString &name) {
+    QStringList paths;
+    for (const QString &candidate : qEnvironmentVariable("PATH").split(QDir::listSeparator())) {
+        if (!candidate.isEmpty() && QDir::isAbsolutePath(candidate)) paths.append(candidate);
+    }
+#ifdef Q_OS_MACOS
+    // Apps launched from Finder do not inherit the user's shell profile.
+    paths << "/opt/homebrew/bin" << "/usr/local/bin";
+#endif
+    if (paths.empty()) return {};
+    return QStandardPaths::findExecutable(name, paths);
+}
+#endif
 std::filesystem::path nativePath(const QString &path) {
 #ifdef Q_OS_WIN
     return std::filesystem::path(path.toStdWString());
@@ -47,7 +61,7 @@ Workbench::Workbench(bool safeMode, QObject *parent) : QObject(parent), safeMode
         stdout_ += process_.readAllStandardOutput().left(maxJson - stdout_.size());
     });
     connect(&process_, &QProcess::readyReadStandardError, this, &Workbench::readProgress);
-    connect(&process_, &QProcess::started, this, [this] { if (canceled_) process_.kill(); });
+    connect(&process_, &QProcess::started, this, [this] { if (canceled_) cancel(); });
     connect(&process_, &QProcess::finished, this, [this](int code, QProcess::ExitStatus status) {
         finish(code == 0 && status == QProcess::NormalExit);
     });
@@ -60,7 +74,10 @@ Workbench::Workbench(bool safeMode, QObject *parent) : QObject(parent), safeMode
 }
 Workbench::~Workbench() {
     disconnect(&process_, nullptr, this, nullptr);
-    if (process_.state() != QProcess::NotRunning) { process_.kill(); process_.waitForFinished(1500); }
+    if (process_.state() != QProcess::NotRunning) {
+        cancel();
+        if (!process_.waitForFinished(1500)) { process_.kill(); process_.waitForFinished(1500); }
+    }
     cleanJob();
 }
 QString Workbench::projectName() const { return QFileInfo(project_).completeBaseName(); }
@@ -240,18 +257,29 @@ void Workbench::exportMp4(const QUrl &url) {
         fail(InvalidOutput);
         return;
     }
+#ifndef TRAMAVELO_DESKTOP_NATIVE_MEDIA
+    if (mediaTool("ffmpeg").isEmpty() || mediaTool("ffprobe").isEmpty()) {
+        fail(NeedsFfmpeg);
+        return;
+    }
+#endif
     if (!createScratch(QDir(parent).filePath(".tramavelo-export-XXXXXX"))) { fail(InvalidOutput); return; }
     destination_ = QDir(parent).filePath(info.fileName());
     staged_ = jobDir_->filePath("verified.mp4");
     progress_ = 0;
     progressTotal_ = frames();
     exported_ = QUrl{};
-    launch(Export, Exporting, project_, {"export", "--progress", "jsonl", "--output", staged_});
+    launch(Export, Exporting, project_, {"export", "--progress", "jsonl", "--output", staged_,
+                                         "--cancel-file", jobDir_->filePath("cancel-export")});
 }
 void Workbench::cancel() {
     if (playing()) { stopPreview(); return; }
     if (!busy()) return;
     canceled_ = true;
+    if (operation_ == Export && jobDir_) {
+        QFile marker(jobDir_->filePath("cancel-export"));
+        if (marker.open(QIODevice::WriteOnly)) return;
+    }
     process_.kill();
 }
 void Workbench::launch(Operation kind, State state, const QString &input, const QStringList &arguments) {
@@ -259,7 +287,11 @@ void Workbench::launch(Operation kind, State state, const QString &input, const 
     auto args = arguments;
     args.insert(1, input);
     args.prepend("timeline");
+#ifdef TRAMAVELO_DESKTOP_NATIVE_MEDIA
     args << "--media" << "native";
+#else
+    args << "--media" << "ffmpeg";
+#endif
     launchEngine(kind, QFileInfo(input).absolutePath(), args);
 }
 void Workbench::launchEngine(Operation kind, const QString &directory, const QStringList &arguments) {
@@ -275,6 +307,14 @@ void Workbench::launchEngine(Operation kind, const QString &directory, const QSt
 #endif
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     for (const auto *name : {"TMPDIR", "TEMP", "TMP"}) env.insert(name, jobDir_->path());
+#ifndef TRAMAVELO_DESKTOP_NATIVE_MEDIA
+    env.insert("TRAMAVELO_DESKTOP_MEDIA", "1");
+    env.remove("TRAMAVELO_DESKTOP_FFMPEG");
+    env.remove("TRAMAVELO_DESKTOP_FFPROBE");
+    const QString ffmpeg = mediaTool("ffmpeg"), ffprobe = mediaTool("ffprobe");
+    if (!ffmpeg.isEmpty()) env.insert("TRAMAVELO_DESKTOP_FFMPEG", ffmpeg);
+    if (!ffprobe.isEmpty()) env.insert("TRAMAVELO_DESKTOP_FFPROBE", ffprobe);
+#endif
     process_.setProcessEnvironment(env);
     process_.setWorkingDirectory(directory);
     process_.start(program, arguments);

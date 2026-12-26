@@ -46,7 +46,7 @@ class Workbench final : public QObject {
 
 public:
     enum State { Ready, Inspecting, Previewing, Editing, Exporting, Exported, Stopped,
-                 OperationFailed, InvalidProject, InvalidOutput, ProjectChanged, CopyFailed };
+                 OperationFailed, InvalidProject, InvalidOutput, ProjectChanged, CopyFailed, NeedsFfmpeg };
     Q_ENUM(State)
     explicit Workbench(bool safeMode, QObject *parent = nullptr);
     ~Workbench() override;

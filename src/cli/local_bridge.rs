@@ -8,9 +8,14 @@ use scope::Scope;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
-    fmt, fs,
+    fmt,
     io::{self, BufRead, Write},
-    path::{Path, PathBuf},
+    path::Path,
+};
+#[cfg(feature = "native-media")]
+use std::{
+    fs,
+    path::PathBuf,
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
         Arc,
@@ -47,6 +52,7 @@ impl Fault {
             "The session exceeded a local input or rendering limit.",
         )
     }
+    #[cfg(feature = "native-media")]
     fn exists() -> Self {
         Self::new(
             "output_exists",
@@ -90,11 +96,13 @@ enum SceneKind {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg(feature = "native-media")]
 struct JobArg {
     job: u64,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg(feature = "native-media")]
 struct ExportArg {
     job: u64,
     name: String,
@@ -112,6 +120,7 @@ fn arg<T: serde::de::DeserializeOwned>(v: Value) -> Result<T> {
     serde_json::from_value(v).map_err(|_| Fault::arguments())
 }
 
+#[cfg(feature = "native-media")]
 struct Work {
     id: u64,
     total: usize,
@@ -122,6 +131,7 @@ struct Work {
     status: &'static str,
     duration: Option<f64>,
 }
+#[cfg(feature = "native-media")]
 impl Work {
     fn poll(&mut self) {
         if self
@@ -152,6 +162,7 @@ impl Work {
             "error":if self.status=="failed" {Some(json!({"code":"render_failed","message":"The local render or MP4 verification did not complete."}))} else {None}})
     }
 }
+#[cfg(feature = "native-media")]
 impl Drop for Work {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Release);
@@ -162,10 +173,12 @@ impl Drop for Work {
     }
 }
 struct Session {
+    #[cfg(feature = "native-media")]
     work: Option<Work>, // Drop and join the worker before removing the private directory.
     scope: Scope,
     project: SessionProject,
     summary: Value,
+    #[cfg(feature = "native-media")]
     next: u64,
     revision: u64,
 }
@@ -185,15 +198,18 @@ impl Session {
             _ => error,
         })?;
         Ok(Self {
+            #[cfg(feature = "native-media")]
             work: None,
             scope,
             project,
             summary,
+            #[cfg(feature = "native-media")]
             next: 1,
             revision: 1,
         })
     }
     fn busy(&mut self) -> Result<()> {
+        #[cfg(feature = "native-media")]
         if let Some(work) = &mut self.work {
             work.poll();
             if work.thread.is_some() {
@@ -205,6 +221,7 @@ impl Session {
         }
         Ok(())
     }
+    #[cfg(feature = "native-media")]
     fn find(&mut self, id: u64) -> Result<&mut Work> {
         self.work
             .as_mut()
@@ -270,6 +287,7 @@ impl Session {
                 self.revision += 1;
                 Ok(json!({"revision":self.revision,"project":self.summary}))
             }
+            #[cfg(feature = "native-media")]
             "render_start" => {
                 let _: NoArgs = arg(call.arguments)?;
                 self.busy()?;
@@ -303,10 +321,12 @@ impl Session {
                     json!({"job":id,"state":"running","frames_total":total,"revision":self.revision}),
                 )
             }
+            #[cfg(feature = "native-media")]
             "render_status" => {
                 let JobArg { job } = arg(call.arguments)?;
                 Ok(self.find(job)?.info())
             }
+            #[cfg(feature = "native-media")]
             "render_cancel" => {
                 let JobArg { job } = arg(call.arguments)?;
                 let work = self.find(job)?;
@@ -317,6 +337,7 @@ impl Session {
                 }
                 Ok(work.info())
             }
+            #[cfg(feature = "native-media")]
             "export_mp4" => {
                 let ExportArg { job, name } = arg(call.arguments)?;
                 let work = self.find(job)?;
@@ -352,6 +373,7 @@ fn schema(properties: Value, required: &[&str]) -> Value {
 fn tools() -> Vec<Value> {
     let string = json!({"type":"string","minLength":1,"maxLength":384});
     let number = json!({"type":"integer","minimum":0,"maximum":1_000_000});
+    #[cfg(feature = "native-media")]
     let job = schema(json!({"job":{"type":"integer","minimum":1}}), &["job"]);
     let tool = |name: &str, description: &str, input: Value, read_only: bool| {
         json!({"name":name,"description":description,"inputSchema":input,
@@ -368,9 +390,13 @@ fn tools() -> Vec<Value> {
             schema(json!({"operation":{"const":"audio"},"file":string}), &["operation","file"]),
             schema(json!({"operation":{"const":"clear_audio"}}), &["operation"])
         ]}), false),
+        #[cfg(feature = "native-media")]
         tool("render_start", "Start a local timeline render and verified MP4 encode.", schema(empty(), &[]), false),
+        #[cfg(feature = "native-media")]
         tool("render_status", "Read local progress and verification state.", job.clone(), true),
+        #[cfg(feature = "native-media")]
         tool("render_cancel", "Cancel or report the current render state.", job, false),
+        #[cfg(feature = "native-media")]
         tool("export_mp4", "Save the verified MP4 under a new filename in the approved output directory.",
             schema(json!({"job":{"type":"integer","minimum":1},"name":string}), &["job","name"]), false),
     ]

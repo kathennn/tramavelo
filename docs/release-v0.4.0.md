@@ -1,14 +1,19 @@
-# Tramavelo v0.4.0
+# Tramavelo v0.4.0 Beta 1
 
-This release adds a local desktop workbench and a set of experimental CLI tools for assembling short videos. Start with the included sample: a 2D title, a 3D shot, a caption and an audio track. You can open it, move or split a shot, preview the result and export a verified MP4 without an AI account.
+The Rust CLI is the main Tramavelo distribution. The optional, unsigned desktop beta uses the same engine and adds a timeline editor. Start with the included 2D/3D sample, split or move a shot and preview the result without an AI account.
 
 ## Desktop
 
 - **Edit and preview in English or Spanish.** The app uses Qt Quick and the same Rust engine as the CLI. It offers frame stepping, a short silent preview, timeline editing, export progress and keyboard-editable project and export paths. It is a timeline editor, not a general-purpose 2D drawing or 3D modeling tool. [Desktop guide](desktop.md) · [App captures](media/desktop/wayland/)
-- **Export without a separate encoder.** The desktop uses the experimental native H.264/AAC path for its supported profile. For broader CLI MP4 input and output, FFmpeg and ffprobe remain the default. [Native media profile](native-media.md)
-- **Use local actions only when you turn them on.** The optional stdio bridge speaks MCP 2025-11-25 and exposes the v1 local project tools, with permission by session and an explicit review of proposed actions in the app. Edits are staged separately and source files stay unchanged. There is no listener, background sharing or automatic publication. Optional provider chat is separate. [Local bridge guide](local-bridge.md)
+- **Export MP4 with FFmpeg installed separately.** The beta ships no native H.264/AAC encoders, FFmpeg or ffprobe. Use a build with libx264, an AAC encoder and ffprobe. The app shows an [installation prompt](media/desktop/beta/ffmpeg-install-help.png) when the tools are missing. You do not need separate software to edit or preview the bundled PNG and WAV project. MP4 sources also need FFmpeg.
+- **Use local actions only when you turn them on.** The optional stdio bridge speaks MCP 2025-11-25 and exposes inspection, validation and timeline edits, with permission by session and an explicit review of proposed actions in the app. Edits are staged separately and source files stay unchanged. There is no listener, background sharing or automatic publication. The beta does not expose the MCP render/export tools. Optional provider chat is separate. [Local bridge guide](local-bridge.md)
 
-Candidates have been built as Linux x86-64 DEB and AppImage, Windows x86-64 NSIS, and macOS DMG for Apple Silicon and Intel. These are automated package checks, not a hardware or OS support promise. Public installers are not yet available. See the [package qualification guide](desktop.md) for what remains before distribution.
+### Before installing
+
+- The beta targets Linux x86-64 (.deb and AppImage), Windows x86-64 (NSIS), and macOS Apple Silicon and Intel (separate disk images). It is unsigned; Windows or macOS may warn or refuse to launch it. The macOS app is not notarized. Do not bypass system security or managed-device policies to run it.
+- Qt 6.12.1 has a [known font-loading issue](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt) that can close the app. This beta does not fix it. Save often and keep your original projects.
+- Automated installer checks do not cover a physical computer. The user's PC, physical Intel Wayland and a desktop FUSE mount are not qualified. Linux AppImage testing uses its extracted payload. See the [desktop guide](desktop.md) for testing and distribution notes.
+- All downloads should come from the official release and match the per-platform SHA-256 file. Checksums are not signatures. The release provides Qt source, the rebuilt Linux ICU source and patch, and the AppImage runtime source separately from the installers.
 
 ## CLI
 
@@ -21,6 +26,10 @@ Candidates have been built as Linux x86-64 DEB and AppImage, Windows x86-64 NSIS
 
 These project formats and media features are experimental. The CLI's default build does not require a GPU. Optional Vulkan visibility does not move shading or the timeline/export path to the GPU. Offline voices ship on supported little-endian Linux x86-64 and arm64 targets; other platforms can use prepared narration WAV files. The model-assisted alignment route has its own optional feature and local model requirements.
 
+## Install the CLI
+
+`cargo install tramavelo --locked` installs the current registry release, which is separate from this desktop beta. crates.io distributes a Rust source archive; Cargo builds it locally. The default feature set has no native H.264/AAC implementation, desktop Qt or Vulkan requirement. MP4 import and export can use FFmpeg/ffprobe installed separately; the experimental `native-media` feature is an opt-in local build, not a codec shipped with the desktop beta. Whether particular codec use or further distribution needs patent rights depends on the applicable terms and jurisdiction; the project's source license does not settle that question.
+
 ## Requirements and license
 
-Rust 1.89 remains the minimum for the CLI. The repository keeps the [Creator License](../LICENSE); bundled dependencies, font files and voice resources keep their own terms. See the [changelog](CHANGELOG.md). Version 0.4.0 is not yet on crates.io.
+Rust 1.89 remains the minimum for the CLI. The repository keeps the [Creator License](../LICENSE); bundled dependencies, font files and voice resources keep their own terms. See the [changelog](CHANGELOG.md). This beta announcement does not include a crates.io upload.

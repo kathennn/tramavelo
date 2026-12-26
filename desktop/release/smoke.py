@@ -102,13 +102,16 @@ def verify(folder, mode):
     if manifest['source_commit'] != os.environ['GITHUB_SHA']:
         raise RuntimeError('Wrong candidate commit')
     env = {k: v for k, v in os.environ.items() if not k.startswith(('QT_', 'QML', 'DYLD_', 'LD_LIBRARY_PATH'))}
+    requested = ('ffmpeg', 'ffprobe')
+    tools = {name: shutil.which(name) for name in requested}
+    if not all(tools.values()):
+        raise RuntimeError('The smoke runner requires external ffmpeg and ffprobe')
     if sys.platform == 'win32':
         system = Path(env['SYSTEMROOT'])
-        env['PATH'] = f'{system / "System32"};{system}'
-    elif sys.platform == 'darwin':
-        env['PATH'] = '/usr/bin:/bin:/usr/sbin:/sbin'
+        base = [str(system / 'System32'), str(system)]
     else:
-        env['PATH'] = '/usr/bin:/bin'
+        base = ['/usr/bin', '/bin', '/usr/sbin', '/sbin']
+    env['PATH'] = os.pathsep.join(list(dict.fromkeys([str(Path(p).parent) for p in tools.values()] + base)))
     with tempfile.TemporaryDirectory(prefix='tramavelo-release-smoke-') as root:
         work = Path(root)
         env['XDG_CONFIG_HOME'] = str(work / 'config')
@@ -118,18 +121,39 @@ def verify(folder, mode):
         with install(folder, work) as (gui, engine, resources):
             if not (resources / 'licenses/BUNDLED-COMPONENTS.txt').is_file():
                 raise RuntimeError('The third-party notice is missing from the installed candidate')
+            install_root = gui.parent.parent
+            if sys.platform.startswith('linux'):
+                install_root = resources.parent.parent
+            if any(p.name.lower() in {'ffmpeg', 'ffprobe', 'ffmpeg.exe', 'ffprobe.exe'}
+                   for p in install_root.rglob('*')):
+                raise RuntimeError('The beta installer unexpectedly includes a media tool')
             project = resources / 'example/project.json'
             if not sys.platform.startswith('linux'):
                 try:
                     launcher_check(gui, project, work, env)
                 finally:
                     print((work / 'gui.log').read_text(encoding='utf-8', errors='replace'), flush=True)
-            run(engine, 'timeline', 'export', project, '--output', work / 'verified.mp4', '--media', 'native',
+            run(engine, 'timeline', 'export', project, '--output', work / 'verified.mp4', '--media', 'ffmpeg',
                 env=env, timeout=100)
             run(sys.executable, TESTS / 'verify-smoke-media.py', work, timeout=20)
             if sys.platform == 'win32':
                 DESKTOP['windows_bridge_probe'](gui, work, env)
             if sys.platform.startswith('linux'):
+                libdir = install_root / 'lib'
+                for line in (resources / 'licenses/ICU-73.2-SHA256SUMS.txt').read_text(encoding='ascii').splitlines():
+                    sha, name = line.split('  ', 1)
+                    with (libdir / name).open('rb') as library:
+                        actual_hash = hashlib.file_digest(library, 'sha256').hexdigest()
+                    if actual_hash != sha:
+                        raise RuntimeError(f'Packaged ICU library does not match its rebuild: {name}')
+                loader = run('ldd', libdir / 'libQt6Core.so.6', env=env, capture_output=True, text=True,
+                             timeout=10).stdout
+                if 'not found' in loader:
+                    raise RuntimeError(f'Packaged QtCore has an unresolved dependency:\n{loader}')
+                for lib in ('icudata', 'icui18n', 'icuuc'):
+                    name = f'lib{lib}.so.73'
+                    if f'{name} => {libdir / name}' not in loader:
+                        raise RuntimeError(f'Packaged QtCore is not loading the companion {name}:\n{loader}')
                 # The independent Wayland test drives production GUI controls and checks its export.
                 run('bash', Path(__file__).with_name('smoke-wayland.sh'), gui, work / 'wayland', timeout=75)
                 # Check Qt's other public Linux platform path outside the SDK.
@@ -142,6 +166,11 @@ def verify(folder, mode):
                 run('xvfb-run', '--auto-servernum', '--server-args=-screen 0 1440x900x24',
                     'dbus-run-session', '--', 'bash', TESTS / 'linux-atspi-installed.sh', gui, x11,
                     env=env, timeout=75)
+                missing_env = {**env, 'TRAMAVELO_SMOKE_NO_FFMPEG': '1',
+                               'XDG_CONFIG_HOME': str(work / 'without-ffmpeg' / 'config')}
+                run('xvfb-run', '--auto-servernum', '--server-args=-screen 0 1440x900x24',
+                    'dbus-run-session', '--', 'bash', TESTS / 'linux-atspi-installed.sh', gui,
+                    work / 'without-ffmpeg', env=missing_env, timeout=75)
     print(f'Unsigned {mode} candidate verified for {manifest["source_commit"]}.')
 
 

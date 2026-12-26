@@ -40,6 +40,23 @@ fn progress(on: bool, stage: &str, done: usize, total: usize) {
     }
 }
 
+pub(super) fn media_command(name: &str) -> R<Command> {
+    if std::env::var_os("TRAMAVELO_DESKTOP_MEDIA").is_some() {
+        let key = if name == "ffmpeg" {
+            "TRAMAVELO_DESKTOP_FFMPEG"
+        } else {
+            "TRAMAVELO_DESKTOP_FFPROBE"
+        };
+        let bin = std::env::var_os(key)
+            .ok_or_else(|| system_error(name, io::ErrorKind::NotFound.into()))?;
+        if !Path::new(&bin).is_absolute() {
+            return Err(format!("desktop requires an absolute path for {name}").into());
+        }
+        return Ok(Command::new(bin));
+    }
+    Ok(Command::new(name))
+}
+
 fn system_error(bin: &str, e: io::Error) -> Box<dyn std::error::Error> {
     if e.kind() == io::ErrorKind::NotFound {
         format!("{bin} not found on PATH; install FFmpeg with ffprobe for MP4 export (PNG frames are unchanged)").into()
@@ -55,7 +72,7 @@ fn rate(s: &str) -> Option<f64> {
 }
 
 fn verify_mp4(path: &Path, width: usize, height: usize, fps: f32, count: usize) -> R<f64> {
-    let out = Command::new("ffprobe")
+    let out = media_command("ffprobe")?
         .args([
             "-v",
             "error",
@@ -100,7 +117,25 @@ fn verify_mp4(path: &Path, width: usize, height: usize, fps: f32, count: usize) 
     Ok(duration.unwrap())
 }
 
-fn encode(c: &mut Command, show: bool, total: usize) -> R<()> {
+fn encode(c: &mut Command, show: bool, total: usize, cancel: Option<&Path>) -> R<()> {
+    if let Some(marker) = cancel {
+        let mut child = c.spawn().map_err(|e| system_error("ffmpeg", e))?;
+        loop {
+            if marker.exists() {
+                let _ = child.kill();
+                child.wait()?;
+                return Err("timeline export cancelled".into());
+            }
+            if let Some(status) = child.try_wait()? {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("FFmpeg failed with {status}").into())
+                };
+            }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+    }
     if !show {
         let status = c.status().map_err(|e| system_error("ffmpeg", e))?;
         return if status.success() {
@@ -155,14 +190,14 @@ fn reject_alias(output: &Path, input: &Path) -> R<()> {
 }
 
 pub(super) fn run(root: &Path, o: &Opt<'_>) -> R<()> {
-    run_inner(root, o, true)
+    run_inner(root, o, true, None)
 }
 
-pub(super) fn run_silent(root: &Path, o: &Opt<'_>) -> R<()> {
-    run_inner(root, o, false)
+pub(super) fn run_silent(root: &Path, o: &Opt<'_>, cancel: Option<&Path>) -> R<()> {
+    run_inner(root, o, false, cancel)
 }
 
-fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
+fn run_inner(root: &Path, o: &Opt<'_>, report: bool, cancel: Option<&Path>) -> R<()> {
     let total_time = Instant::now();
     let json = o.json()?;
     let backend = MediaBackend::parse(o)?;
@@ -347,7 +382,7 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
                 (result.encode_ms, result.verify_ms, result.duration);
             return Ok(());
         }
-        let mut c = Command::new("ffmpeg");
+        let mut c = media_command("ffmpeg")?;
         // Only the known basename is an FFmpeg image-sequence pattern. User paths
         // with percent signs or spaces stay literal as the working directory.
         c.current_dir(&dir).args([
@@ -397,7 +432,7 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool) -> R<()> {
         .arg(&tmp);
         progress(show, "encode", 0, count);
         let started = Instant::now();
-        encode(&mut c, show, count)?;
+        encode(&mut c, show, count, cancel)?;
         encode_ms = ms(started);
         let check = Instant::now();
         duration = verify_mp4(&tmp, w, h, fps, count)?;

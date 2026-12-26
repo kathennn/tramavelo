@@ -13,12 +13,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 QT_VERSION = '6.12.1'
+BETA = 'beta.1'
+CODEC_CRATES = {'rff-codec-h264', 'rusty_aac', 'rusty_h264', 'rusty_h264-encoder', 'rusty_h264-decoder'}
 QTKEYCHAIN_REV = 'e86bc3cbb50b172be61ed857803a372412b6ad85'
 LINUX_TOOLING = (
     ('appimagetool', 'https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage',
      'ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0'),
-    ('runtime', 'https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64',
-     '2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d'),
 )
 
 
@@ -83,6 +83,8 @@ def inventory(destination, qt, qtkeychain, features, native_target):
             copied.append(f.relative_to(source).as_posix())
         crates.append({'name': p['name'], 'version': p['version'], 'source': p['source'],
                        'repository': p['repository'], 'declared_license': p['license'], 'license_files': copied})
+    if CODEC_CRATES.intersection(p['name'] for p in crates):
+        raise RuntimeError('The beta engine must not include native H.264/AAC crates')
     write_json(destination / 'rust-resolved-dependencies.json', {'target': native_target, 'features': features,
                'scope': 'Cargo dependency graph (includes build dependencies; not a list of every component linked).',
                'packages': crates})
@@ -94,16 +96,17 @@ def inventory(destination, qt, qtkeychain, features, native_target):
     shutil.copyfile(ROOT / 'examples/motion/OFL.txt', destination / 'Noto-Font-LICENSE.txt')
     shutil.copyfile(ROOT / 'LICENSE', destination / 'Tramavelo-LICENSE.txt')
     notices = ROOT / 'desktop/release/notices'
-    for filename in ('Qt-GPL-3.0-only.txt', 'Qt-LGPL-3.0-only.txt'):
+    for filename in ('Qt-GPL-3.0-only.txt', 'Qt-LGPL-3.0-only.txt', 'Qt-6.12.1-third-party-notices.zip'):
         shutil.copyfile(notices / filename, destination / filename)
     if native_target.endswith('-linux-gnu'):
+        shutil.copyfile(notices / 'ICU-73.2-LICENSE.txt', destination / 'ICU-73.2-LICENSE.txt')
         pico = ROOT / 'vendor/pico'
         shutil.copytree(pico / 'notices', destination / 'svox-pico')
         shutil.copyfile(pico / 'PROVENANCE.md', destination / 'svox-pico/PROVENANCE.md')
     shutil.copyfile(ROOT / 'desktop/release/BUNDLED-COMPONENTS.txt', destination / 'BUNDLED-COMPONENTS.txt')
 
 
-def linux_packages(out, stage, work, version):
+def linux_packages(out, stage, work, version, runtime_build):
     bundle = stage / 'opt/tramavelo'
     tools = work / 'appimage-tools'
     tools.mkdir()
@@ -119,8 +122,15 @@ def linux_packages(out, stage, work, version):
     appdir = work / 'Tramavelo.AppDir'
     appdir.mkdir()
     shutil.copytree(bundle, appdir / 'usr', symlinks=True)
-    shutil.copyfile(ROOT / 'desktop/release/notices/AppImage-runtime-LICENSE.txt',
-                    appdir / 'usr/share/tramavelo/licenses/AppImage-runtime-LICENSE.txt')
+    rt = runtime_build / 'result'
+    if not (rt / 'runtime-x86_64').is_file() or not (rt / 'Tramavelo-AppImage-runtime-source.tar.gz').is_file():
+        raise RuntimeError('A source-traceable AppImage runtime and its corresponding source are required')
+    for src, name in ((rt / 'Runtime-LICENSE.txt', 'AppImage-runtime-LICENSE.txt'),
+                      (rt / 'runtime-archive-hashes.txt', 'AppImage-runtime-hashes.txt'),
+                      (ROOT / 'docs/appimage-runtime.md', 'AppImage-rebuild.md')):
+        shutil.copyfile(src, appdir / 'usr/share/tramavelo/licenses' / name)
+    shutil.copyfile(rt / 'Tramavelo-AppImage-runtime-source.tar.gz',
+                    out / 'Tramavelo-AppImage-runtime-source.tar.gz')
     shutil.copyfile(ROOT / 'desktop/branding/tramavelo.desktop', appdir / 'tramavelo.desktop')
     shutil.copyfile(ROOT / 'docs/media/logo.png', appdir / 'tramavelo.png')
     (appdir / '.DirIcon').symlink_to('tramavelo.png')
@@ -128,15 +138,15 @@ def linux_packages(out, stage, work, version):
     launcher.write_text('#!/bin/sh\nset -eu\nappdir=${APPDIR:-$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd -P)}\n'
                         'exec "$appdir/usr/bin/TramaveloDesktop" "$@"\n', encoding='utf-8')
     launcher.chmod(0o755)
-    run(pinned['appimagetool'], '--appimage-extract-and-run', '--runtime-file', pinned['runtime'],
-        '--no-appstream', appdir, out / f'TramaveloDesktop-{version}-linux-x86_64.AppImage',
+    run(pinned['appimagetool'], '--appimage-extract-and-run', '--runtime-file', rt / 'runtime-x86_64',
+        '--no-appstream', appdir, out / f'TramaveloDesktop-{version}-{BETA}-linux-x86_64.AppImage',
         env={**os.environ, 'ARCH': 'x86_64'})
     debian = stage / 'DEBIAN'
     debian.mkdir()
     (debian / 'control').write_text(
-        f'Package: tramavelo-desktop\nVersion: {version}\nArchitecture: amd64\nSection: video\nPriority: optional\n'
+        f'Package: tramavelo-desktop\nVersion: {version}~{BETA}\nArchitecture: amd64\nSection: video\nPriority: optional\n'
         'Maintainer: Tramavelo <mechelinux26@gmail.com>\nHomepage: https://github.com/kathennn/tramavelo\n'
-        'Depends: libc6 (>= 2.39), libgl1, libegl1, libxkbcommon0, libxkbcommon-x11-0, libxcb-cursor0, '
+        'Depends: libc6 (>= 2.39), libgl1, libegl1, libopengl0, libxkbcommon0, libxkbcommon-x11-0, libxcb-cursor0, '
         'libxcb-xinerama0, libsecret-1-0, libfontconfig1, libwayland-client0, libwayland-cursor0\n'
         'Description: Local 2D and 3D timeline editor and renderer\n Uses Tramavelo’s Rust engine for local preview and verified MP4 exports.\n',
         encoding='utf-8')
@@ -151,7 +161,7 @@ def linux_packages(out, stage, work, version):
         target = stage / install_path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(original, target)
-    run('dpkg-deb', '--root-owner-group', '--build', stage, out / f'tramavelo-desktop_{version}_amd64.deb')
+    run('dpkg-deb', '--root-owner-group', '--build', stage, out / f'tramavelo-desktop_{version}-{BETA}_amd64.deb')
 
 
 def main():
@@ -159,6 +169,8 @@ def main():
     parser.add_argument('qtkeychain', type=Path)
     parser.add_argument('work', type=Path)
     parser.add_argument('--expected-sha', required=True)
+    parser.add_argument('--appimage-runtime', type=Path)
+    parser.add_argument('--icu-build', type=Path)
     args = parser.parse_args()
     key_source, work = args.qtkeychain.resolve(), args.work.resolve()
     sha = run('git', 'rev-parse', 'HEAD', cwd=ROOT, capture_output=True, encoding='utf-8').stdout.strip()
@@ -184,7 +196,7 @@ def main():
         raise RuntimeError(f'The Qt SDK must be {QT_VERSION}')
     native_target = {'linux': 'x86_64-unknown-linux-gnu', 'windows': 'x86_64-pc-windows-msvc',
                      'macos': 'aarch64-apple-darwin' if arch == 'arm64' else 'x86_64-apple-darwin'}[system]
-    features = 'native-media,local-bridge' + (',gpu' if not mac else '')
+    features = 'local-bridge' + (',gpu' if not mac else '')
     out, key_build, key_install, app_build, stage = (work / d for d in ('artifacts', 'key-build', 'keychain', 'app', 'stage'))
     out.mkdir(parents=True)
     run('cmake', '-S', key_source, '-B', key_build, '-DCMAKE_BUILD_TYPE=Release', f'-DCMAKE_PREFIX_PATH={qt.as_posix()}',
@@ -194,19 +206,63 @@ def main():
     run('cmake', '--install', key_build, '--config', 'Release')
     notices = work / 'licenses'
     inventory(notices, qt, key_source, features, native_target)
+    distro_args = []
+    if is_windows:
+        redist = Path(os.environ['TRAMAVELO_MSVC_REDIST_DIRECTORY']).resolve()
+        if redist.name != 'Microsoft.VC143.CRT' or redist.parent.name != 'x64':
+            raise RuntimeError('Expected the official Visual C++ x64 redistribution directory')
+        distro_args.append(f'-DTRAMAVELO_MSVC_REDIST_DIRECTORY={redist.as_posix()}')
     run('cmake', '-S', ROOT / 'desktop', '-B', app_build, '-DCMAKE_BUILD_TYPE=Release',
         f'-DCMAKE_PREFIX_PATH={qt.as_posix()};{key_install.as_posix()}',
         f'-DTRAMAVELO_KEYCHAIN_NOTICE={key_source.joinpath("COPYING").as_posix()}',
         f'-DTRAMAVELO_DISTRIBUTION_NOTICES={notices.as_posix()}', '-DTRAMAVELO_REQUIRE_KEYCHAIN=ON',
-        '-DTRAMAVELO_ENABLE_VULKAN=' + ('OFF' if mac else 'ON'), '-DBUILD_TESTING=OFF')
+        '-DTRAMAVELO_DESKTOP_NATIVE_MEDIA=OFF',
+        '-DTRAMAVELO_ENABLE_VULKAN=' + ('OFF' if mac else 'ON'), '-DBUILD_TESTING=OFF', *distro_args)
     run('cmake', '--build', app_build, '--config', 'Release', '--parallel', '3')
     run('cmake', '--install', app_build, '--config', 'Release', '--prefix', stage / 'opt/tramavelo' if linux else stage)
     if linux:
         payload = stage / 'opt/tramavelo'
+        if not args.icu_build:
+            raise RuntimeError('Linux beta requires the rebuilt Qt companion ICU')
+        icu_build = args.icu_build.resolve()
+        for lib in ('icudata', 'icui18n', 'icuuc'):
+            name = f'lib{lib}.so.73.2'
+            directory = payload / 'lib'
+            soname = directory / f'lib{lib}.so.73'
+            # Qt's deploy script may normalize ELF bytes. Keep the exact rebuilt
+            # companion binaries and let QtCore resolve its direct $ORIGIN deps.
+            (directory / name).unlink(missing_ok=True)
+            soname.unlink(missing_ok=True)
+            shutil.copy2(icu_build / 'install/lib' / name, directory / name)
+            soname.symlink_to(name)
+        icu_license = payload / 'share/tramavelo/licenses'
+        shutil.copyfile(icu_build / 'rebuilt-icu-library-hashes.txt', icu_license / 'ICU-73.2-SHA256SUMS.txt')
+        for folder in ('wayland-graphics-integration-server', 'wayland-shell-integration-server'):
+            dropped = payload / 'plugins' / folder
+            if dropped.is_dir():
+                shutil.rmtree(dropped)
+        # Treat GLVND as a system dependency, like EGL and the GL drivers,
+        # and do not redistribute the CI runner's distribution binary.
+        for glvnd in (payload / 'lib').glob('libOpenGL.so*'):
+            glvnd.unlink()
         for required in ('plugins/platforms/libqxcb.so', 'plugins/platforms/libqwayland.so',
                          'lib/libQt6WaylandClient.so.6'):
             if not (payload / required).is_file():
                 raise RuntimeError(f'The Linux GUI payload is missing {required}')
+    else:
+        if any(re.fullmatch(r'(?:lib)?icu(?:uc|data|i18n)[0-9.]*\.(?:dll|dylib)', f.name, re.I)
+               for f in stage.rglob('*')):
+            raise RuntimeError('Unexpected separately bundled ICU on a non-Linux target')
+        if is_windows:
+            vc_work = stage / 'share/tramavelo/licenses' / 'Microsoft-runtime-provenance.txt'
+            bdir = stage / 'bin'
+            crt_dlls = [p for p in sorted(redist.glob('*.dll')) if (bdir / p.name).is_file()]
+            if not crt_dlls or any(digest(p) != digest(bdir / p.name) for p in crt_dlls):
+                raise RuntimeError('Windows runtime DLLs must match the original REDIST files')
+            vc_work.write_text('Visual Studio 2022 x64 REDIST runtime\n'
+                               'https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution\n'
+                               f'Redistribution runtime version: {redist.parent.parent.name}\n' +
+                               ''.join(f'{digest(p)}  {p.name}\n' for p in crt_dlls), encoding='utf-8')
     inventory_path = out / f'inventory-{system}-{arch}.json'
     entries = []
     for f in sorted(stage.rglob('*')):
@@ -217,16 +273,20 @@ def main():
             entries.append(dict(path=name, sha256=digest(f), bytes=f.stat().st_size))
     write_json(inventory_path, {'version': version, 'source_commit': sha, 'system': system, 'arch': arch,
                'qt': QT_VERSION, 'qtkeychain_commit': QTKEYCHAIN_REV, 'rust_target': native_target,
-               'features': features, 'signed': False, 'notarized': False,
+               'features': features, 'channel': BETA, 'signed': False, 'notarized': False,
                'scope': 'staged application payload before installer wrapping', 'files': entries})
     if linux:
-        linux_packages(out, stage, work, version)
+        if not args.appimage_runtime:
+            raise RuntimeError('The Linux beta requires --appimage-runtime')
+        linux_packages(out, stage, work, version, args.appimage_runtime.resolve())
+        shutil.copyfile(icu_build / 'Tramavelo-Qt-ICU-source.tar.gz', out / 'Tramavelo-Qt-ICU-source.tar.gz')
+        run(sys.executable, ROOT / 'desktop/release/qt-source.py', out)
     else:
         suffix = 'dmg' if mac else 'exe'
         package_dir = work / 'cpack'
         run('cpack', '--config', app_build / 'CPackConfig.cmake', '-C', 'Release', '-B', package_dir)
         (package,) = package_dir.glob(f'*.{suffix}')
-        shutil.move(package, out / f'TramaveloDesktop-{version}-{system}-{arch}.{suffix}')
+        shutil.move(package, out / f'TramaveloDesktop-{version}-{BETA}-{system}-{arch}.{suffix}')
     (out / f'SHA256SUMS-{system}-{arch}.txt').write_text(
         ''.join(f'{digest(f)}  {f.name}\n' for f in sorted(out.iterdir()) if f.is_file()), encoding='ascii')
 

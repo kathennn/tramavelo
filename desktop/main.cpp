@@ -6,6 +6,7 @@
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QApplication>
+#include <QDir>
 #include <QIcon>
 #include <QLocale>
 #include <QQmlApplicationEngine>
@@ -42,6 +43,12 @@ int main(int argc, char *argv[]) {
     PathChooser pathChooser;
     LocalBridge localBridge(studio);
     QTranslator translator, qtTranslator, controlsTranslator;
+    const QDir appDir(QCoreApplication::applicationDirPath());
+#ifdef Q_OS_MACOS
+    const QString qtTranslations = appDir.absoluteFilePath("../Resources/translations");
+#else
+    const QString qtTranslations = appDir.absoluteFilePath("../translations");
+#endif
     QQmlApplicationEngine engine;
     auto translate = [&] {
         app.removeTranslator(&translator);
@@ -49,8 +56,8 @@ int main(int argc, char *argv[]) {
         app.removeTranslator(&controlsTranslator);
         QLocale::setDefault(QLocale(studio.language()));
         if (studio.language() == "es") {
-            if (qtTranslator.load(":/qt-i18n/qtbase_es.qm")) app.installTranslator(&qtTranslator);
-            if (controlsTranslator.load(":/qt-i18n/qtdeclarative_es.qm")) app.installTranslator(&controlsTranslator);
+            if (qtTranslator.load("qtbase_es.qm", qtTranslations)) app.installTranslator(&qtTranslator);
+            if (controlsTranslator.load("qtdeclarative_es.qm", qtTranslations)) app.installTranslator(&controlsTranslator);
             if (translator.load(":/i18n/tramavelo_es.qm")) app.installTranslator(&translator);
         }
         engine.retranslate();

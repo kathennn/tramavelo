@@ -4,9 +4,11 @@ use cap_std::{
     ambient_authority,
     fs::{Dir, File, OpenOptions},
 };
+#[cfg(feature = "native-media")]
+use std::io::Write;
 use std::{
     fs,
-    io::{self, Read, Write},
+    io::{self, Read},
     path::{Path, PathBuf},
 };
 use tempfile::TempDir;
@@ -154,7 +156,9 @@ fn open_file(dir: &Dir, path: &Path) -> Result<File> {
 
 pub(super) struct Scope {
     input: Dir,
+    #[cfg(feature = "native-media")]
     output: Dir,
+    #[cfg(feature = "native-media")]
     output_name: PathBuf,
     _work: TempDir,
     pub(super) root: PathBuf,
@@ -238,7 +242,9 @@ impl Scope {
         Ok((
             Self {
                 input,
+                #[cfg(feature = "native-media")]
                 output,
+                #[cfg(feature = "native-media")]
                 output_name,
                 _work: work,
                 root,
@@ -278,10 +284,12 @@ impl Scope {
         Ok(dest)
     }
 
+    #[cfg(feature = "native-media")]
     pub(super) fn work(&self) -> &Path {
         self._work.path()
     }
 
+    #[cfg(feature = "native-media")]
     pub(super) fn publish(&self, source: &Path, name: &str, suffix: &str) -> Result<PathBuf> {
         let dest = relative(name)?;
         if dest.components().count() != 1

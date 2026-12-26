@@ -16,7 +16,7 @@ default = []
 speech-alignment = ["dep:whisper-rs"]
 gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
 native-media = ["dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-format", "dep:rff-format-mp4", "dep:rusty_aac"]
-local-bridge = ["native-media", "dep:cap-std", "dep:cap-fs-ext", "dep:tempfile", "dep:libc"]
+local-bridge = ["dep:cap-std", "dep:cap-fs-ext", "dep:tempfile", "dep:libc"]
 
 [dependencies]
 gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }

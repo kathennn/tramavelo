@@ -1,5 +1,5 @@
 //! Temporary external media backend, separate from deterministic timeline composition.
-use super::{ensure, R};
+use super::{ensure, video, R};
 use serde_json::Value;
 use std::{
     fs::File,
@@ -14,7 +14,7 @@ fn checked(cmd: &mut Command, context: &str) -> R<()> {
 }
 
 fn probe(path: &Path, format: &str, args: &[&str]) -> R<Value> {
-    let mut cmd = Command::new("ffprobe");
+    let mut cmd = video::media_command("ffprobe")?;
     cmd.args(["-v", "error", "-protocol_whitelist", "file", "-f", format]);
     if format == "mov" {
         cmd.args(["-enable_drefs", "0", "-use_absolute_path", "0"]);
@@ -116,7 +116,7 @@ pub(super) fn decode(
     count: usize,
     frame_bytes: u64,
 ) -> R<()> {
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = video::media_command("ffmpeg")?;
     checked(
         cmd.args([
             "-nostdin",
@@ -173,35 +173,33 @@ pub(super) fn read_rgb(path: &Path, index: usize, frame_bytes: usize) -> R<Vec<u
 }
 
 pub(super) fn audio(path: &Path, frames: usize, fps: u32) -> R<()> {
-    let info = probe(
-        path,
-        "wav",
-        &[
-            "-select_streams",
-            "a:0",
-            "-show_entries",
-            "stream=codec_name,channels,sample_rate,time_base,duration_ts",
-        ],
-    )?;
-    let s = &info["streams"][0];
-    let samples = s["duration_ts"]
-        .as_i64()
-        .ok_or("WAV duration unavailable")?;
-    let hz: i64 = s["sample_rate"]
-        .as_str()
-        .ok_or("WAV sample rate unavailable")?
-        .parse()?;
+    let file = File::open(path)?;
+    let meta = file.metadata()?;
     ensure(
-        matches!(
-            s["codec_name"].as_str(),
-            Some("pcm_s16le" | "pcm_s24le" | "pcm_s32le")
-        ) && matches!(s["channels"].as_u64(), Some(1 | 2))
-            && matches!(hz, 44_100 | 48_000)
-            && rational(&s["time_base"]) == Some((1, hz)),
+        meta.is_file() && meta.len() <= 256 << 20,
+        "timeline requires a regular PCM WAV up to 256 MiB",
+    )?;
+    let mut reader = hound::WavReader::new(std::io::BufReader::new(file))?;
+    let spec = reader.spec();
+    let n = reader.duration();
+    ensure(
+        spec.sample_format == hound::SampleFormat::Int
+            && matches!(spec.bits_per_sample, 16 | 24 | 32)
+            && matches!(spec.channels, 1 | 2)
+            && matches!(spec.sample_rate, 44_100 | 48_000),
         "timeline audio must be mono/stereo PCM WAV at 44100/48000 Hz",
     )?;
-    ensure(samples > 0 && (i128::from(samples) * i128::from(fps) - frames as i128 * i128::from(hz)).abs() <= i128::from(fps),
-        "timeline audio duration must match the project within one PCM sample; supply a prepared mix")
+    ensure(
+        n > 0 && reader.len() == n * u32::from(spec.channels)
+            && (i128::from(n) * i128::from(fps) - frames as i128 * i128::from(spec.sample_rate)).abs() <= i128::from(fps),
+        "timeline audio duration must match the project within one PCM sample; supply a prepared mix",
+    )?;
+    reader.seek(n - 1)?;
+    let mut samples = reader.samples::<i32>();
+    for _ in 0..spec.channels {
+        samples.next().ok_or("truncated timeline WAV")??;
+    }
+    Ok(())
 }
 
 pub(super) fn verify_export(path: &Path, frames: usize, fps: u32, audio: bool) -> R<()> {
@@ -240,7 +238,7 @@ pub(super) fn verify_export(path: &Path, frames: usize, fps: u32, audio: bool) -
         )?;
     }
     checked(
-        Command::new("ffmpeg")
+        video::media_command("ffmpeg")?
             .args([
                 "-nostdin",
                 "-v",
