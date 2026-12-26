@@ -1,6 +1,6 @@
-# Tramavelo 0.4.0 and Desktop Beta 1
+# Tramavelo 0.4.0 stable CLI and engine
 
-Tramavelo 0.4.0 is the stable release of the Rust CLI and engine for production workflows, including CPU rendering, reproducible frame sequences and 2D motion graphics. It is the main Tramavelo distribution. **Beta 1 applies only to the optional, unsigned desktop app**, which uses the same engine and adds a timeline editor. Start with the desktop sample to split or move a shot and preview the result without an AI account.
+Tramavelo 0.4.0 is the stable release of the Rust CLI and engine for production workflows, including CPU rendering, reproducible frame sequences and 2D motion graphics. It is the main Tramavelo distribution. The crates.io publication is separate from the desktop download. **Beta 1 applies only to the optional, unsigned desktop app**, which uses the same engine and adds a timeline editor. Start with the desktop sample to split or move a shot and preview the result without an AI account.
 
 ## Desktop app (Beta 1)
 

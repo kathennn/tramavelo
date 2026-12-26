@@ -2,7 +2,10 @@
 
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-[Tramavelo 0.4.0 and Desktop Beta 1 notes](docs/release-v0.4.0.md) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
+- **Tramavelo CLI and engine:** [0.4.0 stable CLI notes](docs/release-v0.4.0.md#cli) · [Install from Cargo](#install-the-stable-cli). The latest published crate is [0.3.0](https://crates.io/crates/tramavelo/0.3.0); 0.4.0 is not on crates.io yet.
+- **Tramavelo Desktop:** [Download Desktop Beta 1](#download-desktop-beta-1). Only the optional desktop app is in beta.
+
+[Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
