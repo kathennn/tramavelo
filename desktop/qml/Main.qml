@@ -49,6 +49,7 @@ ApplicationWindow {
         case 9: return qsTr("Use a new .mp4 file in a writable local folder that supports hard links.")
         case 10: return qsTr("The project was changed in another editor. Reopen it before saving again.")
         case 11: return qsTr("Could not copy the example. Choose an empty writable folder.")
+        case 12: return qsTr("Install FFmpeg to export MP4.")
         default: return studio.hasProject ? qsTr("Preview · CPU") : qsTr("Local mode · No account needed")
         }
     }
@@ -213,7 +214,32 @@ ApplicationWindow {
             if (mode === 0) { app.selected = 0; studio.openProject(file) }
             else if (mode === 1) { app.selected = 0; studio.createProject(file) }
             else if (mode === 3) { if (chat.visible) app.localBridge.start(file) }
-            else { studio.exportMp4(file); if (studio.state === 4) renderDialog.open() }
+            else {
+                studio.exportMp4(file)
+                if (studio.state === 4) renderDialog.open()
+                else if (studio.state === 12) ffmpegDialog.open()
+            }
+        }
+    }
+    Dialog {
+        id: ffmpegDialog
+        objectName: "ffmpegDialog"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(500, app.width - 48)
+        modal: true
+        title: qsTr("FFmpeg is needed to export MP4")
+        contentItem: ColumnLayout {
+            spacing: 14
+            Copy {
+                Layout.fillWidth: true
+                text: qsTr("Install FFmpeg for your system, including ffprobe and H.264/AAC encoding support. Make sure ffmpeg and ffprobe are on PATH, then restart Tramavelo and try exporting again. Tramavelo will not install anything for you.")
+                wrapMode: Text.WordWrap
+            }
+            RowLayout {
+                Layout.alignment: Qt.AlignRight
+                Action { text: qsTr("FFmpeg downloads"); onClicked: Qt.openUrlExternally("https://ffmpeg.org/download.html") }
+                Action { text: qsTr("Close"); onClicked: ffmpegDialog.close() }
+            }
         }
     }
     Dialog {

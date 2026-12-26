@@ -1,0 +1,58 @@
+Tramavelo Desktop 0.4.0 Beta 1
+Third-party components, notices and source
+
+Tramavelo's own code is covered by the Tramavelo Creator License included with
+this app. Third-party components remain under their own terms. The Tramavelo
+license does not restrict rights granted by third-party licenses, including the
+right to modify or replace the LGPL components and to reverse engineer the
+application to debug those modifications under the LGPL.
+
+Qt 6.12.1 is loaded dynamically. Its LGPL v3 and GPL v3 texts are included.
+Qt-6.12.1-third-party-notices.zip carries the exact upstream notice and
+attribution files for the applicable Qt modules. The Qt SDK SPDX records
+include entries that may not ship on this platform. The release inventory is a
+separate list of the files staged for the installer.
+
+Qt source: the release supplies qt-everywhere-src-6.12.1.tar.xz, also available at
+https://download.qt.io/official_releases/qt/6.12/6.12.1/single/
+Qt license information and third-party notices:
+https://www.qt.io/development/open-source-lgpl-obligations
+https://doc.qt.io/qt-6.12/licenses-used-in-qt.html
+
+To replace Qt with a compatible build, install the desktop beta in a writable
+location or work on a copy of its unpacked files. On Linux, extract the AppImage
+with --appimage-extract or extract the DEB with dpkg-deb --extract. Replace the
+Qt shared libraries, corresponding plugins, QML files and translation catalogs
+under usr/ (AppImage) or opt/tramavelo/ (DEB). On macOS, use a writable copy of
+TramaveloDesktop.app and work in Contents/Frameworks, Contents/PlugIns and
+Contents/Resources. On Windows use the installation directory and keep DLLs and
+plugins in their original relative locations. Use the same platform, architecture
+and Qt ABI. The source includes the application link and deployment steps.
+
+The Linux bundles include ICU 73.2 built from upstream source with the merged
+Unicode fix for CVE-2026-137326 backported. See ICU-73.2-LICENSE.txt and
+ICU-73.2-SHA256SUMS.txt. The release supplies the original source, patch and
+build script in Tramavelo-Qt-ICU-source.tar.gz.
+https://github.com/unicode-org/icu/releases/tag/release-73-2
+https://github.com/unicode-org/icu/pull/4297
+
+The AppImage runtime is built from its pinned upstream revision and accompanied
+by the exact sources, patches and build instructions. Read AppImage-rebuild.md
+and AppImage-runtime-LICENSE.txt. The DEB does not include this runtime.
+https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
+
+QtKeychain 0.18.0 (BSD terms and license supplied) is built from:
+https://github.com/frankosterfeld/qtkeychain/tree/e86bc3cbb50b172be61ed857803a372412b6ad85
+The bundled Noto font uses the SIL Open Font License. Rust package metadata and
+license files are included under rust-license-files. If the crate archive omitted
+a license text, SOURCE.json records its upstream source. The Linux bundles
+also include SVOX Pico notices and provenance in svox-pico/PROVENANCE.md.
+The Windows installer includes unmodified Microsoft Visual C++ runtime files
+from the Visual Studio 2022 REDIST directory; see Microsoft-runtime-provenance.txt.
+It uses operating-system graphics libraries and does not ship the optional Qt
+Windows software OpenGL fallback. Qt Quick software mode remains available.
+FFmpeg and ffprobe are separate installs, never included in the desktop beta.
+
+The beta has no trusted release signature or macOS notarization. The macOS
+bundle is not signed with a Developer ID certificate. Do not disable your system
+security or bypass a managed-device security policy to run it.

@@ -1,6 +1,6 @@
 [package]
 name = "tramavelo"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.89"
 description = "CPU renderer for glTF scenes and 2D motion graphics"
@@ -9,14 +9,14 @@ repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
 categories = ["command-line-utilities", "rendering"]
 license-file = "LICENSE"
-include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/production/axiom-24/*.jpg"]
+include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/media/directed-narration/audition/*.wav", "!/docs/production/axiom-24/*.jpg"]
 
 [features]
 default = []
 speech-alignment = ["dep:whisper-rs"]
 gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
 native-media = ["dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-format", "dep:rff-format-mp4", "dep:rusty_aac"]
-local-bridge = ["native-media", "dep:cap-std", "dep:cap-fs-ext", "dep:tempfile", "dep:libc"]
+local-bridge = ["dep:cap-std", "dep:cap-fs-ext", "dep:tempfile", "dep:libc"]
 
 [dependencies]
 gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }

@@ -113,11 +113,11 @@ Dialog {
                 RowLayout {
                     visible: bridge.ready
                     Button { text: qsTr("Inspect project"); enabled: !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"project_inspect", arguments:{}}) }
-                    Button { text: qsTr("Start render"); enabled: !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"render_start", arguments:{}}) }
-                    Button { text: qsTr("Check render"); enabled: bridge.lastJob > 0 && !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"render_status", arguments:{job:bridge.lastJob}}) }
+                    Button { text: qsTr("Start render"); visible: bridge.mp4Available; enabled: !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"render_start", arguments:{}}) }
+                    Button { text: qsTr("Check render"); visible: bridge.mp4Available; enabled: bridge.lastJob > 0 && !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"render_status", arguments:{job:bridge.lastJob}}) }
                 }
                 RowLayout {
-                    visible: bridge.ready && bridge.lastJob > 0
+                    visible: bridge.ready && bridge.mp4Available && bridge.lastJob > 0
                     Button { text: qsTr("Cancel render"); enabled: !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"render_cancel", arguments:{job:bridge.lastJob}}) }
                     Button { text: qsTr("Export verified MP4"); enabled: !bridge.waiting; onClicked: localInput.text = JSON.stringify({name:"export_mp4", arguments:{job:bridge.lastJob, name:"review.mp4"}}) }
                 }

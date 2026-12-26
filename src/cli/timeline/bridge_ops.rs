@@ -1,5 +1,6 @@
 use super::*;
 use serde_json::Value;
+#[cfg(feature = "native-media")]
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 pub(in crate::cli) struct SessionProject(Spec);
@@ -138,7 +139,11 @@ impl SessionProject {
     }
 
     pub(in crate::cli) fn summary(&self, root: &Path) -> R<Value> {
-        let p = Project::compile(&self.0, root, MediaBackend::Native)?;
+        #[cfg(feature = "native-media")]
+        let backend = MediaBackend::Native;
+        #[cfg(not(feature = "native-media"))]
+        let backend = MediaBackend::Scoped;
+        let p = Project::compile(&self.0, root, backend)?;
         Ok(
             json!({"schema": self.0.schema, "width": p.width, "height":p.height,
             "fps":p.fps,"frames":p.total,"has_audio":p.audio.is_some(),"has_captions":p.captions.is_some(),
@@ -147,6 +152,7 @@ impl SessionProject {
         )
     }
 
+    #[cfg(feature = "native-media")]
     pub(in crate::cli) fn encode(
         &self,
         root: &Path,

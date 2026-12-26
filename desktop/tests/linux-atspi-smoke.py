@@ -65,6 +65,12 @@ def main():
     press('Export MP4…')
     enter_path(output / 'verified.mp4')
     press('Export video')
+    if '--no-ffmpeg' in sys.argv[2:]:
+        find('push button', 'FFmpeg downloads')
+        if (output / 'verified.mp4').exists():
+            raise RuntimeError('An MP4 was written without the external encoders')
+        print('Linux AT-SPI: local project opened without FFmpeg; export offered installation help.')
+        return
     find('progress bar', 'Render progress')
     find('label', 'Verified MP4 saved.')
     if not (output / 'verified.mp4').is_file():

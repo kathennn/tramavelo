@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Tramavelo Desktop
+Comment=Local 2D and 3D timeline editor and renderer
+Comment[es]=Editor y renderizador local de líneas de tiempo 2D y 3D
+Exec=tramavelo-desktop
+Icon=tramavelo
+Terminal=false
+Categories=AudioVideo;Video;Graphics;

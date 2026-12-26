@@ -6,7 +6,22 @@ on:
 permissions:
   contents: read
 jobs:
+  preflight:
+    if: github.repository == 'kathennn/tramavelo' && github.ref == 'refs/heads/release/v0.4.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Confirm access to the existing unpublished beta draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 desktop/release/stage-draft-assets.py --preflight
   stage:
+    needs: preflight
     if: github.repository == 'kathennn/tramavelo' && github.ref == 'refs/heads/release/v0.4.0'
     uses: ./.github/workflows/desktop-packaging.yml
     permissions:

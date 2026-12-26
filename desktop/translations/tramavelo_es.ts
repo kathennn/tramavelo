@@ -4,6 +4,22 @@
     <context>
         <name>Main</name>
         <message>
+            <source>Install FFmpeg to export MP4.</source>
+            <translation>Instala FFmpeg para exportar a MP4.</translation>
+        </message>
+        <message>
+            <source>FFmpeg is needed to export MP4</source>
+            <translation>Necesitas FFmpeg para exportar a MP4</translation>
+        </message>
+        <message>
+            <source>Install FFmpeg for your system, including ffprobe and H.264/AAC encoding support. Make sure ffmpeg and ffprobe are on PATH, then restart Tramavelo and try exporting again. Tramavelo will not install anything for you.</source>
+            <translation>Instala FFmpeg para tu sistema, con ffprobe y compatibilidad para codificar H.264 y AAC. Asegúrate de que ffmpeg y ffprobe estén en el PATH, reinicia Tramavelo y vuelve a exportar. Tramavelo no instalará nada por ti.</translation>
+        </message>
+        <message>
+            <source>FFmpeg downloads</source>
+            <translation>Descargas de FFmpeg</translation>
+        </message>
+        <message>
             <location filename="../qml/Main.qml" line="12" />
             <location filename="../qml/Main.qml" line="180" />
             <source>Tramavelo</source>

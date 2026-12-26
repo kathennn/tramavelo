@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(TramaveloDesktop VERSION 0.3.0 LANGUAGES CXX)
+project(TramaveloDesktop VERSION 0.4.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CTest)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 LinguistTools Network Widgets)
@@ -21,7 +21,13 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin")
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin")
 set(REPO "${CMAKE_CURRENT_SOURCE_DIR}/..")
 option(TRAMAVELO_ENABLE_VULKAN "Build the optional experimental Vulkan source-preview engine" OFF)
-set(rust_features "native-media,local-bridge")
+option(TRAMAVELO_DESKTOP_NATIVE_MEDIA "Enable the experimental native codecs in a local build" ON)
+set(rust_features "local-bridge")
+set(desktop_media_backend "ffmpeg")
+if(TRAMAVELO_DESKTOP_NATIVE_MEDIA)
+    string(APPEND rust_features ",native-media")
+    set(desktop_media_backend "native")
+endif()
 if(TRAMAVELO_ENABLE_VULKAN)
     string(APPEND rust_features ",gpu")
 endif()
@@ -42,6 +48,9 @@ else()
         VERBATIM)
 endif()
 qt_add_executable(TramaveloDesktop main.cpp Workbench.cpp Workbench.h Assistant.cpp Assistant.h PathChooser.cpp PathChooser.h LocalBridge.cpp LocalBridge.h)
+if(TRAMAVELO_DESKTOP_NATIVE_MEDIA)
+    target_compile_definitions(TramaveloDesktop PRIVATE TRAMAVELO_DESKTOP_NATIVE_MEDIA)
+endif()
 if(TARGET qt6keychain)
     target_link_libraries(TramaveloDesktop PRIVATE qt6keychain)
     target_compile_definitions(TramaveloDesktop PRIVATE TRAMAVELO_USE_KEYCHAIN)
@@ -53,6 +62,9 @@ if(BUILD_TESTING)
     target_link_libraries(TramaveloDesktop PRIVATE Qt6::Test)
     qt_add_executable(TramaveloAssistantTest tests/AssistantTest.cpp Assistant.cpp Assistant.h Workbench.cpp Workbench.h)
     target_include_directories(TramaveloAssistantTest PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    if(TRAMAVELO_DESKTOP_NATIVE_MEDIA)
+        target_compile_definitions(TramaveloAssistantTest PRIVATE TRAMAVELO_DESKTOP_NATIVE_MEDIA)
+    endif()
     target_link_libraries(TramaveloAssistantTest PRIVATE Qt6::Core Qt6::Network Qt6::Test)
     if(TARGET qt6keychain)
         target_link_libraries(TramaveloAssistantTest PRIVATE qt6keychain)
@@ -70,7 +82,9 @@ elseif(APPLE)
     set_source_files_properties(branding/Tramavelo.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     target_sources(TramaveloDesktop PRIVATE branding/Tramavelo.icns)
     set_target_properties(TramaveloDesktop PROPERTIES MACOSX_BUNDLE_ICON_FILE Tramavelo.icns
-        MACOSX_BUNDLE_BUNDLE_NAME "Tramavelo Desktop")
+        MACOSX_BUNDLE_BUNDLE_NAME "Tramavelo Desktop"
+        MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION}"
+        MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}")
 endif()
 set_source_files_properties("${REPO}/docs/media/logo.png" PROPERTIES QT_RESOURCE_ALIAS "logo.png")
 qt_add_qml_module(TramaveloDesktop URI Tramavelo.Desktop VERSION 1.0
@@ -80,13 +94,30 @@ qt_add_translations(TramaveloDesktop TS_FILES translations/tramavelo_es.ts
     RESOURCE_PREFIX /i18n)
 target_link_libraries(TramaveloDesktop PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Widgets)
 cmake_path(SET sdk_translations NORMALIZE "${Qt6_DIR}/../../../translations")
-qt_add_resources(TramaveloDesktop qt_spanish PREFIX /qt-i18n BASE "${sdk_translations}"
-    FILES "${sdk_translations}/qtbase_es.qm" "${sdk_translations}/qtdeclarative_es.qm")
+set(qt_translation_files "${sdk_translations}/qtbase_es.qm" "${sdk_translations}/qtdeclarative_es.qm")
+# Keep Qt's compiled translations separate so they can be replaced with a
+# recipient's compatible rebuild. Tramavelo's own translations are embedded.
+if(APPLE)
+    set(qt_translation_rel "TramaveloDesktop.app/Contents/Resources/translations")
+    set(qt_translation_build "$<TARGET_FILE_DIR:TramaveloDesktop>/../Resources/translations")
+else()
+    set(qt_translation_rel "translations")
+    set(qt_translation_build "$<TARGET_FILE_DIR:TramaveloDesktop>/../translations")
+endif()
+add_custom_command(TARGET TramaveloDesktop POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${qt_translation_build}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different ${qt_translation_files} "${qt_translation_build}"
+    VERBATIM)
+install(FILES ${qt_translation_files} DESTINATION "${qt_translation_rel}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(TramaveloDesktop PRIVATE Qt6::WaylandClient)
+    set(tramavelo_wayland_plugins Qt6::QWaylandIntegrationPlugin)
+    if(TARGET Qt6::QWaylandEglPlatformIntegrationPlugin)
+        list(APPEND tramavelo_wayland_plugins Qt6::QWaylandEglPlatformIntegrationPlugin)
+    endif()
     qt_import_plugins(TramaveloDesktop EXCLUDE_BY_TYPE qmltooling
-        INCLUDE Qt6::QWaylandIntegrationPlugin Qt6::QWaylandEglPlatformIntegrationPlugin
-        Qt6::QWaylandXdgShellIntegrationPlugin Qt6::QWaylandEglClientBufferPlugin)
+        INCLUDE ${tramavelo_wayland_plugins}
+                Qt6::QWaylandXdgShellIntegrationPlugin Qt6::QWaylandEglClientBufferPlugin)
 endif()
 if(APPLE)
     set(engine_rel "TramaveloDesktop.app/Contents/MacOS")
@@ -104,7 +135,7 @@ else()
 endif()
 add_custom_command(OUTPUT "${CMAKE_BINARY_DIR}/desktop-data.stamp"
     COMMAND "${CMAKE_COMMAND}" -E make_directory "$<IF:$<BOOL:${APPLE}>,${CMAKE_BINARY_DIR}/bin/${engine_rel},${CMAKE_BINARY_DIR}/bin>"
-    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/examples/build_sample.py" "${rust_binary}" "${REPO}" "${example_root}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/examples/build_sample.py" "${rust_binary}" "${REPO}" "${example_root}" "${desktop_media_backend}"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${rust_binary}" "${engine_development}"
     COMMAND "${CMAKE_COMMAND}" -E touch "${CMAKE_BINARY_DIR}/desktop-data.stamp"
     DEPENDS "${rust_binary}" examples/build_sample.py "${REPO}/examples/cinematic/stage.json" "${REPO}/examples/motion/NotoSansDisplay-Bold.ttf"
@@ -119,16 +150,39 @@ set(TRAMAVELO_KEYCHAIN_NOTICE "" CACHE FILEPATH "QtKeychain license file for dis
 if(TRAMAVELO_KEYCHAIN_NOTICE)
     install(FILES "${TRAMAVELO_KEYCHAIN_NOTICE}" DESTINATION "${data_rel}/licenses" RENAME QtKeychain.txt)
 endif()
+set(TRAMAVELO_DISTRIBUTION_NOTICES "" CACHE PATH "Additional notices and inventory for distribution candidates")
+if(TRAMAVELO_DISTRIBUTION_NOTICES)
+    install(DIRECTORY "${TRAMAVELO_DISTRIBUTION_NOTICES}/" DESTINATION "${data_rel}/licenses")
+endif()
 if(UNIX AND NOT APPLE)
     set_target_properties(TramaveloDesktop PROPERTIES INSTALL_RPATH "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
 endif()
 # Only our two interface languages. The English Qt strings are built in.
-qt_generate_deploy_qml_app_script(TARGET TramaveloDesktop OUTPUT_SCRIPT deploy_script NO_TRANSLATIONS)
+set(qt_deploy_options NO_TRANSLATIONS)
+if(WIN32 AND TRAMAVELO_MSVC_REDIST_DIRECTORY)
+    # The beta uses Windows system graphics or Qt Quick's separate software
+    # scene graph, not Qt's optional external Mesa OpenGL rasterizer.
+    list(APPEND qt_deploy_options NO_COMPILER_RUNTIME DEPLOY_TOOL_OPTIONS --no-opengl-sw)
+    foreach(dll msvcp140.dll msvcp140_1.dll msvcp140_2.dll msvcp140_atomic_wait.dll
+                msvcp140_codecvt_ids.dll vcruntime140.dll vcruntime140_1.dll concrt140.dll)
+        install(FILES "${TRAMAVELO_MSVC_REDIST_DIRECTORY}/${dll}" DESTINATION "${CMAKE_INSTALL_BINDIR}")
+    endforeach()
+endif()
+qt_generate_deploy_qml_app_script(TARGET TramaveloDesktop OUTPUT_SCRIPT deploy_script ${qt_deploy_options})
 install(SCRIPT "${deploy_script}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # Qt 6.8's Linux deploy scan emits the Wayland platform plugin, but not
-    # the shell plugin it opens dynamically at startup. Preserve their plugin
-    # subdirectories so Qt can find them in the packaged application.
+    # Wayland platform and shell plugins are loaded dynamically. The generic
+    # Qt deploy step on 6.12 can omit the platform plugin, so pin the needed
+    # targets explicitly, independent of the configure host's Qt platform.
+    foreach(plugin IN LISTS tramavelo_wayland_plugins)
+        install(FILES "$<TARGET_FILE:${plugin}>" DESTINATION plugins/platforms)
+    endforeach()
+    if(Qt6_VERSION VERSION_GREATER_EQUAL 6.12)
+        # Qt 6.12's single platform plugin requires the Wayland client library.
+        install(FILES "$<TARGET_FILE:Qt6::WaylandClient>"
+            DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            RENAME "$<TARGET_SONAME_FILE_NAME:Qt6::WaylandClient>")
+    endif()
     install(FILES "$<TARGET_FILE:Qt6::QWaylandXdgShellIntegrationPlugin>"
         DESTINATION plugins/wayland-shell-integration)
     install(FILES "$<TARGET_FILE:Qt6::QWaylandEglClientBufferPlugin>"
@@ -136,6 +190,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 set(CPACK_PACKAGE_NAME TramaveloDesktop)
 set(CPACK_PACKAGE_VENDOR Tramavelo)
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 if(APPLE)
     set(CPACK_GENERATOR DragNDrop)
 elseif(WIN32)

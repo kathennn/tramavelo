@@ -1,0 +1,13 @@
+name: Desktop release candidates
+on:
+  push:
+    branches: ['release/v0.4.0']
+    paths-ignore:
+      - '.github/workflows/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/desktop-packaging.yml
+    with:
+      stage: false

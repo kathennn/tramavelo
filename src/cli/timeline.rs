@@ -65,7 +65,10 @@ pub(super) fn run(args: &[String]) -> R<()> {
         "preview-range" => (&["output", "start", "count", "step", "media"], &[]),
         "draft" => (super::draft::OPTIONS, &[]),
         "render" => (&["output", "media", "threads"], &[]),
-        "export" => (&["output", "media", "threads", "progress"], &[]),
+        "export" => (
+            &["output", "media", "threads", "progress", "cancel-file"],
+            &[],
+        ),
         "trim" => (
             &["output", "clip", "start", "count", "media"],
             &["drop-audio"],
@@ -76,17 +79,15 @@ pub(super) fn run(args: &[String]) -> R<()> {
     };
     let opt = Opt::parse(&args[2..], names, switches)?;
     let backend = MediaBackend::parse(&opt)?;
-    // Draft accepts its own backend-independent progress option. The native
-    // encoding callback below applies only to timeline export.
+    // Draft accepts its own backend-independent progress option. Export emits
+    // frame progress for either the native encoder or the PNG staging pass.
     let progress = match (action, opt.get("progress")) {
-        ("export", Some("jsonl")) if backend.name() == "native" => true,
+        ("export", Some("jsonl")) => true,
         ("export", Some(_)) => {
-            return Err("timeline export progress requires --media native --progress jsonl".into())
+            return Err("timeline export progress requires --progress jsonl".into())
         }
         _ => false,
     };
-    #[cfg(not(feature = "native-media"))]
-    let _ = progress;
     let threads = opt.val("threads", 1usize)?;
     ensure(
         (1..=4).contains(&threads),
@@ -243,6 +244,14 @@ pub(super) fn run(args: &[String]) -> R<()> {
         }
         "export" => {
             let out = output(&opt, "mp4")?;
+            let cancel = opt.get("cancel-file").map(Path::new);
+            let check_cancelled = || {
+                ensure(
+                    !cancel.is_some_and(Path::exists),
+                    "timeline export cancelled",
+                )
+            };
+            check_cancelled()?;
             ensure(
                 !sequence::exists(out)?,
                 "timeline export output already exists; choose a new file",
@@ -256,7 +265,10 @@ pub(super) fn run(args: &[String]) -> R<()> {
                         tmp,
                         project.media_settings(),
                         project.audio.as_deref(),
-                        |i| renderer.rgb(i),
+                        |i| {
+                            check_cancelled()?;
+                            renderer.rgb(i)
+                        },
                         |done| {
                             if progress {
                                 eprintln!(
@@ -266,6 +278,7 @@ pub(super) fn run(args: &[String]) -> R<()> {
                             }
                         },
                     )?;
+                    check_cancelled()?;
                     Ok(())
                 })?;
                 println!(
@@ -275,7 +288,16 @@ pub(super) fn run(args: &[String]) -> R<()> {
                 return Ok(());
             }
             let frames = scratch.0.join("frames");
-            renderer.save_all(&frames, threads)?;
+            renderer.save_all_with_progress(&frames, threads, |done| {
+                check_cancelled()?;
+                if progress {
+                    eprintln!(
+                        "{}",
+                        json!({"event":"encode","frames":done,"total":project.total})
+                    );
+                }
+                Ok(())
+            })?;
             let staged = scratch.0.join("staged.mp4");
             let fps = spec.fps.to_string();
             let count = project.total.to_string();
@@ -299,10 +321,13 @@ pub(super) fn run(args: &[String]) -> R<()> {
                     ),
                 );
             }
-            video::run_silent(&frames, &Opt { flags })?;
+            check_cancelled()?;
+            video::run_silent(&frames, &Opt { flags }, cancel)?;
             media::verify_export(&staged, project.total, spec.fps, project.audio.is_some())?;
+            check_cancelled()?;
             atomic(out, false, |tmp| {
                 fs::copy(&staged, tmp)?;
+                check_cancelled()?;
                 Ok(())
             })?;
             println!("Exported verified timeline to {}", out.display());
@@ -668,6 +693,10 @@ impl<'a> Project<'a> {
                         MediaBackend::Ffmpeg => {
                             media::video_frames(&path, s.width, s.height, s.fps)
                         }
+                        #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+                        MediaBackend::Scoped => Err(
+                            "this local bridge build accepts PNG pictures, not MP4 sources".into(),
+                        ),
                         #[cfg(feature = "native-media")]
                         MediaBackend::Native => {
                             super::native_media::inspect_clip(&path, s.width, s.height, s.fps)
@@ -740,6 +769,8 @@ impl<'a> Project<'a> {
                 let p = asset(root, p, false)?;
                 match backend {
                     MediaBackend::Ffmpeg => media::audio(&p, total, s.fps)?,
+                    #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+                    MediaBackend::Scoped => media::audio(&p, total, s.fps)?,
                     #[cfg(feature = "native-media")]
                     MediaBackend::Native => super::native_media::inspect_audio(
                         &p,
@@ -823,6 +854,12 @@ impl<'a> Project<'a> {
             let out = scratch.join(format!("clip-{i}.rgb"));
             match self.backend {
                 MediaBackend::Ffmpeg => media::decode(path, &out, start, end - start, size)?,
+                #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+                MediaBackend::Scoped => {
+                    return Err(
+                        "external media decoding is not available in this local bridge".into(),
+                    )
+                }
                 #[cfg(feature = "native-media")]
                 MediaBackend::Native => super::native_media::decode_clip(
                     path,
@@ -1052,6 +1089,14 @@ impl Renderer<'_, '_> {
         })
     }
     fn save_all(&self, out: &Path, requested_threads: usize) -> R<()> {
+        self.save_all_with_progress(out, requested_threads, |_| Ok(()))
+    }
+    fn save_all_with_progress(
+        &self,
+        out: &Path,
+        requested_threads: usize,
+        progress: impl Fn(usize) -> R<()>,
+    ) -> R<()> {
         // A transition, shot transform and PNG codec can each hold a full frame.
         // Cap the estimated concurrent frame-buffer budget at 96 MiB. One
         // worker remains available at any supported resolution.
@@ -1077,13 +1122,15 @@ impl Renderer<'_, '_> {
                         })
                         .collect()
                 });
-                for result in results {
+                for (i, result) in results.into_iter().enumerate() {
                     result?;
+                    progress(first + i + 1)?;
                 }
             }
         } else {
             for i in 0..self.project.total {
                 self.save(&sequence::frame_path(out, i), i)?;
+                progress(i + 1)?;
             }
         }
         Ok(())

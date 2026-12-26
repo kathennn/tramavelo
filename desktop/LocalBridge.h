@@ -15,6 +15,7 @@ class LocalBridge final : public QObject {
     Q_PROPERTY(bool projectAvailable READ projectAvailable NOTIFY changed)
     Q_PROPERTY(bool active READ active NOTIFY changed)
     Q_PROPERTY(bool ready READ ready NOTIFY changed)
+    Q_PROPERTY(bool mp4Available READ mp4Available CONSTANT)
     Q_PROPERTY(bool waiting READ waiting NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
     Q_PROPERTY(QString response READ response NOTIFY changed)
@@ -26,6 +27,13 @@ public:
     bool projectAvailable() const;
     bool active() const { return process_.state() != QProcess::NotRunning; }
     bool ready() const { return ready_; }
+    bool mp4Available() const {
+#ifdef TRAMAVELO_DESKTOP_NATIVE_MEDIA
+        return true;
+#else
+        return false;
+#endif
+    }
     bool waiting() const { return pending_ != 0 || stopping_; }
     QString status() const { return status_; }
     QString startupDiagnostic() const { return startupDiagnostic_; }

@@ -5,9 +5,9 @@ use std::{
     io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    thread,
-    time::Duration,
 };
+#[cfg(feature = "native-media")]
+use std::{thread, time::Duration};
 
 const BIN: &str = env!("CARGO_BIN_EXE_tramavelo");
 struct Client {
@@ -167,6 +167,7 @@ impl Fixture {
         client
     }
 }
+#[cfg(feature = "native-media")]
 fn wait(c: &mut Client, job: u64) -> Value {
     for _ in 0..200 {
         let status = c.tool("render_status", json!({"job":job}));
@@ -182,6 +183,7 @@ fn wait(c: &mut Client, job: u64) -> Value {
 }
 
 #[test]
+#[cfg(feature = "native-media")]
 fn offline_client_edits_and_exports_without_changing_source_or_replacing_output() {
     let f = Fixture::new();
     let original = fs::read(f.input.join("project.json")).unwrap();
@@ -268,6 +270,7 @@ fn offline_client_edits_and_exports_without_changing_source_or_replacing_output(
 }
 
 #[test]
+#[cfg(feature = "native-media")]
 fn cancellation_keeps_the_previous_output_and_the_process_can_be_revoked() {
     let f = Fixture::new();
     f.project(700);
@@ -362,6 +365,7 @@ fn rejects_unscoped_files_and_never_offers_shell_or_writable_input() {
 
 #[cfg(unix)]
 #[test]
+#[cfg(feature = "native-media")]
 fn a_replaced_output_folder_requires_new_approval() {
     let f = Fixture::new();
     let mut c = f.connect();
@@ -381,6 +385,7 @@ fn a_replaced_output_folder_requires_new_approval() {
 
 #[cfg(unix)]
 #[test]
+#[cfg(feature = "native-media")]
 fn compiler_and_assets_use_the_same_canonical_private_root() {
     let f = Fixture::new();
     let temp = f.output.with_file_name("private tmp");
@@ -401,4 +406,49 @@ fn compiler_and_assets_use_the_same_canonical_private_root() {
     );
     c.finish();
     assert_eq!(fs::read_dir(&temp).unwrap().count(), 0);
+}
+
+#[test]
+#[cfg(not(feature = "native-media"))]
+fn codec_free_bridge_keeps_local_edits_but_never_offers_mp4_tools() {
+    let fixture = Fixture::new();
+    let original = fs::read(fixture.input.join("project.json")).unwrap();
+    let mut client = fixture.connect();
+    let catalog = client.req("tools/list", json!({}));
+    let names: Vec<_> = catalog["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(
+        names,
+        ["project_inspect", "scene_validate", "timeline_edit"]
+    );
+    let project = client.tool("project_inspect", json!({}));
+    assert_eq!(project["project"]["frames"], 12);
+    let edit = client.tool("timeline_edit", json!({"operation":"move","clip":0,"to":1}));
+    assert_eq!(edit["revision"], 2);
+    let with_audio = client.tool(
+        "timeline_edit",
+        json!({"operation":"audio","file":"tone.wav"}),
+    );
+    assert_eq!(with_audio["revision"], 3);
+    assert_eq!(with_audio["project"]["has_audio"], true);
+    for name in [
+        "render_start",
+        "render_status",
+        "render_cancel",
+        "export_mp4",
+    ] {
+        assert_eq!(
+            client.tool(name, json!({}))["error"]["code"],
+            "unknown_tool"
+        );
+    }
+    assert_eq!(
+        fs::read(fixture.input.join("project.json")).unwrap(),
+        original
+    );
+    assert!(fs::read_dir(fixture.output).unwrap().next().is_none());
 }

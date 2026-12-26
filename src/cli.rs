@@ -27,7 +27,7 @@ use std::{
 use tramavelo::{compatibility::Report, render, Asset, Pose, Projection};
 type R<T> = Result<T, Box<dyn Error>>;
 type WorkerResult<T> = std::result::Result<T, String>;
-const HELP: &str = "Tramavelo, a GLB and experimental 2D motion graphics renderer
+const HELP: &str = "Tramavelo, a CPU renderer for GLB scenes and 2D motion graphics
 
 Commands:
   inspect SCENE.glb [--format json]
@@ -36,21 +36,21 @@ Commands:
   render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
   draft SCENE.glb --project-frames N --output NEW_DIR [--size WxH] [--fps N]
   bench SCENE.glb [--frames 0..=23] [--warmup 2] [--repeat 3]
-  motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (experimental 2D)
+  motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (2D motion graphics)
   motion SCENE.json --check [--format json]
   motion draft SCENE.json --output NEW_DIR [--size WxH] [--fps N]
   motion SCENE.json --raw-rgb [--threads N] [--format json] (pixels on stdout; report on stderr)
-  scene check|build PROJECT.json (experimental built-in 3D)
-  scene shot check|build SHOT.json --catalog CATALOG.json (experimental reusable cast)
-  scene sequence inspect|expand|preview|render PROJECT.json (experimental camera and light cues)
-  templates list|check|import|create (experimental)
-  presets list|expand (experimental)
-  queue init|add|list|move|cancel|retry|run|report (experimental)
-  captions import|align|font-license (experimental)
-  voices list|render|pack|license (experimental, Linux)
-  audio music PROJECT.json --output NEW_BED.wav [--format json] (experimental)
-  audio mix PROJECT.json --output NEW_MIX.wav [--format json] (experimental)
-  timeline inspect|preview|draft|render|export|trim|split|move PROJECT.json (experimental)
+  scene check|build PROJECT.json (built-in 3D authoring)
+  scene shot check|build SHOT.json --catalog CATALOG.json (project-local GLB cast)
+  scene sequence inspect|expand|preview|render PROJECT.json (camera and light cues)
+  templates list|check|import|create
+  presets list|expand
+  queue init|add|list|move|cancel|retry|run|report
+  captions import|align|font-license (model-assisted alignment is optional)
+  voices list|render|pack|license (Linux x86-64 and arm64)
+  audio music PROJECT.json --output NEW_BED.wav [--format json]
+  audio mix PROJECT.json --output NEW_MIX.wav [--format json]
+  timeline inspect|preview|draft|render|export|trim|split|move PROJECT.json (project format may change between versions)
   video FRAME_DIR --output clip.mp4 [--manifest] [--fps N] [--start N] [--count N]
         [--size WxH] [--codec h264] [--progress jsonl] [--media ffmpeg|native]
 
@@ -61,7 +61,7 @@ Render/bench options:
   --size 720x1280 | --fps 24 | --quality preview|balanced|max|custom
   --lighting manifest.json | --reference-settings exact.json --lut display.lut
   --coverage-samples 4|9|25 | --shadows 0..4 | --backend auto|reference|avx2|avx512|neon
-  --device cpu|gpu (default cpu; gpu needs a build with --features gpu)
+  --device cpu|gpu (default cpu; experimental Vulkan needs --features gpu)
   --gpu-software (Vulkan CPU adapter for testing, not GPU acceleration)
   --exposure FACTOR (default 1.15, or 1.0 with --reference-settings)
   --threads auto|N | --jobs N | --timeline sample-times.json
@@ -76,7 +76,8 @@ Without --lighting, the renderer uses supported glTF punctual lights plus its
 ambient term. A backend request may use the scalar shading fallback for an
 unsupported material/light combination. The render defaults to reference.
 Use --backend auto to select a supported accelerator at runtime.
-Video output uses a separate, optional FFmpeg installation with ffprobe.
+Video output uses separate FFmpeg and ffprobe by default. The experimental
+native media backend requires a local build with --features native-media.
 ";
 
 pub fn is_command(a: &[String]) -> bool {
@@ -158,6 +159,8 @@ impl<'a> Opt<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MediaBackend {
     Ffmpeg,
+    #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+    Scoped,
     #[cfg(feature = "native-media")]
     Native,
 }
@@ -179,6 +182,8 @@ impl MediaBackend {
     fn name(self) -> &'static str {
         match self {
             Self::Ffmpeg => "ffmpeg",
+            #[cfg(all(feature = "local-bridge", not(feature = "native-media")))]
+            Self::Scoped => "scoped",
             #[cfg(feature = "native-media")]
             Self::Native => "native",
         }

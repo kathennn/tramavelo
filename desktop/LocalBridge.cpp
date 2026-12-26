@@ -11,8 +11,11 @@
 namespace {
 constexpr qsizetype maxMessage = 64 * 1024;
 constexpr auto protocol = "2025-11-25";
-const QSet<QString> actions{"project_inspect", "scene_validate", "timeline_edit", "render_start",
-                            "render_status", "render_cancel", "export_mp4"};
+const QSet<QString> actions{"project_inspect", "scene_validate", "timeline_edit"
+#ifdef TRAMAVELO_DESKTOP_NATIVE_MEDIA
+                            , "render_start", "render_status", "render_cancel", "export_mp4"
+#endif
+};
 }
 
 LocalBridge::LocalBridge(Workbench &studio) : studio_(studio) {

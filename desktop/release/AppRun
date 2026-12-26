@@ -1,0 +1,13 @@
+#!/bin/sh
+# Keep the app launchable even when the user's PATH has no external programs.
+set -eu
+if [ -n "${APPDIR:-}" ]; then
+    appdir=$APPDIR
+else
+    case "$0" in
+        */*) directory=${0%/*}; directory=${directory:-/} ;;
+        *) directory=. ;;
+    esac
+    appdir=$(CDPATH= cd -- "$directory" && pwd -P)
+fi
+exec "$appdir/usr/bin/TramaveloDesktop" "$@"

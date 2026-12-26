@@ -1,11 +1,54 @@
 name: Render goldens
 on:
   push:
-    branches: [main]
+    branches: [main, 'release/v0.4.0']
   pull_request:
+  workflow_dispatch:
+    inputs:
+      stage_desktop_draft:
+        description: Rebuild, verify and stage the matching desktop draft without publishing it
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
+  stage-desktop-draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.stage_desktop_draft && github.ref == 'refs/heads/release/v0.4.0'
+    uses: ./.github/workflows/desktop-packaging.yml
+    permissions:
+      contents: write
+    with:
+      stage: true
+  crate-archive:
+    if: github.ref == 'refs/heads/release/v0.4.0'
+    name: Registry source package (no upload)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: '1.89.0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.89.0 --profile minimal --no-self-update
+      - name: Pack and compile the registry archive locally
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo package --locked
+          file=target/package/tramavelo-0.4.0.crate
+          test -f "$file"
+          bytes=$(stat -c %s "$file")
+          printf '%s bytes\n' "$bytes"
+          test "$bytes" -lt 10000000
+          sha256sum "$file"
+          tar -tzf "$file" | grep -E '(/Cargo\.toml|/LICENSE|/docs/release-v0\.4\.0\.md)$'
+          scratch=$(mktemp -d)
+          trap 'rm -rf "$scratch"' EXIT
+          tar -xzf "$file" -C "$scratch"
+          CARGO_TARGET_DIR="$PWD/target/package-verify" cargo install --locked --path "$scratch/tramavelo-0.4.0" --root "$scratch/installed"
+          "$scratch/installed/bin/tramavelo" --help
   exact-rgb:
     name: Exact RGB (${{ matrix.runner }})
     strategy:
@@ -113,6 +156,8 @@ jobs:
           TRAMAVELO_REQUIRE_FFMPEG: "1"
         run: cargo test --release --locked --features native-media --test audio --test captions --test voices --test alignment --test draft --test presets --test queue
       - name: Exercise the opt-in local MCP bridge and scope limits
+        run: cargo test --release --locked --features local-bridge,native-media --test local_bridge
+      - name: Test the codec-free local bridge
         run: cargo test --release --locked --features local-bridge --test local_bridge
       - name: Exercise the CLI without FFmpeg or ffprobe on its PATH
         run: |

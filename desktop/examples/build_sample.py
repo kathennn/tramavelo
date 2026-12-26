@@ -74,4 +74,4 @@ write('project.json',{'schema':1,'width':W,'height':H,'fps':FPS,
    'captions':{'x':W//2,'y':325,'track':{'style':{'font':'bold','size':16,'align':'center','color':[242,245,250,255]},
        'file':'captions.json'}}})
 write('captions.json',[{'start_ms':1000,'end_ms':3000,'text':'SEÑAL / SIGNAL'}])
-cli('timeline','inspect','project.json','--media','native','--format','json')
+cli('timeline','inspect','project.json','--media',sys.argv[4] if len(sys.argv) > 4 else 'native','--format','json')
