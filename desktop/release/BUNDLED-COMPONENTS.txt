@@ -1,0 +1,38 @@
+Tramavelo Desktop distribution candidate
+
+Tramavelo's own software is covered by the Tramavelo Creator License supplied
+with the app. Third-party components are excluded from that license and remain
+available under their respective terms. Nothing in Tramavelo's license limits
+rights granted under a third-party license, including replacement, modification
+or reverse engineering of an LGPL library when needed to debug such changes.
+
+Qt 6.8.3 is dynamically loaded. Qt license information and modular source:
+https://www.qt.io/development/open-source-lgpl-obligations
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+https://doc.qt.io/qt-6/licenses-used-in-qt.html#third-party-licenses
+https://download.qt.io/archive/qt/6.8/6.8.3/submodules/
+The SDK SPDX documents are supplied where available. These describe SDK modules,
+not an assertion that every listed component is shipped. The package workflow
+records a separate file-by-file inventory of its staged payload.
+
+To replace the Qt libraries with compatible builds, unpack the Linux AppImage
+using --appimage-extract, or install the package to a writable location. Replace
+the appropriate dynamic libraries, plugins and QML files from the same Qt ABI.
+The Linux package layout is shown in desktop/release/package.py. On macOS these
+files are inside TramaveloDesktop.app/Contents; work on a copy of the bundle.
+On Windows they are in the app's install directory. The repository includes the
+link and deployment steps used to build an equivalent application.
+
+QtKeychain 0.18.0 (BSD terms and license supplied) is built from:
+https://github.com/frankosterfeld/qtkeychain/tree/e86bc3cbb50b172be61ed857803a372412b6ad85
+The bundled Noto font is covered by the SIL Open Font License in the supplied
+notice. Rust package metadata and available upstream license files are supplied
+with the candidate, with build dependencies distinguished by the inventory scope.
+
+The Linux AppImage contains the AppImage runtime from:
+https://github.com/AppImage/type2-runtime/releases/tag/20251108
+https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b6e43868
+
+These artifacts are unsigned release candidates. There is no Developer ID
+notarization or assurance that Gatekeeper, SmartScreen or a managed device's
+policy will permit launch. Do not disable your system security to run them.
