@@ -6,16 +6,9 @@ Changes in development and in the published versions. See [usage and compatibili
 
 No changes listed.
 
-## v0.4.0 Beta 1
+## v0.4.0
 
-[Release notes](release-v0.4.0.md)
-
-### Desktop
-
-- Added the bilingual Qt Quick workbench, with editable local project paths, a 2D/3D sample, silent short previews, time-based cuts and verified MP4 export using a separately installed FFmpeg in the beta. [#66](https://github.com/kathennn/tramavelo/pull/66)
-- Added an opt-in local MCP 2025-11-25 stdio bridge, isolated project and output scopes, session review in the desktop app and a generic client example. The beta keeps MCP editing and validation but does not offer MCP rendering/export. [#67](https://github.com/kathennn/tramavelo/pull/67)
-
-- The desktop beta is unsigned and not notarized. Qt 6.12.1 has a known [font-loading issue](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt). This is an automated package qualification, not a physical hardware or machine-support claim.
+Stable Rust CLI and engine release. [Release notes](release-v0.4.0.md)
 
 ### CLI and engine
 
@@ -23,6 +16,14 @@ No changes listed.
 - Added local WAV mixing, offline music beds, native captions, Linux offline voice selection, local alignment and directed Spanish narration with sound cues and stem exports. [#39](https://github.com/kathennn/tramavelo/pull/39), [#40](https://github.com/kathennn/tramavelo/pull/40), [#41](https://github.com/kathennn/tramavelo/pull/41), [#42](https://github.com/kathennn/tramavelo/pull/42), [#43](https://github.com/kathennn/tramavelo/pull/43), [#64](https://github.com/kathennn/tramavelo/pull/64)
 - Added procedural 3D scenes, reusable GLB assets and gestures, cinematic shot sequences, named motion presets, 2.5D timeline layers and short portrait captions. Added a measured comparison for a matched 3D workload, not a general hardware speed claim. [#49](https://github.com/kathennn/tramavelo/pull/49), [#53](https://github.com/kathennn/tramavelo/pull/53), [#56](https://github.com/kathennn/tramavelo/pull/56), [#57](https://github.com/kathennn/tramavelo/pull/57), [#58](https://github.com/kathennn/tramavelo/pull/58), [#60](https://github.com/kathennn/tramavelo/pull/60), [#62](https://github.com/kathennn/tramavelo/pull/62)
 - Kept documentation-only audio audition WAVs in the repository but excluded them from the crates.io source archive. No voice resources or shipped sample projects are removed.
+
+## Tramavelo Desktop v0.4.0 Beta 1
+
+The Beta 1 label applies only to the optional desktop app.
+
+- Added the bilingual Qt Quick workbench, with editable local project paths, a 2D/3D sample, silent short previews, time-based cuts and verified MP4 export using a separately installed FFmpeg in the beta. [#66](https://github.com/kathennn/tramavelo/pull/66)
+- Added an opt-in local MCP 2025-11-25 stdio bridge, isolated project and output scopes, session review in the desktop app and a generic client example. The beta keeps MCP editing and validation but does not offer MCP rendering/export. [#67](https://github.com/kathennn/tramavelo/pull/67)
+- The desktop beta is unsigned and not notarized. Qt 6.12.1 has a known [font-loading issue](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt). This is an automated package qualification, not a physical hardware or machine-support claim.
 
 ## [v0.3.0](https://github.com/kathennn/tramavelo/releases/tag/v0.3.0) · 25 December 2026
 

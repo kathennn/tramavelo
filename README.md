@@ -2,7 +2,7 @@
 
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-[v0.4.0 Beta 1 notes](docs/release-v0.4.0.md) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
+[Tramavelo 0.4.0 and Desktop Beta 1 notes](docs/release-v0.4.0.md) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 
@@ -18,7 +18,9 @@ https://github.com/user-attachments/assets/61780831-827b-499e-b2b6-543e60efea42
 
 Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on the CPU by default. It is built for machines without a GPU and for scenes modeled and animated in Blender. It also renders declarative 2D motion graphics. It is a rasterizer, not a Blender or Cycles replacement.
 
-## Install
+## Install the stable CLI
+
+Tramavelo 0.4.0 is the stable CLI and Rust engine release for production workflows such as CPU rendering of GLB scenes, frame-sequence output and 2D motion graphics. The optional desktop app is the only part in Beta 1.
 
 Tramavelo requires Rust 1.89 or newer. Rust 1.89 stabilized the intrinsics used by the AVX-512 backend.
 
@@ -37,7 +39,7 @@ cargo install --path . --locked
 
 The default install does not require Qt, a GPU, or native MP4 codecs. For MP4 import/export, install FFmpeg with libx264, AAC and ffprobe separately.
 
-## App
+## Desktop app (Beta 1)
 
 Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The app opens the bundled 2D/3D timeline, previews frames and short silent clips, and edits clips in English or Spanish. The unsigned beta uses separately installed FFmpeg for MP4 export and MP4 project sources. [See the in-app FFmpeg prompt](docs/media/desktop/beta/ffmpeg-install-help.png). Check [GitHub Releases](https://github.com/kathennn/tramavelo/releases) for available desktop downloads.
 
@@ -83,7 +85,7 @@ In current source builds, `tramavelo scene` builds a self-contained GLB from a v
 
 [Frame and light a vertical 3D sequence](docs/cinematic-shots.md) with editable camera presets, manual exposure and cuts on exact frames.
 
-## Experimental 2D motion graphics
+## 2D motion graphics
 
 The `motion` command, included in the v0.3.0 crate, draws flat vector scenes, animated layers, labels and word-by-word captions on the CPU. It outputs PNG frames or a raw RGB stream for FFmpeg. The [scene format and integration guide](https://github.com/kathennn/tramavelo/blob/v0.3.0/docs/motion-2d.md) is also included in the crate at `docs/motion-2d.md`.
 
@@ -103,7 +105,7 @@ This produces a silent, two-second `signal.mp4` (60 frames), with timed captions
 
 https://github.com/user-attachments/assets/c2d72d62-d44b-48a7-992a-3d3eb6804c94
 
-## Edit a timeline (experimental)
+## Edit a timeline
 
 [Style short portrait captions](docs/portrait-captions.md) with upper placement, stable word highlights and space reserved for other graphics.
 
@@ -115,7 +117,7 @@ Use `tramavelo timeline` to trim, split and join 2D/3D renders, stills and suppo
 
 [Align a known narration script](docs/narration-alignment.md) to editable caption cues with verified TTS marks or an optional local English/Spanish model. This path is experimental.
 
-## Start from a template (experimental)
+## Start from a template
 
 Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, import and create local editable projects. Built-in starters cover vertical explainers, an interactive series and its cover, a procedural 3D showcase, and a title/dissolve timeline. Templates are data only and work without an account or downloads. [See the cover, A/B cards, previous winner and finale](docs/templates.md#interactive-series-example).
 
@@ -127,7 +129,7 @@ Use [`tramavelo templates`](docs/templates.md) in source builds to list, check, 
 
 [Editorial research: three reference formats for Tramavelo (Spanish)](docs/research/portrait-editorial-references.md).
 
-## Mix audio (experimental)
+## Mix audio
 
 [Direct Spanish narration and place reusable sound cues](docs/directed-narration.md), with separate editable speech, effects and music stems.
 
