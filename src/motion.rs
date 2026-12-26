@@ -160,6 +160,29 @@ fn solid(raw: Color) -> sk::Paint<'static> {
     p
 }
 
+#[cfg(feature = "local-bridge")]
+#[doc(hidden)]
+pub fn local_scene_files(path: &Path) -> MotionResult<Vec<String>> {
+    fn collect(layers: &[Layer], files: &mut Vec<String>) {
+        for layer in layers {
+            match &layer.content {
+                Content::Group { layers, .. } => collect(layers, files),
+                Content::Image { file } => files.push(file.clone()),
+                Content::Captions(spec) => files.extend(spec.file.iter().cloned()),
+                _ => (),
+            }
+        }
+    }
+    let scene: Scene = serde_json::from_slice(&read_limited(path, 2 << 20)?)?;
+    let mut files: Vec<_> = scene
+        .fonts
+        .into_values()
+        .chain(scene.sampled_vectors)
+        .collect();
+    collect(&scene.layers, &mut files);
+    Ok(files)
+}
+
 impl Project {
     /// Reads a schema-1 JSON scene and preloads validated local fonts and images.
     pub fn open(path: &Path) -> MotionResult<Self> {

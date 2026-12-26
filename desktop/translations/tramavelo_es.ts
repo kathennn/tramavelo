@@ -665,6 +665,78 @@
             <source>Provider response</source>
             <translation>Respuesta del proveedor</translation>
         </message>
+        <message>
+            <source>Run this action locally?</source>
+            <translation>¿Ejecutar esta acción en local?</translation>
+        </message>
+        <message>
+            <source>Run approved action</source>
+            <translation>Ejecutar la acción aprobada</translation>
+        </message>
+        <message>
+            <source>Exact action to approve</source>
+            <translation>Acción exacta que se va a aprobar</translation>
+        </message>
+        <message>
+            <source>Provider chat</source>
+            <translation>Chat con el proveedor</translation>
+        </message>
+        <message>
+            <source>Local actions</source>
+            <translation>Acciones locales</translation>
+        </message>
+        <message>
+            <source>Edits stay in a private working copy. The original is not changed, files are not replaced, and nothing goes to the AI provider.</source>
+            <translation>Los cambios se quedan en una copia de trabajo privada. No se modifica el original, no se reemplazan archivos y no se envía nada al proveedor de IA.</translation>
+        </message>
+        <message>
+            <source>Choose folder and allow…</source>
+            <translation>Elegir carpeta y permitir…</translation>
+        </message>
+        <message>
+            <source>Stop local session</source>
+            <translation>Cerrar la sesión local</translation>
+        </message>
+        <message>
+            <source>Open a timeline to allow local actions.</source>
+            <translation>Abre una línea de tiempo para permitir acciones locales.</translation>
+        </message>
+        <message>
+            <source>Pick a shortcut or enter one JSON action. To use a proposal from the provider, paste it here yourself. Every action needs your approval.</source>
+            <translation>Elige un atajo o escribe una acción en JSON. Si quieres usar una propuesta del proveedor, pégala aquí. Cada acción necesita tu aprobación.</translation>
+        </message>
+        <message>
+            <source>Inspect project</source>
+            <translation>Inspeccionar el proyecto</translation>
+        </message>
+        <message>
+            <source>Start render</source>
+            <translation>Iniciar el renderizado</translation>
+        </message>
+        <message>
+            <source>Check render</source>
+            <translation>Ver el progreso</translation>
+        </message>
+        <message>
+            <source>Cancel render</source>
+            <translation>Cancelar el renderizado</translation>
+        </message>
+        <message>
+            <source>Export verified MP4</source>
+            <translation>Exportar MP4 verificado</translation>
+        </message>
+        <message>
+            <source>Local action (JSON)</source>
+            <translation>Acción local (JSON)</translation>
+        </message>
+        <message>
+            <source>Review local action…</source>
+            <translation>Revisar acción local…</translation>
+        </message>
+        <message>
+            <source>Local action result</source>
+            <translation>Resultado de la acción local</translation>
+        </message>
     </context>
     <context>
         <name>PathChooser</name>
@@ -727,6 +799,85 @@
         <message>
             <source>Export video</source>
             <translation>Exportar vídeo</translation>
+        </message>
+        <message>
+            <source>Allow a local project session</source>
+            <translation>Permitir una sesión local del proyecto</translation>
+        </message>
+        <message>
+            <source>Choose an existing output folder outside the project folder. The local session can read the open project and create new MP4 files in the chosen folder. It cannot replace files.</source>
+            <translation>Elige una carpeta de exportación existente fuera de la carpeta del proyecto. La sesión puede leer el proyecto abierto y crear MP4 nuevos en la carpeta elegida. No puede reemplazar archivos.</translation>
+        </message>
+        <message>
+            <source>Allow this session</source>
+            <translation>Permitir esta sesión</translation>
+        </message>
+    </context>
+    <context>
+        <name>LocalBridge</name>
+        <message>
+            <source>Choose an existing folder on this computer, not a link.</source>
+            <translation>Elige una carpeta existente de este equipo, no un enlace.</translation>
+        </message>
+        <message>
+            <source>The local action timed out; the session was stopped.</source>
+            <translation>La acción local superó el tiempo de espera. Se cerró la sesión.</translation>
+        </message>
+        <message>
+            <source>Local session closed.</source>
+            <translation>Sesión local cerrada.</translation>
+        </message>
+        <message>
+            <source>The local session could not run. Check the selected folders and project.</source>
+            <translation>No se pudo iniciar la sesión local. Comprueba el proyecto y las carpetas seleccionadas.</translation>
+        </message>
+        <message>
+            <source>Local session ended.</source>
+            <translation>La sesión local ha terminado.</translation>
+        </message>
+        <message>
+            <source>The local bridge could not start.</source>
+            <translation>No se pudo iniciar el puente local.</translation>
+        </message>
+        <message>
+            <source>Could not create a private local working folder.</source>
+            <translation>No se pudo crear una carpeta de trabajo local privada.</translation>
+        </message>
+        <message>
+            <source>Opening a local-only session…</source>
+            <translation>Abriendo una sesión solo local…</translation>
+        </message>
+        <message>
+            <source>Closing the local session…</source>
+            <translation>Cerrando la sesión local…</translation>
+        </message>
+        <message>
+            <source>Use one local action with a tool name and an arguments object.</source>
+            <translation>Escribe una sola acción local con un nombre de herramienta y un objeto de argumentos.</translation>
+        </message>
+        <message>
+            <source>Review the local action before running it.</source>
+            <translation>Revisa la acción local antes de ejecutarla.</translation>
+        </message>
+        <message>
+            <source>Running the approved action locally…</source>
+            <translation>Ejecutando la acción aprobada en local…</translation>
+        </message>
+        <message>
+            <source>Local session ready. Nothing here is sent to the AI provider.</source>
+            <translation>Sesión local lista. No se envía nada de aquí al proveedor de IA.</translation>
+        </message>
+        <message>
+            <source>The bridge did not return a valid action result.</source>
+            <translation>El puente no devolvió un resultado válido.</translation>
+        </message>
+        <message>
+            <source>The local action was declined.</source>
+            <translation>Se ha rechazado la acción local.</translation>
+        </message>
+        <message>
+            <source>Local action returned a result.</source>
+            <translation>La acción local devolvió un resultado.</translation>
         </message>
     </context>
 </TS>

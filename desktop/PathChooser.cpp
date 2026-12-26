@@ -11,14 +11,15 @@
 #include <QWindow>
 
 void PathChooser::open(int operation, QWindow *parent) {
-    if (dialog_ || !parent || operation < 0 || operation > 2) return;
+    if (dialog_ || !parent || operation < 0 || operation > 3) return;
     const bool create = operation == 1;
     const bool exportVideo = operation == 2;
-    const auto title = create ? tr("New from example…") : exportVideo ? tr("Export MP4") : tr("Open a project");
-    const auto instruction = create ? tr("Enter the path to an empty local folder, or browse for it.")
+    const bool local = operation == 3;
+    const auto title = local ? tr("Allow a local project session") : create ? tr("New from example…") : exportVideo ? tr("Export MP4") : tr("Open a project");
+    const auto instruction = local ? tr("Choose an existing output folder outside the project folder. The local session can read the open project and create new MP4 files in the chosen folder. It cannot replace files.") : create ? tr("Enter the path to an empty local folder, or browse for it.")
         : exportVideo ? tr("Enter a new local .mp4 path, or browse to choose where to save it.")
         : tr("Enter the path to a local timeline .json file, or browse for it.");
-    const auto confirmText = create ? tr("Create project") : exportVideo ? tr("Export video") : tr("Open project");
+    const auto confirmText = local ? tr("Allow this session") : create ? tr("Create project") : exportVideo ? tr("Export video") : tr("Open project");
     auto *dialog = new QDialog;
     dialog_ = dialog;
     dialog->setObjectName("pathOperationDialog");
@@ -72,7 +73,7 @@ void PathChooser::open(int operation, QWindow *parent) {
         confirm->setEnabled(!text.isEmpty());
     });
     connect(browse, &QPushButton::clicked, dialog, [=] {
-        const auto picked = create ? QFileDialog::getExistingDirectory(dialog, title, field->text())
+        const auto picked = (create || local) ? QFileDialog::getExistingDirectory(dialog, title, field->text())
             : exportVideo ? QFileDialog::getSaveFileName(dialog, title, field->text(), tr("MP4 videos (*.mp4)"))
             : QFileDialog::getOpenFileName(dialog, title, field->text(), tr("Tramavelo timelines (*.json)"));
         if (!picked.isEmpty()) field->setText(QDir::toNativeSeparators(picked));

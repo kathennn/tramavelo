@@ -1,6 +1,8 @@
 mod audio;
 mod captions;
 mod draft;
+#[cfg(feature = "local-bridge")]
+mod local_bridge;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
@@ -83,6 +85,7 @@ pub fn is_command(a: &[String]) -> bool {
             x.as_str(),
             "inspect"
                 | "render-devices"
+                | "mcp"
                 | "draft"
                 | "validate"
                 | "bench"
@@ -193,6 +196,14 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "mcp" {
+        #[cfg(feature = "local-bridge")]
+        return local_bridge::run(&a[1..]);
+        #[cfg(not(feature = "local-bridge"))]
+        return Err(
+            "mcp requires an explicit --features local-bridge build and a scoped launch".into(),
+        );
     }
     if cmd == "render-devices" {
         let opt = Opt::parse(&a[1..], &["format"], &[])?;

@@ -90,6 +90,29 @@ pub(super) struct Layer {
     parallax: Option<Parallax>,
     keys: Vec<Key>,
 }
+#[cfg(feature = "local-bridge")]
+impl Layer {
+    pub(super) fn visit_assets(&self, mut add: impl FnMut(&Path)) {
+        match &self.source {
+            Art::Png { path } => add(path),
+            Art::Solid { .. } => (),
+            Art::Label { font, .. } => add(font),
+            Art::Group { items } => {
+                for item in items {
+                    if let Graphic::Label { font, .. } = item {
+                        add(font);
+                    }
+                }
+            }
+            Art::Choices { font, a, b, .. } => {
+                add(font);
+                add(&a.thumbnail);
+                add(&b.thumbnail);
+            }
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum Art {

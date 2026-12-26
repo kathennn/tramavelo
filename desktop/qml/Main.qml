@@ -8,6 +8,7 @@ ApplicationWindow {
     required property var studio
     required property var assistant
     required property var pathChooser
+    required property var localBridge
     width: 1360; height: 870
     minimumWidth: 1060; minimumHeight: 710
     visible: true
@@ -113,7 +114,7 @@ ApplicationWindow {
         }
     }
 
-    AssistantPanel { id: chat; objectName: "aiChatDialog"; assistant: app.assistant }
+    AssistantPanel { id: chat; objectName: "aiChatDialog"; assistant: app.assistant; bridge: app.localBridge; onChooseOutput: app.pathChooser.open(3, app) }
     Native.FileDialog {
         id: openGlb
         title: qsTr("Choose a local 3D scene")
@@ -211,6 +212,7 @@ ApplicationWindow {
         function onPathConfirmed(mode, file) {
             if (mode === 0) { app.selected = 0; studio.openProject(file) }
             else if (mode === 1) { app.selected = 0; studio.createProject(file) }
+            else if (mode === 3) { if (chat.visible) app.localBridge.start(file) }
             else { studio.exportMp4(file); if (studio.state === 4) renderDialog.open() }
         }
     }

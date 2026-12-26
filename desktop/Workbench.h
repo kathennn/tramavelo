@@ -64,6 +64,7 @@ public:
     QUrl sourceImage() const { return sourceImage_; }
     bool hasProject() const { return !project_.isEmpty(); }
     QString projectName() const;
+    QString localProjectPath() const { return project_; }
     QVariantList clips() const { return report_.value("clips").toArray().toVariantList(); }
     int frames() const { return report_.value("frames").toInt(); }
     int fps() const { return report_.value("fps").toInt(); }
@@ -98,6 +99,7 @@ public:
 
 signals:
     void changed();
+    void projectChanged();
     void languageChanged();
 
 private:
