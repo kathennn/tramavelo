@@ -201,6 +201,12 @@ def main():
         '-DTRAMAVELO_ENABLE_VULKAN=' + ('OFF' if mac else 'ON'), '-DBUILD_TESTING=OFF')
     run('cmake', '--build', app_build, '--config', 'Release', '--parallel', '3')
     run('cmake', '--install', app_build, '--config', 'Release', '--prefix', stage / 'opt/tramavelo' if linux else stage)
+    if linux:
+        payload = stage / 'opt/tramavelo'
+        for required in ('plugins/platforms/libqxcb.so', 'plugins/platforms/libqwayland.so',
+                         'lib/libQt6WaylandClient.so.6'):
+            if not (payload / required).is_file():
+                raise RuntimeError(f'The Linux GUI payload is missing {required}')
     inventory_path = out / f'inventory-{system}-{arch}.json'
     entries = []
     for f in sorted(stage.rglob('*')):

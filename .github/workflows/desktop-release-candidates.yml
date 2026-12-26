@@ -5,13 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: desktop-candidate-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   package:
     if: github.repository == 'kathennn/tramavelo' && github.ref == 'refs/heads/release/v0.4.0'
     name: Unsigned candidate (${{ matrix.platform }})
+    concurrency:
+      group: desktop-candidate-${{ github.ref }}-${{ matrix.platform }}
+      cancel-in-progress: true
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -33,13 +33,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston xvfb xauth patchelf at-spi2-core python3-pyatspi dbus squashfs-tools
-      - name: Install media verifier on macOS
-        if: runner.os == 'macOS'
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-          HOMEBREW_NO_INSTALL_CLEANUP: '1'
-          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
-        run: command -v ffprobe || brew install ffmpeg
       - name: Install NSIS and media verifier on Windows
         if: runner.os == 'Windows'
         shell: pwsh
@@ -92,6 +85,13 @@ jobs:
         run: |
           python desktop/release/smoke.py .desktop-ci/candidate/artifacts deb
           python desktop/release/smoke.py .desktop-ci/candidate/artifacts appimage
+      - name: Install media verifier on macOS
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+        run: command -v ffprobe || brew install ffmpeg
       - name: Test the actual macOS or Windows installer
         if: runner.os != 'Linux'
         run: python desktop/release/smoke.py .desktop-ci/candidate/artifacts native

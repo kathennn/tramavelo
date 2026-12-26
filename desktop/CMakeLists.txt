@@ -86,9 +86,13 @@ qt_add_resources(TramaveloDesktop qt_spanish PREFIX /qt-i18n BASE "${sdk_transla
     FILES "${sdk_translations}/qtbase_es.qm" "${sdk_translations}/qtdeclarative_es.qm")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(TramaveloDesktop PRIVATE Qt6::WaylandClient)
+    set(tramavelo_wayland_plugins Qt6::QWaylandIntegrationPlugin)
+    if(TARGET Qt6::QWaylandEglPlatformIntegrationPlugin)
+        list(APPEND tramavelo_wayland_plugins Qt6::QWaylandEglPlatformIntegrationPlugin)
+    endif()
     qt_import_plugins(TramaveloDesktop EXCLUDE_BY_TYPE qmltooling
-        INCLUDE Qt6::QWaylandIntegrationPlugin Qt6::QWaylandEglPlatformIntegrationPlugin
-        Qt6::QWaylandXdgShellIntegrationPlugin Qt6::QWaylandEglClientBufferPlugin)
+        INCLUDE ${tramavelo_wayland_plugins}
+                Qt6::QWaylandXdgShellIntegrationPlugin Qt6::QWaylandEglClientBufferPlugin)
 endif()
 if(APPLE)
     set(engine_rel "TramaveloDesktop.app/Contents/MacOS")
@@ -132,9 +136,18 @@ endif()
 qt_generate_deploy_qml_app_script(TARGET TramaveloDesktop OUTPUT_SCRIPT deploy_script NO_TRANSLATIONS)
 install(SCRIPT "${deploy_script}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # Qt 6.8's Linux deploy scan emits the Wayland platform plugin, but not
-    # the shell plugin it opens dynamically at startup. Preserve their plugin
-    # subdirectories so Qt can find them in the packaged application.
+    # Wayland platform and shell plugins are loaded dynamically. The generic
+    # Qt deploy step on 6.12 can omit the platform plugin, so pin the needed
+    # targets explicitly, independent of the configure host's Qt platform.
+    foreach(plugin IN LISTS tramavelo_wayland_plugins)
+        install(FILES "$<TARGET_FILE:${plugin}>" DESTINATION plugins/platforms)
+    endforeach()
+    if(Qt6_VERSION VERSION_GREATER_EQUAL 6.12)
+        # Qt 6.12's single platform plugin requires the Wayland client library.
+        install(FILES "$<TARGET_FILE:Qt6::WaylandClient>"
+            DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+            RENAME "$<TARGET_SONAME_FILE_NAME:Qt6::WaylandClient>")
+    endif()
     install(FILES "$<TARGET_FILE:Qt6::QWaylandXdgShellIntegrationPlugin>"
         DESTINATION plugins/wayland-shell-integration)
     install(FILES "$<TARGET_FILE:Qt6::QWaylandEglClientBufferPlugin>"
