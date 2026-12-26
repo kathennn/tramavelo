@@ -1,11 +1,11 @@
 #include "Workbench.h"
 #include "Assistant.h"
+#include "PathChooser.h"
 
 #include <QCommandLineOption>
 #include <QCommandLineParser>
-#include <QGuiApplication>
+#include <QApplication>
 #include <QIcon>
-#include <QLibraryInfo>
 #include <QLocale>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
@@ -19,7 +19,7 @@ bool startSmoke(Workbench &, QQuickWindow &, const QString &);
 #endif
 
 int main(int argc, char *argv[]) {
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     QCoreApplication::setOrganizationName("Tramavelo");
     QCoreApplication::setApplicationName("TramaveloDesktop");
     QGuiApplication::setWindowIcon(QIcon(":/qt/qml/Tramavelo/Desktop/logo.png"));
@@ -38,6 +38,7 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle("Fusion");
     Workbench studio(useSoftware);
     Assistant assistant(studio);
+    PathChooser pathChooser;
     QTranslator translator, qtTranslator, controlsTranslator;
     QQmlApplicationEngine engine;
     auto translate = [&] {
@@ -46,15 +47,15 @@ int main(int argc, char *argv[]) {
         app.removeTranslator(&controlsTranslator);
         QLocale::setDefault(QLocale(studio.language()));
         if (studio.language() == "es") {
-            if (qtTranslator.load("qtbase_es", QLibraryInfo::path(QLibraryInfo::TranslationsPath))) app.installTranslator(&qtTranslator);
-            if (controlsTranslator.load("qtdeclarative_es", QLibraryInfo::path(QLibraryInfo::TranslationsPath))) app.installTranslator(&controlsTranslator);
+            if (qtTranslator.load(":/qt-i18n/qtbase_es.qm")) app.installTranslator(&qtTranslator);
+            if (controlsTranslator.load(":/qt-i18n/qtdeclarative_es.qm")) app.installTranslator(&controlsTranslator);
             if (translator.load(":/i18n/tramavelo_es.qm")) app.installTranslator(&translator);
         }
         engine.retranslate();
     };
     translate();
     QObject::connect(&studio, &Workbench::languageChanged, &engine, translate);
-    engine.setInitialProperties({{"studio", QVariant::fromValue(&studio)}, {"assistant", QVariant::fromValue(&assistant)}});
+    engine.setInitialProperties({{"studio", QVariant::fromValue(&studio)}, {"assistant", QVariant::fromValue(&assistant)}, {"pathChooser", QVariant::fromValue(&pathChooser)}});
     engine.loadFromModule("Tramavelo.Desktop", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
 #ifdef TRAMAVELO_ENABLE_SMOKE

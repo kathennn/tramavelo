@@ -1,6 +1,8 @@
 #include "Workbench.h"
 
 #include <QAccessible>
+#include <QApplication>
+#include <QLineEdit>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -51,6 +53,27 @@ private:
         return iface && iface->isValid() && iface->role() == QAccessible::Button &&
                !iface->text(QAccessible::Name).isEmpty();
     }
+    bool enterNamedPath(const char *trigger, const QString &path) {
+        auto *button = window_.findChild<QObject *>(QString::fromLatin1(trigger));
+        if (!button || !QMetaObject::invokeMethod(button, "clicked")) return false;
+        QLineEdit *field = nullptr;
+        for (auto *widget : QApplication::topLevelWidgets()) {
+            if (widget->objectName() == "pathOperationDialog" && widget->isVisible()) {
+                field = widget->findChild<QLineEdit *>("operationPathInput");
+                break;
+            }
+        }
+        auto *iface = field ? QAccessible::queryAccessibleInterface(field) : nullptr;
+        if (!iface || iface->role() != QAccessible::EditableText || iface->text(QAccessible::Name).isEmpty() ||
+            !iface->editableTextInterface()) return false;
+        if (QString::fromLatin1(trigger) == "exportTimelineButton") {
+            const auto image = field->window()->grab();
+            if (image.isNull() || !image.save(output_.filePath("export-path.png"))) return false;
+        }
+        field->setText(path);
+        QTest::keyClick(field, Qt::Key_Return);
+        return true;
+    }
     QByteArray sha(const QString &path) const {
         QFile file(path);
         if (!file.open(QIODevice::ReadOnly)) return {};
@@ -77,7 +100,12 @@ private:
             if (!capture("home-es.png") || sha(output_.filePath("home-en.png")) == sha(output_.filePath("home-es.png"))) {
                 fail("changing the UI language did not change the first window"); return;
             }
-            ++stage_; studio_.createProject(QUrl::fromLocalFile(output_.filePath("project"))); break;
+            ++stage_;
+            if (!enterNamedPath("newTimelineButton", output_.filePath("project"))) {
+                fail("the new project path could not be entered through a named keyboard control"); return;
+            }
+            if (!studio_.busy()) advanceLater();
+            break;
         case 3:
             if (studio_.state() != Workbench::Ready || studio_.frames() != 48 || !studio_.hasAudio() || !studio_.hasCaptions()) {
                 fail("could not open the bilingual example fixture"); return;
@@ -106,12 +134,19 @@ private:
                 studio_.clips().at(1).toMap().value("count").toInt() != 8) {
                 fail("the validated edit did not persist"); return;
             }
-            ++stage_; studio_.exportMp4(QUrl::fromLocalFile(first)); break;
+            ++stage_;
+            if (!enterNamedPath("exportTimelineButton", first)) {
+                fail("the export path could not be entered through a named keyboard control"); return;
+            }
+            if (!studio_.busy()) advanceLater();
+            break;
         case 6:
             savedSha_ = sha(first);
             if (studio_.state() != Workbench::Exported || savedSha_.isEmpty() || studio_.progress() != 48 || !capture("exported.png")) {
                 fail("validated MP4 was not exported"); return;
             }
+            if (auto *dialog = window_.findChild<QObject *>("renderDialog");
+                !dialog || !QMetaObject::invokeMethod(dialog, "close")) { fail("could not close render dialog"); return; }
             ++stage_; studio_.exportMp4(QUrl::fromLocalFile(first)); break;
         case 7:
             if (studio_.state() != Workbench::InvalidOutput || sha(first) != savedSha_) {

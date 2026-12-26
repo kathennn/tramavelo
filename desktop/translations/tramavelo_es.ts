@@ -85,31 +85,6 @@
             <translation>Modo local · No hace falta cuenta</translation>
         </message>
         <message>
-            <location filename="../qml/Main.qml" line="105" />
-            <source>Open a project</source>
-            <translation>Abrir un proyecto</translation>
-        </message>
-        <message>
-            <location filename="../qml/Main.qml" line="106" />
-            <source>Tramavelo timelines (*.json)</source>
-            <translation>Líneas de tiempo de Tramavelo (*.json)</translation>
-        </message>
-        <message>
-            <location filename="../qml/Main.qml" line="111" />
-            <source>Choose an empty folder for your new example-based project</source>
-            <translation>Elige una carpeta vacía para el nuevo proyecto desde el ejemplo</translation>
-        </message>
-        <message>
-            <location filename="../qml/Main.qml" line="116" />
-            <source>Choose a new MP4 file</source>
-            <translation>Elige un archivo MP4 nuevo</translation>
-        </message>
-        <message>
-            <location filename="../qml/Main.qml" line="119" />
-            <source>MP4 videos (*.mp4)</source>
-            <translation>Vídeos MP4 (*.mp4)</translation>
-        </message>
-        <message>
             <location filename="../qml/Main.qml" line="125" />
             <source>A local job is still running</source>
             <translation>Hay una tarea local en curso</translation>
@@ -689,6 +664,69 @@
         <message>
             <source>Provider response</source>
             <translation>Respuesta del proveedor</translation>
+        </message>
+    </context>
+    <context>
+        <name>PathChooser</name>
+        <message>
+            <source>New from example…</source>
+            <translation>Nuevo desde el ejemplo…</translation>
+        </message>
+        <message>
+            <source>Export MP4</source>
+            <translation>Exportar MP4</translation>
+        </message>
+        <message>
+            <source>Open a project</source>
+            <translation>Abrir un proyecto</translation>
+        </message>
+        <message>
+            <source>MP4 videos (*.mp4)</source>
+            <translation>Vídeos MP4 (*.mp4)</translation>
+        </message>
+        <message>
+            <source>Tramavelo timelines (*.json)</source>
+            <translation>Líneas de tiempo de Tramavelo (*.json)</translation>
+        </message>
+        <message>
+            <source>Enter the path to a local timeline .json file, or browse for it.</source>
+            <translation>Introduce la ruta de un archivo de línea de tiempo .json local, o pulsa «Examinar».</translation>
+        </message>
+        <message>
+            <source>Enter the path to an empty local folder, or browse for it.</source>
+            <translation>Introduce la ruta de una carpeta local vacía, o pulsa «Examinar».</translation>
+        </message>
+        <message>
+            <source>Enter a new local .mp4 path, or browse to choose where to save it.</source>
+            <translation>Introduce una ruta local para el nuevo .mp4, o pulsa «Examinar» para elegir dónde guardarlo.</translation>
+        </message>
+        <message>
+            <source>Local path</source>
+            <translation>Ruta local</translation>
+        </message>
+        <message>
+            <source>Browse…</source>
+            <translation>Examinar…</translation>
+        </message>
+        <message>
+            <source>Enter an absolute path on this computer.</source>
+            <translation>Introduce una ruta absoluta de este equipo.</translation>
+        </message>
+        <message>
+            <source>Cancel</source>
+            <translation>Cancelar</translation>
+        </message>
+        <message>
+            <source>Open project</source>
+            <translation>Abrir proyecto</translation>
+        </message>
+        <message>
+            <source>Create project</source>
+            <translation>Crear proyecto</translation>
+        </message>
+        <message>
+            <source>Export video</source>
+            <translation>Exportar vídeo</translation>
         </message>
     </context>
 </TS>

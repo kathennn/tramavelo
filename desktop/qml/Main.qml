@@ -7,6 +7,7 @@ ApplicationWindow {
     id: app
     required property var studio
     required property var assistant
+    required property var pathChooser
     width: 1360; height: 870
     minimumWidth: 1060; minimumHeight: 710
     visible: true
@@ -205,24 +206,13 @@ ApplicationWindow {
             }
         }
     }
-    Native.FileDialog {
-        id: openFile
-        title: qsTr("Open a project")
-        nameFilters: [qsTr("Tramavelo timelines (*.json)")]
-        onAccepted: { app.selected = 0; studio.openProject(selectedFile) }
-    }
-    Native.FolderDialog {
-        id: newFolder
-        title: qsTr("Choose an empty folder for your new example-based project")
-        onAccepted: { app.selected = 0; studio.createProject(selectedFolder) }
-    }
-    Native.FileDialog {
-        id: exportFile
-        title: qsTr("Choose a new MP4 file")
-        fileMode: Native.FileDialog.SaveFile
-        defaultSuffix: "mp4"
-        nameFilters: [qsTr("MP4 videos (*.mp4)")]
-        onAccepted: { studio.exportMp4(selectedFile); if (studio.state === 4) renderDialog.open() }
+    Connections {
+        target: app.pathChooser
+        function onPathConfirmed(mode, file) {
+            if (mode === 0) { app.selected = 0; studio.openProject(file) }
+            else if (mode === 1) { app.selected = 0; studio.createProject(file) }
+            else { studio.exportMp4(file); if (studio.state === 4) renderDialog.open() }
+        }
     }
     Dialog {
         id: closeConfirm
@@ -297,7 +287,7 @@ ApplicationWindow {
             Action { objectName: "sourcePreviewButton"; text: qsTr("3D source…"); enabled: !working; onClicked: sourceDialog.open() }
             Action { objectName: "aiChatButton"; text: qsTr("AI chat…"); onClicked: chat.open() }
             Action { text: qsTr("Projects"); enabled: studio.hasProject && !working; visible: studio.hasProject; onClicked: studio.closeProject() }
-            Action { objectName: "exportTimelineButton"; text: qsTr("Export MP4…"); accent: true; visible: studio.hasProject; enabled: !working; onClicked: exportFile.open(); Layout.rightMargin: 14 }
+            Action { objectName: "exportTimelineButton"; text: qsTr("Export MP4…"); accent: true; visible: studio.hasProject; enabled: !working; onClicked: app.pathChooser.open(2, app); Layout.rightMargin: 14 }
             Item { visible: !studio.hasProject; Layout.preferredWidth: 5 }
         }
     }
@@ -328,8 +318,8 @@ ApplicationWindow {
                     Copy { text: qsTr("2D and 3D projects without an account or an internet connection."); color: app.soft; font.pixelSize: 17; Layout.fillWidth: true }
                     RowLayout {
                         spacing: 10
-                        Action { id: launchFocus; objectName: "newTimelineButton"; text: qsTr("New from example…"); accent: true; enabled: !working; onClicked: newFolder.open() }
-                        Action { text: qsTr("Open a project…"); enabled: !working; onClicked: openFile.open() }
+                        Action { id: launchFocus; objectName: "newTimelineButton"; text: qsTr("New from example…"); accent: true; enabled: !working; onClicked: app.pathChooser.open(1, app) }
+                        Action { text: qsTr("Open a project…"); enabled: !working; onClicked: app.pathChooser.open(0, app) }
                     }
                 }
                 Card {
@@ -360,7 +350,7 @@ ApplicationWindow {
                     Copy { text: qsTr("Your projects stay on this computer."); font.bold: true }
                     Copy { text: qsTr("The editor and export do not require an AI provider."); color: app.soft }
                 }
-                Action { text: qsTr("Open a project…"); enabled: !working; onClicked: openFile.open() }
+                Action { text: qsTr("Open a project…"); enabled: !working; onClicked: app.pathChooser.open(0, app) }
             }
         }
     }

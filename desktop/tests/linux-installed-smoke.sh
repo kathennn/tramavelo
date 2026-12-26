@@ -44,3 +44,10 @@ fi
 env QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=tramavelo-preview "${launch[@]}" \
     "$work/install/bin/TramaveloDesktop" --software --smoke-test "$output/captures"
 python3 "$(dirname -- "${BASH_SOURCE[0]}")/verify-smoke-media.py" "$output/captures"
+if [[ ${TRAMAVELO_VERIFY_ATSPI:-0} == 1 ]]; then
+    mkdir "$work/atspi-home" "$work/atspi-data" "$work/atspi-config" "$work/atspi-cache"
+    env HOME="$work/atspi-home" XDG_DATA_HOME="$work/atspi-data" XDG_CONFIG_HOME="$work/atspi-config" \
+        XDG_CACHE_HOME="$work/atspi-cache" QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=tramavelo-preview \
+        "${launch[@]}" dbus-run-session -- bash "$(dirname -- "${BASH_SOURCE[0]}")/linux-atspi-installed.sh" \
+        "$work/install/bin/TramaveloDesktop" "$output/atspi"
+fi

@@ -25,7 +25,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston patchelf
+          sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston patchelf at-spi2-core python3-pyatspi dbus
       - name: Install independent media verifier on macOS
         if: runner.os == 'macOS'
         run: command -v ffprobe || brew install ffmpeg
@@ -68,7 +68,7 @@ jobs:
           shopt -s nullglob
           installers=(.desktop-ci/build/packages/TramaveloDesktop-*-Linux.sh)
           [[ ${#installers[@]} == 1 ]]
-          bash desktop/tests/linux-installed-smoke.sh "${installers[0]}" .desktop-ci/wayland-smoke
+          TRAMAVELO_VERIFY_ATSPI=1 bash desktop/tests/linux-installed-smoke.sh "${installers[0]}" .desktop-ci/wayland-smoke
       - name: Smoke-test the installed macOS or Windows package
         if: runner.os != 'Linux'
         run: python desktop/tests/desktop-installed-smoke.py .desktop-ci/build/packages .desktop-ci/installed-smoke

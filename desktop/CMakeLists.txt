@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(TramaveloDesktop VERSION 0.3.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CTest)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 LinguistTools Network)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 LinguistTools Network Widgets)
 option(TRAMAVELO_REQUIRE_KEYCHAIN "Require system credential-store support in the package" OFF)
 if(TRAMAVELO_REQUIRE_KEYCHAIN)
     find_package(Qt6Keychain 0.18 CONFIG REQUIRED)
@@ -41,7 +41,7 @@ else()
         DEPENDS ${engine_sources} "${REPO}/Cargo.toml" "${REPO}/Cargo.lock" "${REPO}/build.rs"
         VERBATIM)
 endif()
-qt_add_executable(TramaveloDesktop main.cpp Workbench.cpp Workbench.h Assistant.cpp Assistant.h)
+qt_add_executable(TramaveloDesktop main.cpp Workbench.cpp Workbench.h Assistant.cpp Assistant.h PathChooser.cpp PathChooser.h)
 if(TARGET qt6keychain)
     target_link_libraries(TramaveloDesktop PRIVATE qt6keychain)
     target_compile_definitions(TramaveloDesktop PRIVATE TRAMAVELO_USE_KEYCHAIN)
@@ -78,7 +78,10 @@ qt_add_qml_module(TramaveloDesktop URI Tramavelo.Desktop VERSION 1.0
     RESOURCES "${REPO}/docs/media/logo.png")
 qt_add_translations(TramaveloDesktop TS_FILES translations/tramavelo_es.ts
     RESOURCE_PREFIX /i18n)
-target_link_libraries(TramaveloDesktop PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network)
+target_link_libraries(TramaveloDesktop PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::Widgets)
+cmake_path(SET sdk_translations NORMALIZE "${Qt6_DIR}/../../../translations")
+qt_add_resources(TramaveloDesktop qt_spanish PREFIX /qt-i18n BASE "${sdk_translations}"
+    FILES "${sdk_translations}/qtbase_es.qm" "${sdk_translations}/qtdeclarative_es.qm")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(TramaveloDesktop PRIVATE Qt6::WaylandClient)
     qt_import_plugins(TramaveloDesktop EXCLUDE_BY_TYPE qmltooling
@@ -121,11 +124,6 @@ if(UNIX AND NOT APPLE)
 endif()
 # Only our two interface languages. The English Qt strings are built in.
 qt_generate_deploy_qml_app_script(TARGET TramaveloDesktop OUTPUT_SCRIPT deploy_script NO_TRANSLATIONS)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    install(FILES "$<TARGET_FILE_DIR:Qt6::qmake>/../translations/qtbase_es.qm"
-                  "$<TARGET_FILE_DIR:Qt6::qmake>/../translations/qtdeclarative_es.qm"
-        DESTINATION translations)
-endif()
 install(SCRIPT "${deploy_script}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # Qt 6.8's Linux deploy scan emits the Wayland platform plugin, but not
