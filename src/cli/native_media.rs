@@ -254,7 +254,17 @@ pub(super) fn write_mp4(
     path: &Path,
     s: Settings,
     audio: Option<&Path>,
+    rgb: impl FnMut(usize) -> R<Vec<u8>>,
+) -> R<Verified> {
+    write_mp4_with_progress(path, s, audio, rgb, |_| {})
+}
+
+pub(super) fn write_mp4_with_progress(
+    path: &Path,
+    s: Settings,
+    audio: Option<&Path>,
     mut rgb: impl FnMut(usize) -> R<Vec<u8>>,
+    mut progress: impl FnMut(usize),
 ) -> R<Verified> {
     let started = Instant::now();
     s.check()?;
@@ -302,6 +312,7 @@ pub(super) fn write_mp4(
         let picture = rgb(i)?;
         enc.send_frame(&Frame::Video(rgb_to_yuv(s, i, &picture)?))?;
         drain_h264(&mut *enc, &mut *mux, s, &mut emitted)?;
+        progress(i + 1);
     }
     enc.flush();
     drain_h264(&mut *enc, &mut *mux, s, &mut emitted)?;

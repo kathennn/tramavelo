@@ -28,6 +28,7 @@ const MAX_TEMP_RGB: u64 = 2 << 30;
 const HELP: &str = "Experimental timeline editor
   timeline inspect PROJECT.json [--format json] [--media ffmpeg|native]
   timeline preview PROJECT.json --frame N --output still.png [--guides] [--media ffmpeg|native]
+  timeline preview-range PROJECT.json --start N --count N --step N --output NEW_DIR [--media ffmpeg|native]
   timeline draft PROJECT.json --output NEW_DIR [--size WxH] [--fps N] [--media ffmpeg|native]
   timeline render PROJECT.json --output NEW_FRAME_DIR [--threads N] [--media ffmpeg|native]
   timeline export PROJECT.json --output NEW_FILE.mp4 [--threads N] [--media ffmpeg|native]
@@ -59,8 +60,10 @@ pub(super) fn run(args: &[String]) -> R<()> {
     let (names, switches): (&[&str], &[&str]) = match action {
         "inspect" => (&["format", "media"], &[]),
         "preview" => (&["output", "frame", "media"], &["guides"]),
+        "preview-range" => (&["output", "start", "count", "step", "media"], &[]),
         "draft" => (super::draft::OPTIONS, &[]),
-        "render" | "export" => (&["output", "media", "threads"], &[]),
+        "render" => (&["output", "media", "threads"], &[]),
+        "export" => (&["output", "media", "threads", "progress"], &[]),
         "trim" => (
             &["output", "clip", "start", "count", "media"],
             &["drop-audio"],
@@ -71,6 +74,17 @@ pub(super) fn run(args: &[String]) -> R<()> {
     };
     let opt = Opt::parse(&args[2..], names, switches)?;
     let backend = MediaBackend::parse(&opt)?;
+    // Draft accepts its own backend-independent progress option. The native
+    // encoding callback below applies only to timeline export.
+    let progress = match (action, opt.get("progress")) {
+        ("export", Some("jsonl")) if backend.name() == "native" => true,
+        ("export", Some(_)) => {
+            return Err("timeline export progress requires --media native --progress jsonl".into())
+        }
+        _ => false,
+    };
+    #[cfg(not(feature = "native-media"))]
+    let _ = progress;
     let threads = opt.val("threads", 1usize)?;
     ensure(
         (1..=4).contains(&threads),
@@ -155,6 +169,62 @@ pub(super) fn run(args: &[String]) -> R<()> {
             }
             println!("Saved timeline frame {frame} to {}", out.display());
         }
+        "preview-range" => {
+            let first = number(&opt, "start")?;
+            let count = number(&opt, "count")?;
+            let step = number(&opt, "step")?;
+            let end = first.checked_add(count).ok_or("preview range overflow")?;
+            ensure(
+                (1..=count).contains(&step)
+                    && end <= project.total
+                    && count <= 4 * spec.fps as usize
+                    && count.div_ceil(step) <= 48,
+                "preview needs an in-bounds range of at most four seconds and 48 sampled frames",
+            )?;
+            let out = Path::new(
+                opt.get("output")
+                    .ok_or("preview-range requires --output NEW_DIR")?,
+            );
+            let scratch = Scratch::new(&std::env::temp_dir(), "timeline-preview-range")?;
+            let renderer = project.prepare(&scratch.0, first, end)?;
+            fs::create_dir(out)
+                .map_err(|e| format!("preview-range requires a new output directory: {e}"))?;
+            let width = spec.width as usize;
+            let height = spec.height as usize;
+            let largest = width.max(height);
+            let scale = |side: usize| {
+                if largest <= 384 {
+                    side
+                } else {
+                    (side * 384usize).div_ceil(largest).max(1)
+                }
+            };
+            let w = scale(width);
+            let h = scale(height);
+            for (index, frame) in (first..end).step_by(step).enumerate() {
+                let pixels = renderer.rgb(frame)?;
+                let rgb = if w == width && h == height {
+                    pixels
+                } else {
+                    let image = imgdec::RgbImage::from_raw(spec.width, spec.height, pixels)
+                        .ok_or("invalid preview source pixels")?;
+                    imgdec::imageops::resize(
+                        &image,
+                        w as u32,
+                        h as u32,
+                        imgdec::imageops::FilterType::Triangle,
+                    )
+                    .into_raw()
+                };
+                atomic(&sequence::frame_path(out, index), false, |tmp| {
+                    render::save(tmp, w, h, &rgb)
+                })?;
+            }
+            println!(
+                "{}",
+                json!({"command":"preview-range","first":first,"end":end,"step":step,"samples":count.div_ceil(step)})
+            );
+        }
         "render" => {
             let out = Path::new(
                 opt.get("output")
@@ -180,11 +250,19 @@ pub(super) fn run(args: &[String]) -> R<()> {
             #[cfg(feature = "native-media")]
             if backend == MediaBackend::Native {
                 atomic(out, false, |tmp| {
-                    super::native_media::write_mp4(
+                    super::native_media::write_mp4_with_progress(
                         tmp,
                         project.media_settings(),
                         project.audio.as_deref(),
                         |i| renderer.rgb(i),
+                        |done| {
+                            if progress {
+                                eprintln!(
+                                    "{}",
+                                    json!({"event":"encode","frames":done,"total":project.total})
+                                );
+                            }
+                        },
                     )?;
                     Ok(())
                 })?;

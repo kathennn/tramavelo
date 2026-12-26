@@ -1,0 +1,74 @@
+name: Desktop preview
+on:
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'build.rs'
+      - '.github/workflows/desktop-preview.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    name: Desktop package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install system build and Linux verification packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston patchelf at-spi2-core python3-pyatspi dbus
+      - name: Install independent media verifier on macOS
+        if: runner.os == 'macOS'
+        run: command -v ffprobe || brew install ffmpeg
+      - name: Install NSIS and independent media verifier on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis --no-progress -y
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS'
+          if (Test-Path $nsis) { $nsis >> $env:GITHUB_PATH }
+          if (-not (Get-Command ffprobe -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --no-progress -y
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06 # v4
+        with:
+          version: '6.8.3'
+      - name: Install pinned Rust
+        run: rustup toolchain install 1.89.0 --profile minimal --no-self-update
+      - name: Get QtKeychain source from the pinned release commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: frankosterfeld/qtkeychain
+          ref: e86bc3cbb50b172be61ed857803a372412b6ad85 # 0.18.0
+          path: .desktop-ci/qtkeychain
+          persist-credentials: false
+      - name: Build test package and run mock endpoint checks
+        env:
+          RUSTUP_TOOLCHAIN: '1.89.0'
+        run: python desktop/tests/check-package.py .desktop-ci/qtkeychain .desktop-ci/build
+      - name: Smoke-test the installed Linux package on Wayland
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          installers=(.desktop-ci/build/packages/TramaveloDesktop-*-Linux.sh)
+          [[ ${#installers[@]} == 1 ]]
+          TRAMAVELO_VERIFY_ATSPI=1 bash desktop/tests/linux-installed-smoke.sh "${installers[0]}" .desktop-ci/wayland-smoke
+      - name: Smoke-test the installed macOS or Windows package
+        if: runner.os != 'Linux'
+        run: python desktop/tests/desktop-installed-smoke.py .desktop-ci/build/packages .desktop-ci/installed-smoke

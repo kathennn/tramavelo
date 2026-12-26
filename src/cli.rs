@@ -29,6 +29,7 @@ const HELP: &str = "Tramavelo, a GLB and experimental 2D motion graphics rendere
 
 Commands:
   inspect SCENE.glb [--format json]
+  render-devices [--format json] (probe the optional Vulkan render device)
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
   render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
   draft SCENE.glb --project-frames N --output NEW_DIR [--size WxH] [--fps N]
@@ -81,6 +82,7 @@ pub fn is_command(a: &[String]) -> bool {
         matches!(
             x.as_str(),
             "inspect"
+                | "render-devices"
                 | "draft"
                 | "validate"
                 | "bench"
@@ -190,6 +192,29 @@ pub fn run(a: &[String]) -> R<()> {
     }
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if cmd == "render-devices" {
+        let opt = Opt::parse(&a[1..], &["format"], &[])?;
+        let json_output = opt.json()?;
+        let gpu = render::GpuRenderer::new(false);
+        if json_output {
+            let report = match gpu {
+                Ok(renderer) => {
+                    json!({"command":"render-devices","cpu":true,"vulkan":renderer.adapter()})
+                }
+                Err(reason) => {
+                    json!({"command":"render-devices","cpu":true,"vulkan":null,"reason":reason.to_string()})
+                }
+            };
+            println!("{report}");
+        } else {
+            println!("CPU available");
+            match gpu {
+                Ok(renderer) => println!("Vulkan available: {}", renderer.adapter().name),
+                Err(reason) => println!("Vulkan unavailable: {reason}"),
+            }
+        }
         return Ok(());
     }
     if cmd == "presets" {
