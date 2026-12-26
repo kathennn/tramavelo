@@ -10,7 +10,7 @@ The Rust CLI is the main Tramavelo distribution. The optional, unsigned desktop 
 
 ### Before installing
 
-- The beta targets Linux x86-64 (.deb and AppImage), Windows x86-64 (NSIS), and macOS Apple Silicon and Intel (separate disk images). It is unsigned; Windows or macOS may warn or refuse to launch it. The macOS app is not notarized. Do not bypass system security or managed-device policies to run it.
+- The beta targets Linux x86-64 (.deb and AppImage), Windows x86-64 (NSIS), and macOS Apple Silicon and Intel (separate disk images). It has no trusted release signature: the macOS bundle is not signed with a Developer ID certificate and is not notarized. Windows or macOS may warn or refuse to launch it. Do not bypass system security or managed-device policies to run it.
 - Qt 6.12.1 has a [known font-loading issue](https://www.qt.io/blog/security-advisory-cve-2026-124650-qt) that can close the app. This beta does not fix it. Save often and keep your original projects.
 - Automated installer checks do not cover a physical computer. The user's PC, physical Intel Wayland and a desktop FUSE mount are not qualified. Linux AppImage testing uses its extracted payload. See the [desktop guide](desktop.md) for testing and distribution notes.
 - All downloads should come from the official release and match the per-platform SHA-256 file. Checksums are not signatures. The release provides Qt source, the rebuilt Linux ICU source and patch, and the AppImage runtime source separately from the installers.

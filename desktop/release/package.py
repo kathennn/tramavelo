@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import zipfile
 import platform
 import re
 import shutil
@@ -57,6 +58,37 @@ def exact_version():
     return versions[0]
 
 
+def upstream_rust_notices(source, name, version, destination):
+    package = f'{name}-{version}'
+    if not re.fullmatch(r'[A-Za-z0-9_+.-]+', package):
+        raise RuntimeError('Invalid crate name for upstream notice lookup')
+    archive = ROOT / 'desktop/release/notices/Rust-upstream-notices.zip'
+    with zipfile.ZipFile(archive) as bundle:
+        try:
+            provenance = bundle.read(f'{package}/SOURCE.json')
+        except KeyError as error:
+            raise RuntimeError(f'No verified upstream license files for {package}') from error
+        record = json.loads(provenance)
+        revision = json.loads((source / '.cargo_vcs_info.json').read_text(encoding='utf-8'))['git']['sha1']
+        if (record['crate'], record['version'], record['upstream_revision']) != (name, version, revision):
+            raise RuntimeError(f'Upstream license provenance does not match the published {package} crate')
+        destination.mkdir(parents=True, exist_ok=True)
+        paths = []
+        for entry in record['notices']:
+            file_name = entry['file']
+            if not re.fullmatch(r'[A-Za-z0-9_+.-]+', file_name) or file_name in ('.', '..'):
+                raise RuntimeError(f'Invalid upstream notice filename for {package}')
+            contents = bundle.read(f'{package}/{file_name}')
+            if hashlib.sha256(contents).hexdigest() != entry['sha256']:
+                raise RuntimeError(f'Upstream notice checksum mismatch for {package}')
+            (destination / file_name).write_bytes(contents)
+            paths.append(file_name)
+        if not paths:
+            raise RuntimeError(f'Empty upstream notice set for {package}')
+        (destination / 'SOURCE.json').write_bytes(provenance)
+        return paths + ['SOURCE.json']
+
+
 def inventory(destination, qt, qtkeychain, features, native_target):
     destination.mkdir(parents=True)
     metadata = json.loads(run('cargo', 'metadata', '--locked', '--format-version', '1',
@@ -81,8 +113,13 @@ def inventory(destination, qt, qtkeychain, features, native_target):
             license_folder.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(f, license_folder / f.name)
             copied.append(f.relative_to(source).as_posix())
+        notice_origin = 'published crate source'
+        if not copied:
+            copied = upstream_rust_notices(source, p['name'], p['version'], license_folder)
+            notice_origin = 'matching upstream revision with SOURCE.json provenance'
         crates.append({'name': p['name'], 'version': p['version'], 'source': p['source'],
-                       'repository': p['repository'], 'declared_license': p['license'], 'license_files': copied})
+                       'repository': p['repository'], 'declared_license': p['license'], 'license_files': copied,
+                       'notice_origin': notice_origin})
     if CODEC_CRATES.intersection(p['name'] for p in crates):
         raise RuntimeError('The beta engine must not include native H.264/AAC crates')
     write_json(destination / 'rust-resolved-dependencies.json', {'target': native_target, 'features': features,
@@ -135,8 +172,7 @@ def linux_packages(out, stage, work, version, runtime_build):
     shutil.copyfile(ROOT / 'docs/media/logo.png', appdir / 'tramavelo.png')
     (appdir / '.DirIcon').symlink_to('tramavelo.png')
     launcher = appdir / 'AppRun'
-    launcher.write_text('#!/bin/sh\nset -eu\nappdir=${APPDIR:-$(CDPATH="" cd -- "$(dirname -- "$0")" && pwd -P)}\n'
-                        'exec "$appdir/usr/bin/TramaveloDesktop" "$@"\n', encoding='utf-8')
+    shutil.copyfile(ROOT / 'desktop/release/AppRun', launcher)
     launcher.chmod(0o755)
     run(pinned['appimagetool'], '--appimage-extract-and-run', '--runtime-file', rt / 'runtime-x86_64',
         '--no-appstream', appdir, out / f'TramaveloDesktop-{version}-{BETA}-linux-x86_64.AppImage',
@@ -254,6 +290,8 @@ def main():
                for f in stage.rglob('*')):
             raise RuntimeError('Unexpected separately bundled ICU on a non-Linux target')
         if is_windows:
+            if any(p.name.casefold() == 'opengl32sw.dll' for p in stage.rglob('*')):
+                raise RuntimeError('The beta must use system OpenGL, not the optional Mesa fallback')
             vc_work = stage / 'share/tramavelo/licenses' / 'Microsoft-runtime-provenance.txt'
             bdir = stage / 'bin'
             crt_dlls = [p for p in sorted(redist.glob('*.dll')) if (bdir / p.name).is_file()]
@@ -273,7 +311,7 @@ def main():
             entries.append(dict(path=name, sha256=digest(f), bytes=f.stat().st_size))
     write_json(inventory_path, {'version': version, 'source_commit': sha, 'system': system, 'arch': arch,
                'qt': QT_VERSION, 'qtkeychain_commit': QTKEYCHAIN_REV, 'rust_target': native_target,
-               'features': features, 'channel': BETA, 'signed': False, 'notarized': False,
+               'features': features, 'channel': BETA, 'trusted_release_signature': False, 'notarized': False,
                'scope': 'staged application payload before installer wrapping', 'files': entries})
     if linux:
         if not args.appimage_runtime:

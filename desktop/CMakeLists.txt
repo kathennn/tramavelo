@@ -160,7 +160,9 @@ endif()
 # Only our two interface languages. The English Qt strings are built in.
 set(qt_deploy_options NO_TRANSLATIONS)
 if(WIN32 AND TRAMAVELO_MSVC_REDIST_DIRECTORY)
-    list(APPEND qt_deploy_options NO_COMPILER_RUNTIME)
+    # The beta uses Windows system graphics or Qt Quick's separate software
+    # scene graph, not Qt's optional external Mesa OpenGL rasterizer.
+    list(APPEND qt_deploy_options NO_COMPILER_RUNTIME DEPLOY_TOOL_OPTIONS --no-opengl-sw)
     foreach(dll msvcp140.dll msvcp140_1.dll msvcp140_2.dll msvcp140_atomic_wait.dll
                 msvcp140_codecvt_ids.dll vcruntime140.dll vcruntime140_1.dll concrt140.dll)
         install(FILES "${TRAMAVELO_MSVC_REDIST_DIRECTORY}/${dll}" DESTINATION "${CMAKE_INSTALL_BINDIR}")

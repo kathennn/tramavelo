@@ -21,7 +21,10 @@ cleanup() {
     wait "$pid" || true
 }
 trap cleanup EXIT
-timeout 35s /usr/bin/python3 "$script_dir/linux-atspi-smoke.py" "$output" "${mode[@]}"
+if ! timeout 35s /usr/bin/python3 "$script_dir/linux-atspi-smoke.py" "$output" "${mode[@]}"; then
+    cat "$output/app.log"
+    exit 1
+fi
 if [[ ${TRAMAVELO_SMOKE_NO_FFMPEG:-0} == 1 ]]; then
     if [[ -n ${TRAMAVELO_SMOKE_SCREENSHOT:-} ]]; then
         python3 -c 'from PIL import ImageGrab; import sys; ImageGrab.grab().save(sys.argv[1])' "$TRAMAVELO_SMOKE_SCREENSHOT"

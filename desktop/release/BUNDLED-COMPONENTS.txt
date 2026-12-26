@@ -44,11 +44,15 @@ https://github.com/AppImage/type2-runtime/tree/dd6cebedcbddde9c82f89b011e8e1d40b
 QtKeychain 0.18.0 (BSD terms and license supplied) is built from:
 https://github.com/frankosterfeld/qtkeychain/tree/e86bc3cbb50b172be61ed857803a372412b6ad85
 The bundled Noto font uses the SIL Open Font License. Rust package metadata and
-upstream license files are included under rust-license-files. The Linux bundles
+license files are included under rust-license-files. If the crate archive omitted
+a license text, SOURCE.json records its upstream source. The Linux bundles
 also include SVOX Pico notices and provenance in svox-pico/PROVENANCE.md.
 The Windows installer includes unmodified Microsoft Visual C++ runtime files
 from the Visual Studio 2022 REDIST directory; see Microsoft-runtime-provenance.txt.
+It uses operating-system graphics libraries and does not ship the optional Qt
+Windows software OpenGL fallback. Qt Quick software mode remains available.
 FFmpeg and ffprobe are separate installs, never included in the desktop beta.
 
-The beta has no release code signature or macOS notarization. Do not disable your
-system security or bypass a managed-device security policy to run it.
+The beta has no trusted release signature or macOS notarization. The macOS
+bundle is not signed with a Developer ID certificate. Do not disable your system
+security or bypass a managed-device security policy to run it.

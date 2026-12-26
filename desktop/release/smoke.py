@@ -137,6 +137,8 @@ def verify(folder, mode):
                 env=env, timeout=100)
             run(sys.executable, TESTS / 'verify-smoke-media.py', work, timeout=20)
             if sys.platform == 'win32':
+                if any(p.name.casefold() == 'opengl32sw.dll' for p in install_root.rglob('*')):
+                    raise RuntimeError('The installed Windows beta includes the optional Mesa fallback')
                 DESKTOP['windows_bridge_probe'](gui, work, env)
             if sys.platform.startswith('linux'):
                 libdir = install_root / 'lib'
