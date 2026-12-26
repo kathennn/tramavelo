@@ -29,11 +29,11 @@ pub(super) fn run(scene: &Path, o: &Opt<'_>) -> R<()> {
         if is_json {
             println!(
                 "{}",
-                json!({"command":"motion","experimental":true,"info":info,"load_ms":load_ms,"total_ms":ms(start)})
+                json!({"command":"motion","experimental":false,"info":info,"load_ms":load_ms,"total_ms":ms(start)})
             );
         } else {
             println!(
-                "Motion scene valid: {}x{}, {} frames at {} fps (experimental)",
+                "Motion scene valid: {}x{}, {} frames at {} fps",
                 info.width, info.height, info.frames, info.fps
             );
         }
@@ -134,7 +134,7 @@ pub(super) fn run(scene: &Path, o: &Opt<'_>) -> R<()> {
         "rgb24"
     };
     if is_json {
-        let report = json!({"command":"motion","experimental":true,"info":info,"frame_first":first,"frame_last":last,"rendered_frames":n,"threads":threads,"load_ms":load_ms,"render_and_output_ms":ms(render_start),"total_ms":ms(start),"output_format":mode});
+        let report = json!({"command":"motion","experimental":false,"info":info,"frame_first":first,"frame_last":last,"rendered_frames":n,"threads":threads,"load_ms":load_ms,"render_and_output_ms":ms(render_start),"total_ms":ms(start),"output_format":mode});
         if raw {
             eprintln!("{report}");
         } else {
@@ -142,7 +142,7 @@ pub(super) fn run(scene: &Path, o: &Opt<'_>) -> R<()> {
         }
     } else {
         let report = format!(
-            "Rendered {n} motion frames in {:.2} s ({mode} output included, experimental)",
+            "Rendered {n} motion frames in {:.2} s ({mode} output included)",
             start.elapsed().as_secs_f64()
         );
         if raw {
