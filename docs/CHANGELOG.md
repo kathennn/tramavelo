@@ -4,7 +4,23 @@ Changes in development and in the published versions. See [usage and compatibili
 
 ## Unreleased
 
-- Experimental [timeline editor](timeline.md) for trims, splits, cuts, a simple dissolve, titles and FFmpeg-backed MP4 import/export.
+No changes listed.
+
+## v0.4.0
+
+[Release notes](release-v0.4.0.md)
+
+### Desktop
+
+- Added the bilingual Qt Quick workbench, with editable local project paths, a 2D/3D sample, silent short previews, time-based cuts and verified native MP4 export. [#66](https://github.com/kathennn/tramavelo/pull/66)
+- Added an opt-in local MCP 2025-11-25 stdio bridge, isolated project and output scopes, session review in the desktop app and a generic client example. [#67](https://github.com/kathennn/tramavelo/pull/67)
+
+### CLI and engine
+
+- Added timeline trims, splits, cuts and simple dissolves, a narrow native MP4 path alongside the default FFmpeg path, project draft review, project templates and a serial render queue. [#37](https://github.com/kathennn/tramavelo/pull/37), [#38](https://github.com/kathennn/tramavelo/pull/38), [#50](https://github.com/kathennn/tramavelo/pull/50), [#51](https://github.com/kathennn/tramavelo/pull/51), [#55](https://github.com/kathennn/tramavelo/pull/55)
+- Added local WAV mixing, offline music beds, native captions, Linux offline voice selection, local alignment and directed Spanish narration with sound cues and stem exports. [#39](https://github.com/kathennn/tramavelo/pull/39), [#40](https://github.com/kathennn/tramavelo/pull/40), [#41](https://github.com/kathennn/tramavelo/pull/41), [#42](https://github.com/kathennn/tramavelo/pull/42), [#43](https://github.com/kathennn/tramavelo/pull/43), [#64](https://github.com/kathennn/tramavelo/pull/64)
+- Added procedural 3D scenes, reusable GLB assets and gestures, cinematic shot sequences, named motion presets, 2.5D timeline layers and short portrait captions. Added a measured comparison for a matched 3D workload, not a general hardware speed claim. [#49](https://github.com/kathennn/tramavelo/pull/49), [#53](https://github.com/kathennn/tramavelo/pull/53), [#56](https://github.com/kathennn/tramavelo/pull/56), [#57](https://github.com/kathennn/tramavelo/pull/57), [#58](https://github.com/kathennn/tramavelo/pull/58), [#60](https://github.com/kathennn/tramavelo/pull/60), [#62](https://github.com/kathennn/tramavelo/pull/62)
+- Kept documentation-only audio audition WAVs in the repository but excluded them from the crates.io source archive. No voice resources or shipped sample projects are removed.
 
 ## [v0.3.0](https://github.com/kathennn/tramavelo/releases/tag/v0.3.0) · 25 December 2026
 

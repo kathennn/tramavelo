@@ -2,7 +2,7 @@
 
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-[v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
+[v0.4.0 release preparation](docs/release-v0.4.0.md) · [v0.3.0 release notes](docs/release-v0.3.0.md) · [Changelog](docs/CHANGELOG.md)
 
 <img src="docs/media/logo.png" alt="Tramavelo logo" width="112">
 

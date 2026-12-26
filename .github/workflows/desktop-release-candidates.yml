@@ -30,9 +30,10 @@ jobs:
           persist-credentials: false
       - name: Install Linux build and verification dependencies
         if: runner.os == 'Linux'
+        timeout-minutes: 8
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston xvfb xauth patchelf at-spi2-core python3-pyatspi dbus squashfs-tools
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y libgl1-mesa-dev libegl1-mesa-dev libwayland-dev libxkbcommon-dev libsecret-1-dev libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 ffmpeg weston xvfb xauth patchelf at-spi2-core python3-pyatspi dbus squashfs-tools
       - name: Install NSIS and media verifier on Windows
         if: runner.os == 'Windows'
         shell: pwsh

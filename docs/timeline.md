@@ -2,7 +2,7 @@
 
 For project-clock overlays, keyed 2.5D layers, portrait safe areas and A/B cards, see [Timeline layers](timeline-layers.md).
 
-`tramavelo timeline` edits and composes existing media without a separate video editor. It uses a JSON project, leaves source media untouched and writes a new file for edits or export. The first milestone is CLI-only; a visual editor belongs to the [desktop app](https://github.com/kathennn/tramavelo/issues/30). Nothing here requires Blender after the 3D shot exists. By default, MP4 import/export and checking a prepared WAV use FFmpeg and ffprobe. A source build with `--features native-media` can select `--media native` on any timeline action. See [the experimental native profile](native-media.md) for stricter limits and a workflow with neither executable on PATH.
+`tramavelo timeline` edits and composes existing media without a separate video editor. It uses a JSON project, leaves source media untouched and writes a new file for edits or export. This guide covers the CLI; see the separate [desktop editor guide](desktop.md) for the graphical workbench. Nothing here requires Blender after the 3D shot exists. By default, MP4 import/export and checking a prepared WAV use FFmpeg and ffprobe. A source build with `--features native-media` can select `--media native` on any timeline action. See [the experimental native profile](native-media.md) for stricter limits and a workflow with neither executable on PATH.
 
 ## Try the mixed project
 

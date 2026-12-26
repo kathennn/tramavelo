@@ -15,6 +15,10 @@ cpack --config desktop-build/CPackConfig.cmake -B desktop-pack
 
 CMake builds and bundles a locked Rust executable with `native-media`. Add `-DTRAMAVELO_ENABLE_VULKAN=ON` to include the optional Vulkan code path on Linux or Windows. The CPU features never require a Vulkan driver. `-DTRAMAVELO_ENGINE=/absolute/path/to/tramavelo` can reuse a native-media build for local debugging; do not use a reused binary for release qualification. A testing build adds `--smoke-test <empty-folder>`. Build without it for distribution. Nothing here publishes an installer.
 
+## Automated release candidates
+
+On the v0.4.0 preparation branch, the Desktop release candidates workflow builds with Qt 6.12.1 and a locked Rust 1.89.0 toolchain, without the test-only app mode. Linux uses the Ubuntu 24.04 x86-64 baseline. The workflow builds a DEB and AppImage on Linux, a Windows x86-64 NSIS installer, and separate Apple Silicon and Intel macOS disk images. It tests from each packaged install or extracted AppImage, then keeps checksums and inventories. The binary candidates are not available for download through the workflow. Qt security fixes, source and dependency notices, signing, and the applicable clean system qualification are separate release checks.
+
 ## Qualification, not a claim of support
 
 | Platform | Current test package | Before distribution |
