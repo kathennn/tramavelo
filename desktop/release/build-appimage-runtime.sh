@@ -35,7 +35,9 @@ append_notice() {
     append_notice 'GPL 3 text accompanying the GCC runtime exception' aports/gcc/gcc-14.2.0.tar.xz gcc-14.2.0/COPYING3
 } > "$work/result/Runtime-LICENSE.txt"
 cp "$here"/{appimage-source.py,build-appimage-runtime.sh,appimage-runtime-in-container.sh} "$sources/"
-cp "$here/../../docs/appimage-runtime.md" "$sources/AppImage-rebuild.md"
+doc="$here/../../docs/appimage-runtime.md"
+if [[ ! -f "$doc" ]]; then doc="$here/AppImage-rebuild.md"; fi
+cp "$doc" "$sources/AppImage-rebuild.md"
 cp "$work/result"/{runtime-x86_64.map,runtime-apk-installed.txt,runtime-archive-hashes.txt,Runtime-LICENSE.txt} "$sources/"
 tar --sort=name --mtime='UTC 2026-12-26' --owner=0 --group=0 --numeric-owner \
     -cf - -C "$work" runtime-source | gzip -n > "$work/result/Tramavelo-AppImage-runtime-source.tar.gz"

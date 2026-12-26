@@ -116,7 +116,8 @@ jobs:
           # never part of the app or its installer.
           get_tool() {
             local tool="$1" sha="$2"
-            curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-time 120               "https://evermeet.cx/pub/ffmpeg/$tool-8.1.zip" -o "$tool.zip"
+            curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --max-time 120 \
+              "https://evermeet.cx/pub/$tool/$tool-8.1.zip" -o "$tool.zip"
             printf '%s  %s\n' "$sha" "$tool.zip" | shasum -a 256 -c -
             unzip -p "$tool.zip" "$tool" > "$tool"
             chmod 755 "$tool"

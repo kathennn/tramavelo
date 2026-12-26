@@ -39,7 +39,7 @@ The default install does not require Qt, a GPU, or native MP4 codecs. For MP4 im
 
 ## App
 
-Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The app opens the bundled 2D/3D timeline, previews frames and short silent clips, and edits clips in English or Spanish. The unsigned beta uses separately installed FFmpeg for MP4 export and MP4 project sources. [See the in-app FFmpeg prompt](docs/media/desktop/beta/ffmpeg-install-help.png). No desktop download is available here yet.
+Tramavelo Desktop is in development with Qt 6 and the same Rust engine as the CLI. The app opens the bundled 2D/3D timeline, previews frames and short silent clips, and edits clips in English or Spanish. The unsigned beta uses separately installed FFmpeg for MP4 export and MP4 project sources. [See the in-app FFmpeg prompt](docs/media/desktop/beta/ffmpeg-install-help.png). Check [GitHub Releases](https://github.com/kathennn/tramavelo/releases) for available desktop downloads.
 
 **Running prototype (Linux Wayland, software drawing):** [English home](docs/media/desktop/wayland/home-en.png) · [Spanish home](docs/media/desktop/wayland/home-es.png) · [2D preview](docs/media/desktop/wayland/editor-2d.png) · [3D preview](docs/media/desktop/wayland/editor-3d.png) · [Verified local export](docs/media/desktop/wayland/exported.png) · [Optional chat](docs/media/desktop/wayland/optional-chat.png) · [Timed CPU preview](docs/media/desktop/wayland/timeline-playing.png) · [3D source preview with actual renderer paths](docs/media/desktop/wayland/source-3d-cpu.png) · [Keyboard-ready export path](docs/media/desktop/wayland/export-path-accessible.png).
 

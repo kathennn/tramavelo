@@ -12,8 +12,10 @@ runtime=$PWD/type2-runtime-dd6cebedcbddde9c82f89b011e8e1d40b6e43868
   meson setup build --prefix=/usr --default-library=static -Dexamples=false -Dtests=false
   ninja -C build -j3 lib/libfuse3.a
   install -m 644 build/lib/libfuse3.a /usr/lib/
-  install -d /usr/include/fuse3
+  install -d /usr/include/fuse3 /usr/lib/pkgconfig
   install -m 644 include/fuse*.h include/cuse_lowlevel.h build/libfuse_config.h /usr/include/fuse3/
+  install -m 644 build/meson-private/fuse3.pc /usr/lib/pkgconfig/fuse3.pc
+  test "$(pkg-config --modversion fuse3)" = 3.15.0
 )
 (
   cd squashfuse-0.5.2
