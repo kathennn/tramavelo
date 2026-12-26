@@ -74,12 +74,14 @@ pub(super) fn run(args: &[String]) -> R<()> {
     };
     let opt = Opt::parse(&args[2..], names, switches)?;
     let backend = MediaBackend::parse(&opt)?;
-    let progress = match opt.get("progress") {
-        None => false,
-        Some("jsonl") if backend.name() == "native" => true,
-        Some(_) => {
+    // Draft accepts its own backend-independent progress option. The native
+    // encoding callback below applies only to timeline export.
+    let progress = match (action, opt.get("progress")) {
+        ("export", Some("jsonl")) if backend.name() == "native" => true,
+        ("export", Some(_)) => {
             return Err("timeline export progress requires --media native --progress jsonl".into())
         }
+        _ => false,
     };
     #[cfg(not(feature = "native-media"))]
     let _ = progress;
