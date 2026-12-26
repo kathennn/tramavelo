@@ -213,6 +213,14 @@ impl Scope {
                 "Could not create the private working directory.",
             )
         })?;
+        // The timeline compiler canonicalizes every asset before checking its prefix.
+        // Use the same representation for the root (including Windows verbatim paths).
+        let root = root.canonicalize().map_err(|_| {
+            Fault::new(
+                "working_folder_unavailable",
+                "Could not resolve the private working directory.",
+            )
+        })?;
         let mut bytes = Vec::new();
         open_file(&input, &name)
             .map_err(|_| {

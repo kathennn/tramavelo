@@ -18,7 +18,17 @@ struct Client {
 }
 impl Client {
     fn start(project: &Path, output: &Path) -> Self {
-        let mut child = Command::new(BIN)
+        Self::start_with_temp(project, output, None)
+    }
+    fn start_with_temp(project: &Path, output: &Path, work: Option<&Path>) -> Self {
+        let mut command = Command::new(BIN);
+        if let Some(work) = work {
+            command
+                .env("TMPDIR", work)
+                .env("TEMP", work)
+                .env("TMP", work);
+        }
+        let mut child = command
             .arg("mcp")
             .arg("--authorize-local")
             .arg("--project")
@@ -367,4 +377,28 @@ fn a_replaced_output_folder_requires_new_approval() {
     assert_eq!(fs::read_dir(&moved).unwrap().count(), 0);
     assert_eq!(fs::read_dir(&f.output).unwrap().count(), 0);
     c.finish();
+}
+
+#[cfg(unix)]
+#[test]
+fn compiler_and_assets_use_the_same_canonical_private_root() {
+    let f = Fixture::new();
+    let temp = f.output.with_file_name("private tmp");
+    let alias = f.output.with_file_name("tmp alias");
+    fs::create_dir(&temp).unwrap();
+    std::os::unix::fs::symlink(&temp, &alias).unwrap();
+    let mut c = Client::start_with_temp(&f.input.join("project.json"), &f.output, Some(&alias));
+    c.initialize();
+    assert_eq!(
+        c.tool("project_inspect", json!({}))["project"]["frames"],
+        12
+    );
+    let job = c.tool("render_start", json!({}))["job"].as_u64().unwrap();
+    assert_eq!(wait(&mut c, job)["state"], "verified");
+    assert_eq!(
+        c.tool("export_mp4", json!({"job":job,"name":"canonical.mp4"}))["verified"],
+        true
+    );
+    c.finish();
+    assert_eq!(fs::read_dir(&temp).unwrap().count(), 0);
 }
