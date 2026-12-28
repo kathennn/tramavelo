@@ -1580,6 +1580,8 @@ dependencies = [
 [[package]]
 name = "tramavelo-ease"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "07179e0a65c43d50588f62ea88a0b970688ce38ba417ee613e61f13a0d91411b"
 dependencies = [
  "serde",
  "serde_json",
