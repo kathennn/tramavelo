@@ -917,14 +917,17 @@ impl Build {
         )?;
         // The volume keeps the vessel wall up to the fill, then closes on top.
         // The node sits at the waterline, so the volume is built downward from 0.
+        // The wall is inset a fraction of a percent so the liquid sits just
+        // inside the vessel instead of fighting it for the same pixels.
+        let inset = 0.997;
         let mut wall: Vec<[f32; 2]> = w
             .profile
             .iter()
             .copied()
             .filter(|s| s[1] < height)
-            .map(|[r, y]| [r, y - height])
+            .map(|[r, y]| [r * inset, y - height])
             .collect();
-        wall.push([radius, 0.]);
+        wall.push([radius * inset, 0.]);
         expect(
             wall.len() >= 2 && wall.windows(2).all(|w| w[1][1] > w[0][1]),
             "water needs at least two profile samples below the fill level",
@@ -944,7 +947,7 @@ impl Build {
             }
         };
         let surface = WaterShape {
-            radius,
+            radius: radius * inset,
             rings: w.rings,
             segments: w.segments,
             amplitude: w.amplitude,

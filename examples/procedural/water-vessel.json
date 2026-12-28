@@ -3,23 +3,23 @@
   "materials": {
     "glass": {
       "base_color": [
-        0.72,
-        0.86,
-        0.92
+        0.66,
+        0.82,
+        0.9
       ],
       "roughness": 0.08,
-      "opacity": 0.04,
-      "rim_opacity": 0.5,
-      "rim_falloff": 2.6,
+      "opacity": 0.03,
+      "rim_opacity": 0.22,
+      "rim_falloff": 3.0,
       "double_sided": true
     },
     "water": {
       "base_color": [
         0.05,
-        0.24,
-        0.3
+        0.22,
+        0.28
       ],
-      "roughness": 0.055,
+      "roughness": 0.16,
       "metallic": 0.0,
       "rim_opacity": 0.3,
       "rim_falloff": 2.0,
@@ -80,28 +80,6 @@
       "primitive": {
         "shape": "box",
         "material": "lamp"
-      }
-    },
-    {
-      "id": "sun",
-      "translation": [
-        2.4,
-        3.4,
-        3.0
-      ],
-      "rotation_deg": [
-        -34,
-        32,
-        0
-      ],
-      "light": {
-        "kind": "directional",
-        "intensity": 3.4,
-        "color": [
-          1.0,
-          0.96,
-          0.9
-        ]
       }
     },
     {
@@ -168,7 +146,7 @@
             "segments": 96,
             "fill": 0.22,
             "rings": 24,
-            "amplitude": 0.014,
+            "amplitude": 0.04,
             "period": 1.6,
             "seed": 0.0,
             "animation": "Ripple",
@@ -214,8 +192,8 @@
                 0.84
               ]
             ],
-            "radial": 1.6,
-            "angular": 3.0
+            "radial": 2.0,
+            "angular": 6.0
           }
         }
       ]
@@ -284,7 +262,7 @@
             "segments": 96,
             "fill": 0.55,
             "rings": 24,
-            "amplitude": 0.014,
+            "amplitude": 0.04,
             "period": 1.6,
             "seed": 1.3,
             "animation": "Ripple",
@@ -330,8 +308,8 @@
                 0.84
               ]
             ],
-            "radial": 1.6,
-            "angular": 3.0
+            "radial": 2.0,
+            "angular": 6.0
           }
         }
       ]
@@ -400,7 +378,7 @@
             "segments": 96,
             "fill": 0.86,
             "rings": 24,
-            "amplitude": 0.014,
+            "amplitude": 0.04,
             "period": 1.6,
             "seed": 2.6,
             "animation": "Ripple",
@@ -446,8 +424,8 @@
                 0.84
               ]
             ],
-            "radial": 1.6,
-            "angular": 3.0
+            "radial": 2.0,
+            "angular": 6.0
           }
         }
       ]
@@ -456,13 +434,13 @@
       "id": "wide",
       "translation": [
         0,
-        0.35,
-        4.8
+        0.8,
+        5.4
       ],
       "camera": {
         "look_at": [
           0,
-          -0.05,
+          0.02,
           0
         ],
         "vertical_fov_deg": 36,
@@ -472,14 +450,14 @@
     {
       "id": "close",
       "translation": [
-        -0.35,
-        0.45,
-        1.35
+        -0.42,
+        0.34,
+        2.85
       ],
       "camera": {
         "look_at": [
-          -0.35,
-          -0.05,
+          -0.42,
+          -0.08,
           0
         ],
         "vertical_fov_deg": 40,
@@ -487,43 +465,97 @@
       }
     },
     {
-      "id": "top",
+      "id": "key",
       "translation": [
-        0,
-        2.6,
-        2.2
+        -1.2,
+        0.55,
+        -0.9
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 20.0,
+        "color": [
+          1,
+          0.97,
+          0.92
+        ],
+        "range": 9.0
+      }
+    },
+    {
+      "id": "fill",
+      "translation": [
+        1.1,
+        0.5,
+        0.8
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 12.0,
+        "color": [
+          0.82,
+          0.9,
+          1.0
+        ],
+        "range": 9.0
+      }
+    },
+    {
+      "id": "sun",
+      "translation": [
+        -1.5,
+        0.7,
+        -2.2
       ],
       "rotation_deg": [
-        -62,
-        0,
+        18,
+        -30,
         0
       ],
       "light": {
         "kind": "directional",
-        "intensity": 1.8,
+        "intensity": 2.4,
         "color": [
-          1.0,
+          1,
           0.98,
           0.95
         ]
       }
     },
     {
-      "id": "glint",
+      "id": "top",
       "translation": [
-        -0.35,
-        1.15,
-        -1.1
+        -0.4,
+        1.5,
+        1.4
       ],
       "light": {
         "kind": "point",
-        "intensity": 22.0,
+        "intensity": 10.0,
         "color": [
-          1.0,
-          0.98,
-          0.94
+          1,
+          0.99,
+          0.96
         ],
         "range": 9.0
+      }
+    },
+    {
+      "id": "rim",
+      "translation": [
+        -0.9,
+        0.9,
+        0.3
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 14.0,
+        "color": [
+          0.9,
+          0.95,
+          1.0
+        ],
+        "range": 8.0
       }
     }
   ]

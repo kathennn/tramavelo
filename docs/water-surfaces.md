@@ -6,8 +6,9 @@ A close-up of rising water needs three things: a surface that moves, highlights 
 
 ```json
 {"id": "water", "primitive": {"shape": "water", "material": "water",
-  "fill": 0.55, "rings": 14, "amplitude": 0.012, "period": 1.6, "seed": 1.3,
-  "segments": 64, "animation": "Ripple",
+  "fill": 0.55, "rings": 24, "segments": 96, "amplitude": 0.04,
+  "radial": 2.0, "angular": 6.0, "period": 1.6, "seed": 1.3,
+  "animation": "Ripple",
   "profile": [[0.34, -0.95], [0.17, -0.72], [0.44, -0.10], [0.47, 0.16], [0.36, 0.84]]}}
 ```
 
@@ -15,14 +16,45 @@ A close-up of rising water needs three things: a surface that moves, highlights 
 | --- | --- | --- |
 | `profile` | 2..=64 samples | The vessel profile, the same shape a lathe takes. |
 | `fill` | 0..=1 | Where the surface sits in the profile's height range. |
-| `rings` | 2..=48 | Concentric bands. Each one is its own node. |
-| `segments` | 8..=128 | Facets around each ring. |
-| `amplitude` | 0..=0.25 | Vertical travel of a ring. `0` turns the ripple off. |
+| `rings` | 2..=48 | Concentric bands across the surface. |
+| `segments` | 8..=128 | Facets around the surface and the volume. |
+| `amplitude` | 0..=0.25 | Height of the ripple. `0` turns the effect off. |
+| `radial`, `angular` | any | Wave numbers of the long swell, radially and around the axis. |
 | `period` | 0.05..=60 | Seconds for one cycle. |
-| `phase`, `seed` | any | Offsets so neighbouring rings and separate surfaces do not move in lockstep. |
+| `seed` | any | Offsets the phase so separate surfaces do not move in lockstep. |
 | `animation` | name | Clip the generated keys join. Defaults to `Ripple`. |
 
-The builder interpolates the vessel radius at `fill`, so the outermost ring stops exactly at the wall: the surface cannot protrude through it, whatever the profile does. Each ring is a shallow cone whose slope alternates outward, and each ring gets translation keys on Y at 16 samples per period. Because the rings tilt and move, the specular response travels across the surface even when the camera is held still.
+The primitive expands into two nodes:
+
+- `…/body` is a lathe of the vessel profile up to the waterline, closed at the bottom. This is the liquid volume, and it is what makes the water read as a filled body rather than a lid.
+- `…/surface` is one connected height field over the disc at the waterline.
+
+Both use the vessel radius at `fill`, so the waterline follows the profile. The wall of the volume and the outer edge of the surface are inset by 0.3 % of the radius: sitting exactly on the vessel surface makes the two fight for the same pixels, which shows up as a lattice of bright slivers on the wall.
+
+## Why the surface is one mesh
+
+The surface is a single grid: one vertex on the axis, then `rings` rings of `segments` vertices, two triangles per quad, all wound the same way round. Two things went wrong earlier and are worth not repeating:
+
+- Winding the two halves of a quad in opposite directions leaves half the triangles back-facing, and the surface shades as a checkerboard of facets.
+- Duplicating the centre row leaves zero-area triangles on the axis that shade as a dark dot.
+
+Both triangles of every quad therefore turn the same way round, and the axis carries a single vertex.
+
+## The ripple
+
+The height field is a long swell plus a shorter chop:
+
+```
+t = r / radius
+taper = (1 - t²)²
+swell = sin(2π · radial · t + angular · θ)
+chop  = sin(2π · (2.7 · radial · t - 0.35) - 1.6 · angular · θ + 1.1)
+height = amplitude · taper · (swell + 0.55 · chop) / 1.55
+```
+
+The taper takes the ripple to zero at the wall, so the surface always meets the vessel instead of poking through it. A single sine reads as a machined groove; the pair reads as a disturbed surface. Normals come from central differences on the same function, so the highlight follows the geometry exactly.
+
+Motion is the surface node's own animation: one full turn per `period` plus a small bob, both keyed at 16 samples per period. The baked pattern is not radially symmetric, so turning it slides the crests around the vessel and the highlights travel with them even when the camera is held still.
 
 Everything is a pure function of time, so two renders of the same frame are byte-identical, and a `period` that divides the clip gives a clean loop.
 
@@ -32,15 +64,17 @@ Everything is a pure function of time, so two renders of the same frame are byte
 
 ```bash
 tramavelo scene build examples/procedural/water-vessel.json --output /tmp/water.glb
-tramavelo render /tmp/water.glb --output water-wide.png --frame 0 --fps 24 --size 640x400 --camera wide
-tramavelo render /tmp/water.glb --output water-close.png --frame 6 --fps 24 --size 640x400 --camera close
+tramavelo render /tmp/water.glb --output water-wide.png --frame 0 --fps 24 --size 720x460 --camera wide
+tramavelo render /tmp/water.glb --output water-close.png --frame 6 --fps 24 --size 720x460 --camera close
 ```
 
 ![Water at three fill levels](media/v0.5.0/water/water-wide.png)
 
 ![The ripple in close-up](media/v0.5.0/water/water-close.png)
 
-Measured in the sandbox: the build reports 54 nodes, 45 meshes, 9,288 triangles and 482,720 bytes; a 640x400 frame at `--quality max` takes 471.90 ms from the wide camera and 955.70 ms from the close one, where the surface covers much more of the frame.
+Measured in the sandbox: the build reports 21 nodes, 9 meshes, 5 lights and 785,504 bytes; a 720x460 frame at `--quality max` takes 954.78 ms from the wide camera and 1,859.02 ms from the close one, where the surface and the glass cover most of the frame.
+
+The surface needs light to show: a raking point light low on one side and a second one above and slightly behind the camera give the travelling glints. With a single distant light the surface is a flat tint, because the renderer has no environment map to reflect.
 
 ## What the test checks
 
@@ -48,7 +82,7 @@ Measured in the sandbox: the build reports 54 nodes, 45 meshes, 9,288 triangles 
 
 ## Limits
 
-- The ripple is vertical motion of concentric rings, not a height field or a wave equation. It reads as water at a distance and in a close-up of a small vessel; it is not a simulation of a real surface.
-- Rings are flat bands, so the surface has no foam, spray, refraction or caustics. Reflections come from the ordinary specular path.
-- A ring cannot be seen from below once it is inside an opaque vessel wall; the preset is meant for a see-through vessel or an open one.
-- The generated keys add one track per ring, which counts against the scene's 32,768 key budget.
+- The ripple is a height field, not a wave equation. It reads as a disturbed surface in a close-up of a small vessel; it is not a simulation.
+- The liquid is opaque. A see-through liquid needs refraction, which this renderer does not do; the glass shell is drawn as stylized glass (see [stylized-glass.md](stylized-glass.md)), not as a refracting medium.
+- No foam, spray, bubbles or caustics.
+- Each water node adds two tracks (translation and rotation) to the clip, which counts against the scene's 32,768 key budget.
