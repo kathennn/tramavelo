@@ -260,3 +260,32 @@ fn particle_burst_moves_and_expires() {
         "particles are gone after their lifetime"
     );
 }
+
+#[test]
+fn group_shadow_and_blend_change_the_composite() {
+    let work = Scratch::new();
+    let card = |shadow: bool| {
+        let mut effects = json!({});
+        if shadow {
+            effects["shadow"] = json!({"color":[0,0,0,255],"dx":10,"dy":10,"blur":6,"opacity":0.8});
+        }
+        json!({"transform":{"x":10,"y":10},"content":{"kind":"group","isolated":true,
+            "effects":effects,
+            "layers":[{"content":{"kind":"shape","shape":{"kind":"rect","x":0,"y":0,"w":20,"h":20},
+                       "fill":{"kind":"solid","color":[255,255,255,255]}}}]}})
+    };
+    let mut bright = scene(64, 64, 10, 2, vec![card(false)]);
+    bright["background"] = json!([255, 255, 255, 255]);
+    let mut bright_shadow = scene(64, 64, 10, 2, vec![card(true)]);
+    bright_shadow["background"] = json!([255, 255, 255, 255]);
+    let plain = Project::open(&work.write("plain.json", &bright)).unwrap();
+    let shadowed = Project::open(&work.write("shadow.json", &bright_shadow)).unwrap();
+    let a = plain.frame(0).unwrap();
+    let b = shadowed.frame(0).unwrap();
+    assert_eq!(at(&a, 64, 36, 36), [255, 255, 255], "no shadow outside the card");
+    assert!(
+        at(&b, 64, 36, 36)[0] < 200,
+        "the shadow darkens the pixels just outside the card"
+    );
+    assert_ne!(a, b);
+}
