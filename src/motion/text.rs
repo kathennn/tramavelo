@@ -374,6 +374,9 @@ impl Compiler {
 }
 
 impl Layout {
+    /// Draw the text in three passes: every shadow, then every outline, then
+    /// every fill. Per-glyph order would paint a neighbour's outline over the
+    /// previous letter.
     pub(super) fn draw(
         &self,
         dst: &mut sk::Pixmap,
@@ -381,6 +384,7 @@ impl Layout {
         alpha: f32,
         highlight: Option<(f64, Color, f32, f32, f32)>,
     ) {
+        let mut placed = Vec::new();
         for r in &self.runs {
             let active = highlight.filter(|(t, _, _, _, _)| {
                 (f64::from(r.start)..f64::from(r.end)).contains(t)
@@ -417,25 +421,27 @@ impl Layout {
                 } else {
                     &g.glyph
                 };
-                if let Some((sprite, dx, dy, pad)) = &glyph.shadow {
-                    draw_pixmap(
-                        dst,
-                        sprite,
-                        base.pre_translate(r.x + g.x + dx - pad, r.y + g.y + dy - pad),
-                        alpha,
-                    );
-                }
-                if let Some((sprite, pad)) = &glyph.outline {
-                    draw_pixmap(
-                        dst,
-                        sprite,
-                        base.pre_translate(r.x + g.x - pad, r.y + g.y - pad),
-                        alpha,
-                    );
-                }
-                if let Some(p) = &glyph.sprite {
-                    draw_pixmap(dst, p, base.pre_translate(r.x + g.x, r.y + g.y), alpha);
-                }
+                placed.push((base, r.x + g.x, r.y + g.y, glyph));
+            }
+        }
+        for (base, x, y, glyph) in &placed {
+            if let Some((sprite, dx, dy, pad)) = &glyph.shadow {
+                draw_pixmap(
+                    dst,
+                    sprite,
+                    base.pre_translate(x + dx - pad, y + dy - pad),
+                    alpha,
+                );
+            }
+        }
+        for (base, x, y, glyph) in &placed {
+            if let Some((sprite, pad)) = &glyph.outline {
+                draw_pixmap(dst, sprite, base.pre_translate(x - pad, y - pad), alpha);
+            }
+        }
+        for (base, x, y, glyph) in &placed {
+            if let Some(p) = &glyph.sprite {
+                draw_pixmap(dst, p, base.pre_translate(*x, *y), alpha);
             }
         }
     }

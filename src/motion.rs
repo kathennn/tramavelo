@@ -257,6 +257,9 @@ fn compile_fx(effects: Effects) -> MotionResult<Fx> {
 }
 
 /// Box blur of a premultiplied RGBA pixmap, three passes per axis.
+///
+/// Each pass is a sliding window over a running sum, so the cost is linear in
+/// the pixel count instead of scaling with the radius.
 fn blur_pixmap(src: &sk::Pixmap, radius: f32) -> sk::Pixmap {
     let (w, h) = (src.width() as usize, src.height() as usize);
     let r = radius.round() as usize;
@@ -265,32 +268,46 @@ fn blur_pixmap(src: &sk::Pixmap, radius: f32) -> sk::Pixmap {
     }
     let mut data: Vec<f32> = src.data().iter().map(|v| f32::from(*v)).collect();
     let mut tmp = vec![0f32; data.len()];
+    let mut row = vec![0f32; w * 4];
+    let mut column = vec![0f32; h * 4];
     for _ in 0..3 {
         for y in 0..h {
-            for x in 0..w {
-                let from = x.saturating_sub(r);
-                let to = (x + r).min(w - 1);
-                let count = (to - from + 1) as f32;
-                for c in 0..4 {
-                    let mut sum = 0f32;
-                    for xx in from..=to {
-                        sum += data[(y * w + xx) * 4 + c];
-                    }
+            row.copy_from_slice(&data[y * w * 4..(y + 1) * w * 4]);
+            for c in 0..4 {
+                let mut sum: f32 = (0..=r.min(w - 1)).map(|x| row[x * 4 + c]).sum();
+                let mut count = (r.min(w - 1) + 1) as f32;
+                for x in 0..w {
                     tmp[(y * w + x) * 4 + c] = sum / count;
+                    if x + r + 1 < w {
+                        sum += row[(x + r + 1) * 4 + c];
+                        count += 1.;
+                    }
+                    if x >= r {
+                        sum -= row[(x - r) * 4 + c];
+                        count -= 1.;
+                    }
                 }
             }
         }
         for x in 0..w {
             for y in 0..h {
-                let from = y.saturating_sub(r);
-                let to = (y + r).min(h - 1);
-                let count = (to - from + 1) as f32;
                 for c in 0..4 {
-                    let mut sum = 0f32;
-                    for yy in from..=to {
-                        sum += tmp[(yy * w + x) * 4 + c];
-                    }
+                    column[y * 4 + c] = tmp[(y * w + x) * 4 + c];
+                }
+            }
+            for c in 0..4 {
+                let mut sum: f32 = (0..=r.min(h - 1)).map(|y| column[y * 4 + c]).sum();
+                let mut count = (r.min(h - 1) + 1) as f32;
+                for y in 0..h {
                     data[(y * w + x) * 4 + c] = sum / count;
+                    if y + r + 1 < h {
+                        sum += column[(y + r + 1) * 4 + c];
+                        count += 1.;
+                    }
+                    if y >= r {
+                        sum -= column[(y - r) * 4 + c];
+                        count -= 1.;
+                    }
                 }
             }
         }
