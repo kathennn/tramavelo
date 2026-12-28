@@ -30,7 +30,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [ ] #72 lathed and profile meshes with UVs in native 3D scenes
 - [ ] #73 view-dependent rim opacity for stylized glass
 - [ ] #74 deterministic animated water surfaces
-- [ ] #75 report missing tangents and ignored texture transforms in GLB validation
+- [x] #75 report missing tangents and ignored texture transforms in GLB validation
 - [ ] #76 FFmpeg MP4 export with explicit SDR conversion and tags
 - [ ] #77 reduce opaque base-color shimmer with linear-light mipmaps
 - [ ] #78 opt-in hemispheric ambient look
