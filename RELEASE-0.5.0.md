@@ -14,7 +14,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [x] #83 text and caption outline and shadow
 - [x] #84 overshoot easings and per-property keyframe tracks
 - [x] #85 trim-path and animated dash offset (path morph still missing)
-- [ ] #85b path morph: keyframed `ops` with interpolation
+- [x] #85b path morph: keyframed `ops` with interpolation (9c3645a)
 - [x] #86 deterministic particles and instancing
 - [x] #87 path following and keyframed 2D camera
 - [x] #88 animated counters with locale formatting
