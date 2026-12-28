@@ -424,7 +424,6 @@ fn solid(raw: Color) -> sk::Paint<'static> {
     p
 }
 
-#[cfg(feature = "local-bridge")]
 #[doc(hidden)]
 pub fn local_scene_files(path: &Path) -> MotionResult<Vec<String>> {
     fn collect(layers: &[Layer], files: &mut Vec<String>) {
@@ -437,7 +436,7 @@ pub fn local_scene_files(path: &Path) -> MotionResult<Vec<String>> {
             }
         }
     }
-    let scene: Scene = serde_json::from_slice(&read_limited(path, 2 << 20)?)?;
+    let scene: Scene = serde_json::from_slice(&read_limited(path, 16 << 20)?)?;
     let mut files: Vec<_> = scene
         .fonts
         .into_values()
@@ -542,28 +541,63 @@ impl Project {
 
     /// Render a zero-based frame as opaque, row-major RGB8.
     pub fn frame(&self, index: usize) -> MotionResult<Vec<u8>> {
-        valid(
-            index < self.info.frames,
-            "motion frame is outside the scene",
-        )?;
-        let t = index as f64 * 1000. / f64::from(self.info.fps);
         let mut out = sk::Pixmap::new(self.info.width, self.info.height)
             .ok_or("cannot allocate motion canvas")?;
         out.fill(color(self.background));
-        let cam = self.camera.as_ref();
-        if let Some(s) = &self.samples {
-            for node in s.frame(index)? {
-                node.render(t, &mut out, sk::Transform::identity(), 1., cam, false)?;
-            }
-        }
-        for node in &self.layers {
-            node.render(t, &mut out, sk::Transform::identity(), 1., cam, false)?;
-        }
+        self.draw_layers(index, &mut out)?;
         Ok(out
             .data()
             .chunks_exact(4)
             .flat_map(|p| [p[0], p[1], p[2]])
             .collect())
+    }
+
+    /// Composite one frame over an existing opaque, row-major RGB8 canvas.
+    ///
+    /// The scene background is ignored: only its layers are drawn, with
+    /// source-over alpha, which is what a 2D overlay on a glTF frame needs.
+    pub fn render_over(&self, index: usize, base_rgb: &mut [u8]) -> MotionResult<()> {
+        let expected = self.info.width as usize * self.info.height as usize * 3;
+        valid(
+            base_rgb.len() == expected,
+            "motion overlay canvas must match the scene dimensions in RGB8",
+        )?;
+        let mut overlay = sk::Pixmap::new(self.info.width, self.info.height)
+            .ok_or("cannot allocate motion overlay")?;
+        overlay.fill(sk::Color::from_rgba8(0, 0, 0, 0));
+        self.draw_layers(index, &mut overlay)?;
+        for (src, dst) in overlay
+            .data()
+            .chunks_exact(4)
+            .zip(base_rgb.chunks_exact_mut(3))
+        {
+            // tiny-skia stores premultiplied RGBA, so this is source-over on RGB8.
+            let inverse_alpha = 255 - u32::from(src[3]);
+            for channel in 0..3 {
+                dst[channel] = (u32::from(src[channel])
+                    + (u32::from(dst[channel]) * inverse_alpha + 127) / 255)
+                    .min(255) as u8;
+            }
+        }
+        Ok(())
+    }
+
+    fn draw_layers(&self, index: usize, dst: &mut sk::Pixmap) -> MotionResult<()> {
+        valid(
+            index < self.info.frames,
+            "motion frame is outside the scene",
+        )?;
+        let t = index as f64 * 1000. / f64::from(self.info.fps);
+        let cam = self.camera.as_ref();
+        if let Some(s) = &self.samples {
+            for node in s.frame(index)? {
+                node.render(t, dst, sk::Transform::identity(), 1., cam, false)?;
+            }
+        }
+        for node in &self.layers {
+            node.render(t, dst, sk::Transform::identity(), 1., cam, false)?;
+        }
+        Ok(())
     }
 }
 

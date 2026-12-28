@@ -25,7 +25,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Instant,
 };
-use tramavelo::{compatibility::Report, render, Asset, Pose, Projection};
+use tramavelo::{compatibility::Report, motion::Project as MotionProject, render, Asset, Pose, Projection};
 type R<T> = Result<T, Box<dyn Error>>;
 type WorkerResult<T> = std::result::Result<T, String>;
 const HELP: &str = "Tramavelo, a CPU renderer for GLB scenes and 2D motion graphics
@@ -36,7 +36,7 @@ Commands:
   inspect SCENE.glb [--format json]
   render-devices [--format json] (probe the optional Vulkan render device)
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
-  render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
+  render SCENE.glb --output PATH [--frame 0 | --frames 0..=719] [--motion-overlay SCENE.json]
   draft SCENE.glb --project-frames N --output NEW_DIR [--size WxH] [--fps N]
   bench SCENE.glb [--frames 0..=23] [--warmup 2] [--repeat 3]
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (2D motion graphics)
@@ -68,6 +68,7 @@ Render/bench options:
   --gpu-software (Vulkan CPU adapter for testing, not GPU acceleration)
   --exposure FACTOR (default 1.15, or 1.0 with --reference-settings)
   --threads auto|N | --jobs N | --timeline sample-times.json
+  --motion-overlay SCENE.json (render-only, pixel-space 2D over each glTF frame)
   --format text|json | --progress jsonl | --profile | --overwrite
 
 Quality defaults to max (25 coverage samples). preview is 4; balanced is 9.
@@ -331,6 +332,7 @@ pub fn run(a: &[String]) -> R<()> {
             "quality",
             "coverage-samples",
             "depth-out",
+            "motion-overlay",
             "lighting",
             "reference-settings",
             "lut",
@@ -380,7 +382,12 @@ pub fn run(a: &[String]) -> R<()> {
             "bench" => {
                 !matches!(
                     key,
-                    "asset-only" | "output" | "overwrite" | "manifest" | "resume"
+                    "asset-only"
+                        | "output"
+                        | "overwrite"
+                        | "manifest"
+                        | "resume"
+                        | "motion-overlay"
                 ) && !draft_extra(key)
             }
             "render" => !matches!(key, "asset-only" | "warmup" | "repeat") && !draft_extra(key),
@@ -395,6 +402,7 @@ pub fn run(a: &[String]) -> R<()> {
                     | "resume"
                     | "overwrite"
                     | "jobs"
+                    | "motion-overlay"
             ),
             _ => false,
         };
@@ -406,6 +414,13 @@ pub fn run(a: &[String]) -> R<()> {
     if matches!(cmd, "inspect" | "validate") {
         return report_compatibility(cmd, path, &o, is_json);
     }
+    let motion_overlay = o
+        .get("motion-overlay")
+        .map(|scene| {
+            MotionProject::open(Path::new(scene))
+                .map_err(|error| io::Error::other(error.to_string()))
+        })
+        .transpose()?;
     let managed = o.has("manifest") || o.has("resume");
     if managed && o.has("overwrite") {
         return Err(
@@ -422,10 +437,31 @@ pub fn run(a: &[String]) -> R<()> {
         ("reference_settings", o.get("reference-settings")),
         ("lut", o.get("lut")),
         ("timeline", o.get("timeline")),
+        ("motion-overlay", o.get("motion-overlay")),
     ];
+    let fingerprint_inputs = || -> R<BTreeMap<String, sequence::Fingerprint>> {
+        let mut files = sequence::input_fingerprints(path, &inputs)?;
+        if let Some(scene) = o.get("motion-overlay") {
+            let scene_path = Path::new(scene);
+            let root = scene_path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            let dependencies = tramavelo::motion::local_scene_files(scene_path)
+                .map_err(|error| io::Error::other(error.to_string()))?;
+            for (index, relative) in dependencies.into_iter().enumerate() {
+                let dependency = fs::canonicalize(root.join(relative))?;
+                files.insert(
+                    format!("motion-overlay-asset-{index:04}"),
+                    sequence::fingerprint(&dependency)?,
+                );
+            }
+        }
+        Ok(files)
+    };
     let start = Instant::now();
     let before = if managed {
-        Some(sequence::input_fingerprints(path, &inputs)?)
+        Some(fingerprint_inputs()?)
     } else {
         None
     };
@@ -578,6 +614,26 @@ pub fn run(a: &[String]) -> R<()> {
             Ok((i, time))
         })
         .collect::<std::result::Result<_, String>>()?;
+    if let Some(overlay) = &motion_overlay {
+        let info = overlay.info();
+        if info.width as usize != w || info.height as usize != h {
+            return Err("motion overlay canvas must exactly match the glTF render size".into());
+        }
+        if fps != info.fps as f32 {
+            return Err(format!(
+                "motion overlay runs at {} fps; set --fps to the same integer rate",
+                info.fps
+            )
+            .into());
+        }
+        if let Some((frame, _)) = index.iter().find(|(frame, _)| *frame >= info.frames) {
+            return Err(format!(
+                "motion overlay has {} frames; requested glTF frame {frame} is outside it",
+                info.frames
+            )
+            .into());
+        }
+    }
     // This process-only CLI applies setup before creating any Rayon workers.
     for (k, v) in [
         ("AXIOM_SPP", spp.to_string()),
@@ -643,7 +699,7 @@ pub fn run(a: &[String]) -> R<()> {
         );
     }
     let sequence = if let Some(before) = before {
-        if sequence::input_fingerprints(path, &inputs)? != before {
+        if fingerprint_inputs()? != before {
             return Err(
                 "render input changed while it was being read; rerun with stable inputs".into(),
             );
@@ -793,7 +849,16 @@ pub fn run(a: &[String]) -> R<()> {
             return Ok(row);
         }
         let initial = Instant::now();
-        let (rgb, paths, pose_ms, render_ms, depth) = render_pixels(t, initial)?;
+        let (mut rgb, paths, pose_ms, render_ms, depth) = render_pixels(t, initial)?;
+        let motion_ms = if let Some(overlay) = &motion_overlay {
+            let started = Instant::now();
+            overlay
+                .render_over(i, &mut rgb)
+                .map_err(|error| error.to_string())?;
+            ms(started)
+        } else {
+            0.
+        };
         let save_time = Instant::now();
         if write {
             if let Some(s) = &sequence {
@@ -813,10 +878,13 @@ pub fn run(a: &[String]) -> R<()> {
             }
         }
         let png_ms = ms(save_time);
-        let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
+        let mut row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
                          "depth_out":o.get("depth-out"),"depth_near":depth_range.map(|r| r.0),"depth_far":depth_range.map(|r| r.1),
                          "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency,
                          "gpu_tiles":paths.gpu_tiles,"mask_cpu_tiles":paths.mask_cpu_tiles});
+        if motion_overlay.is_some() {
+            row["motion_ms"] = json!(motion_ms);
+        }
         if prog.is_some() && write {
             eprintln!("{row}");
         }
