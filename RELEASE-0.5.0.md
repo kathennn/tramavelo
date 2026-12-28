@@ -107,7 +107,7 @@ against the plan below.
 | #78 hemispheric ambient | done | `aa2db2d`, `3484fa0` |
 | #79 sequence quality settings | done | `489dbd8` |
 | #80 examples gallery and first-video workflow | done | `390f04b`, `ff79fcc` |
-| #81 Endurance real creation times | not started | no measurement or doc in the tree |
+| #81 Endurance real creation times | measured | `docs/benchmarks/long-video-creation/README.md`: 13.8 ms per frame at 720x1280 on two cores, 4 min 44 s to render 11:26 and 5 min 34 s for 13:26, against the 2 h 0 min 10 s end-to-end record quoted in the issue |
 | #82 three story scenes | done | `story-wave-impact.json`, `story-map-route.json`, `story-sunset.json` |
 | #83 text outline and shadow | done | `caption_outline_draws_behind_the_fill_on_a_bright_background` |
 | #84 overshoot easings | done | `back_ease_overshoots_and_then_lands_on_the_target` |
@@ -115,7 +115,7 @@ against the plan below.
 | #86 particles and instancing | done | `particle_burst_moves_and_expires`, `scatter_instances_are_deterministic_and_counted` |
 | #87 path following and 2D camera | done | `camera_moves_world_layers_and_leaves_hud_layers_fixed`, map-route duck |
 | #88 counters with locale grouping | done | `Counter`/`Grouping` in `src/motion/format.rs`, `counter_is_reported_and_its_value_holds_after_the_end` |
-| #89 Python authoring builder | built, two criteria open | `examples/motion/build.py` (255 lines) and `build-demo.py` (122) emit `built-demo.json`, and `motion --check` passes on it; still missing an example with a component instanced at a different scale and flipped, and a test for it |
+| #89 Python authoring builder | done | `examples/motion/build.py` (255 lines) with `flip` on layers, `build-demo.py` (122 lines) emitting a 465-line scene, `build-components.py` placing one component at 0.6 scale and flipped, and `a_component_instanced_at_another_scale_and_flipped_renders_mirrored` |
 | #90 motion effects, blend, clip, SVG | done | effects + `flash-vignette.json`, `magnifier-clip.json`, `svg-import.json` |
 
-Open work before the merge: #81, and #89's component instance at a different scale and flipped, with its test.
+Open work before the merge: nothing from the issue list. #89's line-count criterion holds against the pretty-printed scene (122 authored lines for 465), not against the compact 154-line hand-written JSON, and the page records that.
