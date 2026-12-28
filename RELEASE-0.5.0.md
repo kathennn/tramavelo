@@ -37,6 +37,10 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [x] #72 lathed and profile meshes with UVs in native 3D scenes (78ac8ce)
 - [x] #73 view-dependent rim opacity for stylized glass (7e5d8e8)
 - [ ] #74 deterministic animated water surfaces
+  - design: a `"shape": "water"` primitive that expands into concentric lathe rings, one node per ring, so no new renderer path is needed. Its `profile` is the vessel profile; the builder interpolates the radius at `fill`, so the outermost ring stops at the wall and cannot protrude. Each ring is a shallow cone band (two profile samples) with the sign alternating outward, so ring motion tilts the normals and the specular highlight travels.
+  - rings are animated by generated translation keys on Y: `y = amplitude * sin(TAU * (t / period + k * phase + seed))`, keyed at a fixed rate; the keys are merged into the animation named by `"animation"`. Everything is a pure function of time, so re-renders are byte-identical, and a period that divides the clip gives a clean loop.
+  - `"amplitude": 0` (or omitting the animation) disables the effect without touching the rest of the shading.
+  - fixture: the vessel profile at low, middle and high fill, a close-up camera that moves, and a still camera for the surface-only check. Verify no protrusion (the waterline stays inside the wall), the waterline follows the fill, the pattern moves with a still camera, and two renders of the same frames are identical.
 - [x] #75 report missing tangents and ignored texture transforms in GLB validation
 - [x] #76 FFmpeg MP4 export with explicit SDR conversion and tags
 - [x] #77 reduce opaque base-color shimmer with linear-light mipmaps (503e547 + the fixture, measurements and docs in this commit)
