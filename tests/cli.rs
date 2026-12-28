@@ -509,3 +509,68 @@ fn hemispheric_ambient_separates_metals_and_keeps_the_default() {
         "the matte control faces the bright sky: {matte:?} vs {brushed:?}"
     );
 }
+
+/// #80: the first-video workflow from the README must work end to end on a
+/// fresh checkout, and every example in the gallery must validate.
+#[test]
+fn first_video_workflow_and_gallery_examples() {
+    let t = Temp::new("first-video");
+    let still = t.0.join("signal.png");
+    let r = run(&[
+        "motion",
+        "examples/motion/signal.json",
+        "--frame",
+        "32",
+        "--output",
+        still.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let bytes = fs::read(&still).unwrap();
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().unwrap();
+    assert_eq!((reader.info().width, reader.info().height), (360, 640));
+
+    let frames = t.0.join("frames");
+    let r = run(&[
+        "motion",
+        "examples/motion/signal.json",
+        "--frames",
+        "0..=3",
+        "--output",
+        frames.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    for i in 0..4 {
+        assert!(
+            frames.join(format!("frame-{i:06}.png")).exists(),
+            "frame {i} missing from the sequence"
+        );
+    }
+
+    for example in [
+        "examples/motion/signal.json",
+        "examples/motion/next-version-demo.json",
+        "examples/motion/particles-demo.json",
+        "examples/motion/effects-demo.json",
+        "examples/motion/effect-stack.json",
+        "examples/motion/orbital-anchors.json",
+        "examples/motion/metal-wood.json",
+        "examples/motion/built-demo.json",
+    ] {
+        let r = run(&["motion", example, "--check"]);
+        assert!(
+            r.status.success(),
+            "{example}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+    }
+    for scene in ["examples/orbital-relay.glb", "examples/prism-steps.glb"] {
+        let r = run(&["validate", scene, "--format", "json"]);
+        assert!(
+            r.status.success(),
+            "{scene}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+    }
+}
