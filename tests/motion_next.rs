@@ -203,6 +203,73 @@ fn trimmed_dashed_path_draws_only_its_fraction_and_marches() {
 }
 
 #[test]
+fn path_morph_interpolates_between_its_keys() {
+    let work = Scratch::new();
+    let triangle = json!([
+        {"op": "move", "p": [20.0, 20.0]},
+        {"op": "line", "p": [80.0, 20.0]},
+        {"op": "line", "p": [50.0, 80.0]},
+        {"op": "line", "p": [20.0, 20.0]},
+        {"op": "close"}
+    ]);
+    let square = json!([
+        {"op": "move", "p": [20.0, 20.0]},
+        {"op": "line", "p": [80.0, 20.0]},
+        {"op": "line", "p": [80.0, 80.0]},
+        {"op": "line", "p": [20.0, 80.0]},
+        {"op": "close"}
+    ]);
+    let paint = json!({"kind": "solid", "color": [255, 0, 0, 255]});
+    let shape =
+        |body: Value| json!({"content": {"kind": "shape", "shape": body, "fill": paint.clone()}});
+    let morph = shape(json!({"kind": "path", "morph": [
+        {"at_ms": 0, "ops": triangle},
+        {"at_ms": 500, "ops": square}
+    ]}));
+    let start = shape(json!({"kind": "path", "ops": triangle}));
+    let end = shape(json!({"kind": "path", "ops": square}));
+    let still = |name: &str, layer: Value| {
+        Project::open(&work.write(name, &scene(100, 100, 10, 6, vec![layer])))
+            .unwrap()
+            .frame(0)
+            .unwrap()
+    };
+    let moving = Project::open(&work.write("morph.json", &scene(100, 100, 10, 6, vec![morph])))
+        .unwrap();
+    let frames: Vec<Vec<u8>> = (0..6).map(|i| moving.frame(i).unwrap()).collect();
+    assert_eq!(
+        frames[0],
+        still("start.json", start),
+        "the first morph key renders the triangle"
+    );
+    assert_eq!(
+        frames[5],
+        still("end.json", end),
+        "the last morph key renders the square"
+    );
+    let filled = |f: &Vec<u8>| {
+        (0..100 * 100)
+            .filter(|i| f[i * 3] == 255 && f[i * 3 + 1] == 0)
+            .count()
+    };
+    let counts: Vec<usize> = frames.iter().map(filled).collect();
+    assert!(
+        counts.windows(2).all(|w| w[0] < w[1]),
+        "the shape opens at every frame: {counts:?}"
+    );
+    assert_eq!(
+        at(&frames[5], 100, 78, 78),
+        [255, 0, 0],
+        "the square fills its corner"
+    );
+    assert_eq!(
+        at(&frames[0], 100, 78, 78),
+        [0, 0, 0],
+        "the triangle does not"
+    );
+}
+
+#[test]
 fn invalid_next_version_scenes_fail_with_a_clear_message() {
     let work = Scratch::new();
     let mut bad = red_rect(0., 0.);

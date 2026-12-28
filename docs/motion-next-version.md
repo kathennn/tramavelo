@@ -92,6 +92,26 @@ same seed gives the same frames on every render.
 
 The path is flattened once at load, then trimmed by arc length per frame.
 
+## Path morph
+
+`morph` replaces a fixed `ops` list with keyframed ones. Every key needs the
+same operations in the same order; the coordinates interpolate, so a circle can
+open into a blob and back:
+
+```json
+"shape": {"kind": "path", "morph": [
+  {"at_ms": 0, "ops": [{"op": "move", "p": [240, 90]}, {"op": "cubic", "p": [330, 90, 390, 150, 390, 240]}]},
+  {"at_ms": 1000, "ops": [{"op": "move", "p": [240, 70]}, {"op": "cubic", "p": [360, 120, 400, 190, 350, 250]}]},
+  {"at_ms": 2000, "ops": ["...back to the first shape..."]}
+]}
+```
+
+Keys need 2 to 8192 operations each and 2 to 512 keys. A key whose operation
+kinds differ from the first one is rejected at load rather than drawn wrong.
+Morphing and `trim` can be combined: the morphed path is flattened per frame
+and then trimmed. See `examples/motion/path-morph.json`, which morphs a circle
+into a blob and back over two seconds.
+
 ## Instancing and particle bursts
 
 One authored group, drawn many times, either from an explicit list or from a

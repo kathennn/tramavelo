@@ -241,7 +241,13 @@ pub(super) enum Shape {
         h: f32,
     },
     Path {
+        /// The path itself, when it does not morph.
+        #[serde(default)]
         ops: Vec<Op>,
+        /// Keyframed paths to morph through. Every key needs the same
+        /// operations in the same order; the coordinates interpolate.
+        #[serde(default)]
+        morph: Option<Vec<MorphKey>>,
         /// Draw only part of the path, by arc-length fraction. Keyframable.
         trim: Option<Trim>,
     },
@@ -270,7 +276,7 @@ pub(super) struct TrimKey {
     pub to: f32,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "op", content = "p", rename_all = "snake_case")]
 pub(super) enum Op {
     Move([f32; 2]),
@@ -278,6 +284,13 @@ pub(super) enum Op {
     Quad([f32; 4]),
     Cubic([f32; 6]),
     Close,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct MorphKey {
+    pub at_ms: u32,
+    pub ops: Vec<Op>,
 }
 
 #[derive(Deserialize)]

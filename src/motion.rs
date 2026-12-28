@@ -182,6 +182,8 @@ struct ShapeDraw {
     /// Flattened arc-length geometry, built only when the path is trimmed.
     flat: Option<Arc<geom::FlatPath>>,
     trim: Option<TrimTrack>,
+    /// Keyframed paths, interpolated per frame when present.
+    morph: Option<MorphTrack>,
     fill: Option<sk::Paint<'static>>,
     stroke: Option<StrokeDraw>,
 }
@@ -212,6 +214,57 @@ impl TrimTrack {
             a.from + (b.from - a.from) * f,
             a.to + (b.to - a.to) * f,
         )
+    }
+}
+
+struct MorphTrack {
+    keys: Vec<(u32, Vec<Op>, Ease)>,
+}
+
+impl MorphTrack {
+    fn at(&self, t: f64) -> Vec<Op> {
+        let i = self.keys.partition_point(|k| f64::from(k.0) <= t);
+        if i == 0 {
+            return self.keys[0].1.clone();
+        }
+        let (at, a, _) = &self.keys[i - 1];
+        let Some((next, b, ease)) = self.keys.get(i) else {
+            return a.clone();
+        };
+        let f = ease.sample(fraction(t, *at, *next));
+        a.iter()
+            .zip(b.iter())
+            .map(|(from, to)| lerp_op(*from, *to, f))
+            .collect()
+    }
+    fn first(&self) -> Vec<Op> {
+        self.keys[0].1.clone()
+    }
+}
+
+/// Interpolates two operations of the same kind, coordinate by coordinate.
+fn lerp_op(a: Op, b: Op, f: f32) -> Op {
+    fn pair(x: [f32; 2], y: [f32; 2], f: f32) -> [f32; 2] {
+        [x[0] + (y[0] - x[0]) * f, x[1] + (y[1] - x[1]) * f]
+    }
+    match (a, b) {
+        (Op::Move(x), Op::Move(y)) => Op::Move(pair(x, y, f)),
+        (Op::Line(x), Op::Line(y)) => Op::Line(pair(x, y, f)),
+        (Op::Quad(x), Op::Quad(y)) => Op::Quad([
+            x[0] + (y[0] - x[0]) * f,
+            x[1] + (y[1] - x[1]) * f,
+            x[2] + (y[2] - x[2]) * f,
+            x[3] + (y[3] - x[3]) * f,
+        ]),
+        (Op::Cubic(x), Op::Cubic(y)) => Op::Cubic([
+            x[0] + (y[0] - x[0]) * f,
+            x[1] + (y[1] - x[1]) * f,
+            x[2] + (y[2] - x[2]) * f,
+            x[3] + (y[3] - x[3]) * f,
+            x[4] + (y[4] - x[4]) * f,
+            x[5] + (y[5] - x[5]) * f,
+        ]),
+        _ => Op::Close,
     }
 }
 
@@ -1069,11 +1122,29 @@ impl Builder {
                     fill.is_some() || stroke.is_some(),
                     "shape needs fill or stroke",
                 )?;
-                let (shape, trim) = match shape {
-                    Shape::Path { ops, trim } => (Shape::Path { ops, trim: None }, trim),
-                    other => (other, None),
+                let (shape, trim, morph) = match shape {
+                    Shape::Path { ops, morph, trim } => (
+                        Shape::Path {
+                            ops,
+                            morph: None,
+                            trim: None,
+                        },
+                        trim,
+                        morph,
+                    ),
+                    other => (other, None, None),
                 };
-                let path = shape_path(shape)?;
+                let morph = match morph {
+                    None => None,
+                    Some(keys) => {
+                        self.animated_paths += 1;
+                        Some(compile_morph(&keys)?)
+                    }
+                };
+                let path = match &morph {
+                    Some(track) => path_from_ops(&track.first())?,
+                    None => shape_path(shape)?,
+                };
                 let fill = fill.map(make_fill).transpose()?;
                 let stroke = stroke.map(compile_stroke).transpose()?;
                 let (flat, trim) = match trim {
@@ -1093,6 +1164,7 @@ impl Builder {
                     path,
                     flat,
                     trim,
+                    morph,
                     fill,
                     stroke,
                 })
@@ -1605,14 +1677,24 @@ impl Node {
                 }
             }
             Draw::Shape(s) => {
-                let trimmed = match (&s.trim, &s.flat) {
-                    (Some(track), Some(flat)) => {
-                        let (from, to) = track.at(t);
-                        Some(geom::trim(flat, from, to))
-                    }
-                    _ => None,
+                let morphed = match &s.morph {
+                    Some(track) => Some(path_from_ops(&track.at(t))?),
+                    None => None,
                 };
-                let path = trimmed.as_ref().unwrap_or(&s.path);
+                let trimmed = match &s.trim {
+                    None => None,
+                    Some(track) => {
+                        let flat = match &morphed {
+                            Some(path) => Some(Arc::new(geom::flatten(path)?)),
+                            None => s.flat.clone(),
+                        };
+                        flat.map(|flat| {
+                            let (from, to) = track.at(t);
+                            geom::trim(&flat, from, to)
+                        })
+                    }
+                };
+                let path = trimmed.as_ref().or(morphed.as_ref()).unwrap_or(&s.path);
                 if let Some(fill) = &s.fill {
                     let paint = with_alpha(fill, alpha);
                     dst.fill_path(path, &paint, sk::FillRule::Winding, tr, None);
@@ -1837,14 +1919,22 @@ fn shape_path(shape: Shape) -> MotionResult<sk::Path> {
             rect_check(x, y, w, h, 0.)?;
             sk::Rect::from_xywh(x, y, w, h).and_then(sk::PathBuilder::from_oval)
         }
-        Shape::Path { ops, .. } => {
+        Shape::Path { ops, .. } => Some(path_from_ops(&ops)?),
+    };
+    path.ok_or_else(|| "degenerate vector path".into())
+}
+
+/// Builds one path from a list of drawing operations.
+fn path_from_ops(ops: &[Op]) -> MotionResult<sk::Path> {
+    let path = {
+        {
             valid(
                 (2..=8192).contains(&ops.len()),
                 "vector path needs 2..8192 operations",
             )?;
             let mut began = false;
             let mut p = sk::PathBuilder::new();
-            for op in ops {
+            for op in ops.iter().copied() {
                 match op {
                     Op::Move(q) => {
                         valid(bounded(&q), "invalid move point")?;
@@ -1941,6 +2031,36 @@ fn compile_stroke(s: Stroke) -> MotionResult<StrokeDraw> {
         dash,
         offset,
     })
+}
+
+fn compile_morph(keys: &[MorphKey]) -> MotionResult<MorphTrack> {
+    valid(
+        (2..=512).contains(&keys.len()),
+        "a morph needs 2..=512 keys",
+    )?;
+    let mut out = Vec::with_capacity(keys.len());
+    let mut previous = None;
+    for k in keys {
+        valid(
+            previous.is_none_or(|p| p < k.at_ms),
+            "morph keys must be sorted and unique",
+        )?;
+        previous = Some(k.at_ms);
+        valid(
+            (2..=8192).contains(&k.ops.len()),
+            "a morph key needs 2..=8192 operations",
+        )?;
+        out.push((k.at_ms, k.ops.clone(), Ease::Linear));
+    }
+    let kinds = |ops: &Vec<Op>| ops.iter().map(std::mem::discriminant).collect::<Vec<_>>();
+    let first = kinds(&out[0].1);
+    for (_, ops, _) in &out {
+        valid(
+            kinds(ops) == first,
+            "every morph key needs the same operations in the same order",
+        )?;
+    }
+    Ok(MorphTrack { keys: out })
 }
 
 fn compile_trim(t: Trim) -> MotionResult<TrimTrack> {
