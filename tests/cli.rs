@@ -909,3 +909,132 @@ fn lathe_textures_must_be_local_and_decodable() {
         String::from_utf8_lossy(&r.stderr)
     );
 }
+
+/// #77: a minified base colour is filtered in linear light, so a moving camera
+/// shimmers less and the texture keeps its known average instead of darkening.
+#[test]
+fn linear_light_mips_reduce_minified_shimmer() {
+    let t = Temp::new("shimmer");
+    let glb = t.0.join("shimmer.glb");
+    let build = run(&[
+        "scene",
+        "build",
+        "examples/procedural/texture-shimmer.json",
+        "--output",
+        glb.to_str().unwrap(),
+    ]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let lights = t.0.join("lights.json");
+    fs::write(
+        &lights,
+        r#"{"formats":[{"camera":{"name":"camera"},"area_lights_and_proxies":[]}]}"#,
+    )
+    .unwrap();
+    let shot = |frame: u32, level0: bool| -> (usize, usize, Vec<[u8; 4]>) {
+        let out = t
+            .0
+            .join(format!("{}-{frame}.png", if level0 { "level0" } else { "mips" }));
+        let mut cmd = Command::new(BIN);
+        cmd.args([
+            "render",
+            glb.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+            "--frame",
+            &frame.to_string(),
+            "--fps",
+            "8",
+            "--size",
+            "480x320",
+            "--quality",
+            "balanced",
+            "--camera",
+            "camera",
+            "--lighting",
+            lights.to_str().unwrap(),
+            "--overwrite",
+        ]);
+        if level0 {
+            cmd.env("TRAMAVELO_TEXTURE_LEVEL0", "1");
+        }
+        let r = cmd.output().unwrap();
+        assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+        decode_png(&fs::read(out).unwrap())
+    };
+    // The textured prop sits left of centre, the flat-colour control right.
+    let textured = (90, 90, 220, 240);
+    let control = (262, 90, 392, 240);
+    let mean = |(w, _, px): &(usize, usize, Vec<[u8; 4]>),
+                (x0, y0, x1, y1): (usize, usize, usize, usize)|
+     -> Vec<f64> {
+        let mut sum = [0f64; 3];
+        let mut n = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let p = px[y * w + x];
+                for c in 0..3 {
+                    sum[c] += f64::from(p[c]);
+                }
+                n += 1;
+            }
+        }
+        sum.iter().map(|s| s / n as f64).collect()
+    };
+    let delta = |a: &(usize, usize, Vec<[u8; 4]>),
+                 b: &(usize, usize, Vec<[u8; 4]>),
+                 (x0, y0, x1, y1): (usize, usize, usize, usize)|
+     -> f64 {
+        let w = a.0;
+        let mut sum = 0f64;
+        let mut n = 0;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let (p, q) = (a.2[y * w + x], b.2[y * w + x]);
+                sum += (0..3)
+                    .map(|c| (i32::from(p[c]) - i32::from(q[c])).abs())
+                    .max()
+                    .unwrap() as f64;
+                n += 1;
+            }
+        }
+        sum / n as f64
+    };
+    let frames = |level0: bool| -> Vec<(usize, usize, Vec<[u8; 4]>)> {
+        (0..4).map(|f| shot(f, level0)).collect()
+    };
+    let shimmer = |f: &[(usize, usize, Vec<[u8; 4]>)]| -> f64 {
+        (0..3).map(|i| delta(&f[i], &f[i + 1], textured)).sum::<f64>() / 3.
+    };
+    let mips = frames(false);
+    let level0 = frames(true);
+    let (filtered, unfiltered) = (shimmer(&mips), shimmer(&level0));
+    assert!(
+        filtered < unfiltered * 0.85,
+        "filtering should cut the frame-to-frame change: {filtered:.2} against {unfiltered:.2}"
+    );
+    let still = (0..3)
+        .map(|i| delta(&mips[i], &mips[i + 1], control))
+        .sum::<f64>()
+        / 3.;
+    assert!(
+        still < 1.5,
+        "the flat control barely changes with the camera: {still:.2}"
+    );
+    // A minified colour keeps the texture's known average: the byte-averaged
+    // chain lands several levels darker than the flat control.
+    let textured_avg = mean(&mips[0], textured);
+    let control_avg = mean(&mips[0], control);
+    let offset = textured_avg
+        .iter()
+        .zip(&control_avg)
+        .map(|(a, b)| (a - b).abs())
+        .fold(0f64, f64::max);
+    assert!(
+        offset < 8.,
+        "the minified colour stays near the flat control ({offset:.1} levels): {textured_avg:?} against {control_avg:?}"
+    );
+}

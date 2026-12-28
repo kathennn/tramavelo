@@ -1097,6 +1097,11 @@ fn srgb(x: f32) -> f32 {
 }
 // The source channels are bytes at every mip level. Preserve the scalar
 // transfer function (including f32 rounding) while evaluating it just 256 times.
+/// Diagnostic control for the minification work: `TRAMAVELO_TEXTURE_LEVEL0=1`
+/// samples base colour at level 0, which is what the engine did before the
+/// linear-light colour chain existed.
+static LEVEL0_TEXTURES: LazyLock<bool> =
+    LazyLock::new(|| std::env::var_os("TRAMAVELO_TEXTURE_LEVEL0").is_some_and(|v| v != "0"));
 static SRGB_BYTE: LazyLock<[f32; 256]> =
     LazyLock::new(|| std::array::from_fn(|byte| srgb(byte as f32 * (1. / 255.))));
 #[inline]
@@ -1396,7 +1401,8 @@ fn material_channels(
     // A minified opaque base colour reads the linear-light chain; everything
     // else keeps the combined fetch and the byte-averaged levels it uses now.
     let minified = m.base_map.filter(|s| {
-        matches!(m.alpha, Alpha::Opaque)
+        !*LEVEL0_TEXTURES
+            && matches!(m.alpha, Alpha::Opaque)
             && uv_footprint(&asset.images[s.image], *s, uv, tri, inv) > 0.5
     });
     if let Some(s) = minified {

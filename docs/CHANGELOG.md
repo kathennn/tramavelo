@@ -24,6 +24,7 @@ Motion 2D and 3D finishing work. Every entry below is in `next-version-motion`.
 - Shadow maps at 1024 with a smooth-normal bias, which removes the blotches that curved surfaces carried at 384.
 - An opt-in hemispheric ambient look with sky and ground radiance and a roughness-dependent specular response. [#78](https://github.com/kathennn/tramavelo/issues/78)
 - A lathe primitive revolves an editable radius/height profile with tessellation, open or capped ends, UVs and per-crease hard edges, and materials can take project-local colour, normal and roughness images that the scene builder embeds in the GLB. [#72](https://github.com/kathennn/tramavelo/issues/72)
+- Opaque base colour is filtered in linear light and picks its mip level from the pixel footprint, which cuts the shimmer of a minified texture on a moving camera by about a quarter. Data slots keep their previous sampling. [#77](https://github.com/kathennn/tramavelo/issues/77)
 - Blended materials can carry a view-dependent rim opacity, so stylized glass stays clear face-on and thickens at its silhouette. Authored with `opacity`, `rim_opacity`, `rim_falloff` and `double_sided`, or with the `TRAMAVELO_rim_opacity` extension on any GLB. [#73](https://github.com/kathennn/tramavelo/issues/73)
 
 ### CLI and validation

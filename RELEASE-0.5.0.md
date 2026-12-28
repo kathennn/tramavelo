@@ -39,7 +39,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [ ] #74 deterministic animated water surfaces
 - [x] #75 report missing tangents and ignored texture transforms in GLB validation
 - [x] #76 FFmpeg MP4 export with explicit SDR conversion and tags
-- [ ] #77 reduce opaque base-color shimmer with linear-light mipmaps
+- [x] #77 reduce opaque base-color shimmer with linear-light mipmaps (503e547 + the fixture, measurements and docs in this commit)
   - plan: `Texels` gains a second chain `color_mips` built by averaging in linear light (srgb decode, average, re-encode) only for images used in a colour slot; `tex_level` picks the chain from its `color` flag, so normal, ORM, emissive, MASK and BLEND sampling keep the byte chain.
   - base colour then uses the existing footprint trilinear sampler (`render.rs` ~1256) instead of `tex(...)` level 0, opaque only.
   - fixture: a high-frequency texture plus a flat-colour control, moving camera; measure adjacent-frame difference (shimmer), near-camera detail, render time and extra memory (one extra chain per colour image).

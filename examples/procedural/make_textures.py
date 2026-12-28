@@ -82,13 +82,32 @@ def seam_test() -> Image.Image:
     return img
 
 
+def high_frequency() -> Image.Image:
+    """A fine checker with noise: detail that has to minify under motion."""
+    w, h = 256, 256
+    rng = random.Random(11)
+    img = Image.new("RGB", (w, h))
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            cell = ((x // 2) + (y // 2)) % 2
+            jitter = rng.randint(-14, 14)
+            base = 214 if cell else 46
+            r = min(255, max(0, base + jitter + (18 if (x // 8) % 2 else 0)))
+            g = min(255, max(0, base + jitter))
+            b = min(255, max(0, base + jitter - (12 if cell else 0)))
+            px[x, y] = (r, g, b)
+    return img
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     grain = wood()
     grain.save(OUT / "wood.png")
     normal_map(grain).save(OUT / "wood-normal.png")
     seam_test().save(OUT / "seam-test.png")
-    print(f"wrote {OUT}/wood.png, wood-normal.png, seam-test.png")
+    high_frequency().save(OUT / "high-frequency.png")
+    print(f"wrote {OUT}/wood.png, wood-normal.png, seam-test.png, high-frequency.png")
 
 
 if __name__ == "__main__":
