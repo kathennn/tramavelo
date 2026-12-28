@@ -282,7 +282,7 @@ fn ripple(w: &WaterShape, r: f32, theta: f32) -> f32 {
     // The ripple dies out well before the wall, so the surface meets the rim
     // as a flat sheet: crests poking past the far rim read as debris on the
     // waterline rather than as water.
-    let edge = (t / 0.78).clamp(0., 1.);
+    let edge = (t / 0.55).clamp(0., 1.);
     let taper = (1. - edge * edge).max(0.).powi(2);
     // Two crossing waves: a long swell and a shorter chop. One sine alone reads
     // as a machined groove; the pair reads as a disturbed surface.
