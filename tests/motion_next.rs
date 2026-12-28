@@ -470,3 +470,50 @@ fn a_layer_that_ignores_the_camera_takes_its_children_with_it() {
     assert_eq!(at(&frame, 400, 300, 300), [255, 0, 0], "the HUD group stays put");
     assert_eq!(at(&frame, 400, 200, 200), [0, 0, 0], "and it did not follow the camera");
 }
+
+#[test]
+fn a_keyed_layer_keeps_its_keys_when_it_carries_effects() {
+    let work = Scratch::new();
+    let layer = json!({
+        "keys": [
+            {"at_ms": 0, "transform": {"x": 100, "y": 200}},
+            {"at_ms": 300, "transform": {"x": 300, "y": 200}}
+        ],
+        "effects": [{"kind": "glow", "radius": 6, "color": [255, 255, 0, 200], "strength": 0.8}],
+        "content": {"kind": "shape",
+            "shape": {"kind": "rect", "x": -30, "y": -30, "w": 60, "h": 60},
+            "fill": {"kind": "solid", "color": [255, 0, 0, 255]}}
+    });
+    let mut scene = scene(400, 400, 10, 10, vec![layer]);
+    scene["camera"] = json!({"keys": [{"at_ms": 0, "zoom": 1.0}]});
+    let frame = Project::open(&work.write("fx.json", &scene))
+        .unwrap()
+        .frame(9)
+        .unwrap();
+    assert_eq!(at(&frame, 400, 300, 200), [255, 0, 0], "the layer lands where its keys put it");
+    assert_eq!(at(&frame, 400, 100, 200), [0, 0, 0], "and not at the origin or its first key");
+}
+
+#[test]
+fn a_keyed_layer_keeps_its_keys_when_its_group_carries_effects() {
+    let work = Scratch::new();
+    let layer = json!({
+        "keys": [
+            {"at_ms": 0, "transform": {"x": 100, "y": 200}},
+            {"at_ms": 300, "transform": {"x": 300, "y": 200}}
+        ],
+        "content": {"kind": "group", "isolated": true,
+            "effects": {"shadow": {"color": [0, 0, 0, 255], "dx": 6, "dy": 10, "blur": 8, "opacity": 0.5}},
+            "layers": [{"content": {"kind": "shape",
+                "shape": {"kind": "rect", "x": -30, "y": -30, "w": 60, "h": 60},
+                "fill": {"kind": "solid", "color": [255, 0, 0, 255]}}}]}
+    });
+    let mut scene = scene(400, 400, 10, 10, vec![layer]);
+    scene["camera"] = json!({"keys": [{"at_ms": 0, "zoom": 1.0}]});
+    let frame = Project::open(&work.write("fx2.json", &scene))
+        .unwrap()
+        .frame(9)
+        .unwrap();
+    assert_eq!(at(&frame, 400, 300, 200), [255, 0, 0], "the group lands where its keys put it");
+    assert_eq!(at(&frame, 400, 100, 200), [0, 0, 0], "and not at its first key");
+}
