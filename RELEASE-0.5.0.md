@@ -31,7 +31,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [ ] #73 view-dependent rim opacity for stylized glass
 - [ ] #74 deterministic animated water surfaces
 - [x] #75 report missing tangents and ignored texture transforms in GLB validation
-- [ ] #76 FFmpeg MP4 export with explicit SDR conversion and tags
+- [x] #76 FFmpeg MP4 export with explicit SDR conversion and tags
 - [ ] #77 reduce opaque base-color shimmer with linear-light mipmaps
 - [ ] #78 opt-in hemispheric ambient look
 - [ ] #79 expose CPU quality settings and effective render options in sequences
