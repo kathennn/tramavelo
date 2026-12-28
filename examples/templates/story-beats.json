@@ -1,0 +1,299 @@
+{
+  "schema": 1,
+  "id": "story-beats",
+  "title": "Story beats card",
+  "description": "Vertical 4-second story card: particle burst, glowing accent bar, animated counter, outlined kicker and title with an overshoot entrance, and a slow camera push.",
+  "fields": {
+    "kicker": {
+      "kind": "text",
+      "default": "CAPÍTULO TRES",
+      "max_chars": 40
+    },
+    "title": {
+      "kind": "text",
+      "default": "El barco que se tragó el hielo",
+      "max_chars": 120
+    },
+    "number": {
+      "kind": "integer",
+      "default": 28800,
+      "min": 0,
+      "max": 999999
+    },
+    "accent": {
+      "kind": "rgba",
+      "default": [
+        246,
+        202,
+        91,
+        255
+      ]
+    }
+  },
+  "projects": {
+    "project.json": {
+      "kind": "motion",
+      "content": {
+        "schema": 1,
+        "width": 1080,
+        "height": 1920,
+        "fps": 30,
+        "frames": 120,
+        "background": [
+          11,
+          22,
+          36,
+          255
+        ],
+        "camera": {
+          "keys": [
+            {
+              "at_ms": 0,
+              "zoom": 1.0
+            },
+            {
+              "at_ms": 4000,
+              "zoom": 1.08,
+              "y": -18,
+              "ease": "smooth"
+            }
+          ]
+        },
+        "layers": [
+          {
+            "transform": {
+              "x": 540,
+              "y": 620
+            },
+            "content": {
+              "kind": "particles",
+              "of": {
+                "kind": "shape",
+                "shape": {
+                  "kind": "ellipse",
+                  "x": -5,
+                  "y": -5,
+                  "w": 10,
+                  "h": 10
+                },
+                "fill": {
+                  "kind": "solid",
+                  "color": {
+                    "$field": "accent"
+                  }
+                }
+              },
+              "seed": 11,
+              "count": 90,
+              "lifetime_ms": 1600,
+              "gravity": 700,
+              "drag": 1.4,
+              "velocity": [
+                [
+                  -520,
+                  -680
+                ],
+                [
+                  520,
+                  -140
+                ]
+              ],
+              "scale": [
+                0.4,
+                1.3
+              ],
+              "spin": [
+                -240,
+                240
+              ]
+            }
+          },
+          {
+            "transform": {
+              "x": 540,
+              "y": 560
+            },
+            "content": {
+              "kind": "group",
+              "isolated": true,
+              "effects": {
+                "glow": {
+                  "color": {
+                    "$field": "accent"
+                  },
+                  "blur": 34,
+                  "opacity": 0.6
+                }
+              },
+              "layers": [
+                {
+                  "content": {
+                    "kind": "shape",
+                    "shape": {
+                      "kind": "rect",
+                      "x": -170,
+                      "y": -5,
+                      "w": 340,
+                      "h": 10,
+                      "radius": 5
+                    },
+                    "fill": {
+                      "kind": "solid",
+                      "color": {
+                        "$field": "accent"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "camera": false,
+            "transform": {
+              "x": 540,
+              "y": 700
+            },
+            "content": {
+              "kind": "text",
+              "text": {
+                "$field": "kicker"
+              },
+              "style": {
+                "size": 46,
+                "color": [
+                  226,
+                  236,
+                  248,
+                  255
+                ],
+                "align": "center",
+                "stroke": {
+                  "color": [
+                    8,
+                    18,
+                    30,
+                    255
+                  ],
+                  "width": 8
+                }
+              }
+            }
+          },
+          {
+            "transform": {
+              "x": 540,
+              "y": 900
+            },
+            "content": {
+              "kind": "counter",
+              "from": 0,
+              "to": {
+                "$field": "number"
+              },
+              "from_ms": 300,
+              "to_ms": 2400,
+              "group": "es",
+              "ease": "out",
+              "style": {
+                "size": 190,
+                "color": [
+                  255,
+                  255,
+                  255,
+                  255
+                ],
+                "align": "center",
+                "stroke": {
+                  "color": [
+                    8,
+                    18,
+                    30,
+                    255
+                  ],
+                  "width": 12
+                },
+                "shadow": {
+                  "color": [
+                    0,
+                    0,
+                    0,
+                    140
+                  ],
+                  "dy": 10,
+                  "blur": 16
+                }
+              }
+            }
+          },
+          {
+            "camera": false,
+            "start_ms": 500,
+            "end_ms": 4000,
+            "keys_inherit": true,
+            "transform": {
+              "x": 540,
+              "y": 1250,
+              "opacity": 0
+            },
+            "keys": [
+              {
+                "at_ms": 500,
+                "transform": {
+                  "scale_x": 0.6,
+                  "scale_y": 0.6,
+                  "opacity": 0
+                }
+              },
+              {
+                "at_ms": 1100,
+                "transform": {
+                  "scale_x": 1,
+                  "scale_y": 1,
+                  "opacity": 1
+                },
+                "ease": "back"
+              }
+            ],
+            "content": {
+              "kind": "text",
+              "text": {
+                "$field": "title"
+              },
+              "style": {
+                "size": 96,
+                "color": [
+                  255,
+                  255,
+                  255,
+                  255
+                ],
+                "align": "center",
+                "max_width": 900,
+                "stroke": {
+                  "color": [
+                    8,
+                    18,
+                    30,
+                    255
+                  ],
+                  "width": 14
+                },
+                "shadow": {
+                  "color": [
+                    0,
+                    0,
+                    0,
+                    150
+                  ],
+                  "dy": 12,
+                  "blur": 18
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -31,6 +31,10 @@ const GALLERY: &[(&str, &[u8])] = &[
         include_bytes!("../../examples/templates/curiosity.json"),
     ),
     (
+        "story-beats",
+        include_bytes!("../../examples/templates/story-beats.json"),
+    ),
+    (
         "interactive-series",
         include_bytes!("../../examples/templates/interactive-series.json"),
     ),

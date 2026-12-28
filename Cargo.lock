@@ -1543,7 +1543,7 @@ dependencies = [
 
 [[package]]
 name = "tramavelo"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64 0.22.1",
  "bytemuck",
@@ -1571,9 +1571,18 @@ dependencies = [
  "sha2",
  "tempfile",
  "tiny-skia",
+ "tramavelo-ease",
  "ureq",
  "wgpu",
  "whisper-rs",
+]
+
+[[package]]
+name = "tramavelo-ease"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

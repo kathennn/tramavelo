@@ -40,6 +40,20 @@ fn progress(on: bool, stage: &str, done: usize, total: usize) {
     }
 }
 
+/// Filter chain that turns the full-range sRGB PNG sequence into limited-range
+/// BT.709 yuv420p, keeping any earlier filter (burned-in subtitles) first.
+///
+/// `setparams` carries the tags on the frames themselves; without it the MP4
+/// muxer writes the matrix and range but leaves primaries and transfer as
+/// unknown, and a player then guesses a matrix and shifts every colour.
+fn colour_chain(filter: Option<&str>) -> String {
+    let colour = "scale=in_range=full:out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv";
+    match filter {
+        Some(filter) => format!("{filter},{colour}"),
+        None => colour.to_owned(),
+    }
+}
+
 pub(super) fn media_command(name: &str) -> R<Command> {
     if std::env::var_os("TRAMAVELO_DESKTOP_MEDIA").is_some() {
         let key = if name == "ffmpeg" {
@@ -408,9 +422,21 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool, cancel: Option<&Path>) -> R
         } else {
             c.arg("-an");
         }
-        if let Some(filter) = &filter {
-            c.args(["-vf", filter]);
-        }
+        // The PNG sequence is full-range sRGB. Convert it to limited-range
+        // BT.709 explicitly and tag the stream, so a player does not guess a
+        // matrix: an untagged yuv420p stream decodes with the wrong colours.
+        let chain = colour_chain(filter.as_deref());
+        c.args(["-vf", &chain]);
+        c.args([
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-color_range",
+            "tv",
+        ]);
         c.args([
             "-frames:v",
             &count.to_string(),
@@ -454,4 +480,31 @@ fn run_inner(root: &Path, o: &Opt<'_>, report: bool, cancel: Option<&Path>) -> R
         println!("{}: {count} frames, {w}x{h}, {fps} fps, H.264, {duration:.3} s ({}; verified; {:.3} s encode)",out.display(),backend.name(),encode_ms*0.001);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::colour_chain;
+
+    #[test]
+    fn the_colour_chain_converts_and_tags_the_stream() {
+        let chain = colour_chain(None);
+        for part in [
+            "in_range=full",
+            "out_range=tv",
+            "out_color_matrix=bt709",
+            "format=yuv420p",
+            "color_primaries=bt709",
+            "color_trc=bt709",
+        ] {
+            assert!(chain.contains(part), "{part} missing from {chain}");
+        }
+    }
+
+    #[test]
+    fn burned_in_subtitles_run_before_the_colour_conversion() {
+        let chain = colour_chain(Some("subtitles='captions.srt'"));
+        assert!(chain.starts_with("subtitles='captions.srt',"), "{chain}");
+        assert!(chain.ends_with("range=tv"), "{chain}");
+    }
 }

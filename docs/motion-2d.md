@@ -48,3 +48,37 @@ The [`signal.json` example](../examples/motion/signal.json) is a complete 2-seco
    Validate with `ffprobe` that the stage has the planned number of video frames, correct FPS and dimensions, and an audio stream matching the intended duration. Do a full decode and inspect playback before promotion. Don't publish partial outputs if either side of the pipe fails. The report's `render_and_output_ms` includes writes and possible encoder backpressure; it is not isolated raster time. Measure the full pipeline separately when comparing renderers.
 
 This is an opt-in render path. It does not change the GLB renderer, production scheduler or publisher. Keep the existing renderer as the fallback until the operator approves test output and measured performance. Compare against the same source and distinguish render time, encoding, audio preparation and authoring.
+
+## Anchor a layer to a glTF node
+
+A layer can be anchored to a named node of the glTF scene it is composited on.
+The anchor is a point in that node's local coordinates; every frame the engine
+projects it through the render camera and places the layer there, so the layer
+follows the node as the scene animates.
+
+```json
+{
+  "anchor": {"node": "Core", "position": [0.08, 0.05, 0.62]},
+  "content": {"kind": "text", "text": "LIVE ANCHOR", "style": {"font": "mono", "size": 12, "color": [180, 255, 237, 255]}}
+}
+```
+
+- `node` must match exactly one node in the scene; an unknown or ambiguous name
+  fails with a clear message.
+- `position` is local to that node, so a point on a rotating object stays on the
+  same part of it.
+- `depth_test` defaults to `true`: pixels of the layer that 3D geometry covers
+  are dropped, so an object in front of the anchor hides it. Set it to `false`
+  for a marker that must stay visible.
+- Anchors work on top-level layers, need a perspective camera, and cannot be
+  combined with `sampled_vectors` or layer nesting.
+- `render --motion-overlay` asks the renderer for the frame's depth buffer
+  automatically when the overlay contains anchors.
+
+Example: [`orbital-anchors.json`](../examples/motion/orbital-anchors.json) puts
+a card on the `Core` sphere with depth testing and a marker on the animated
+`Signal 1` node without it.
+
+Limits of this first version: the depth test uses opaque and alpha-mask
+geometry; `BLEND` materials do not write depth yet, so an anchored layer is not
+hidden by them.

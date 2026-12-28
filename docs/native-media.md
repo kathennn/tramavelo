@@ -44,3 +44,37 @@ python3 tests/native-media/run.py target/release/tramavelo
 The fixture checks silent and AAC-LC output at 720×1280, 30 fps and 1.000 s, with a picture change and a tone starting at 0.500 s. It verifies 30 decoded pictures and checks actual decoded RGB and PCM with the independent oracle. The native tests also check exact presentation sample counts and per-channel onset in mono/stereo at both WAV rates, with and without tail padding. The import test seeks into a later GOP of the externally encoded clip and compares its pixels, then renders and exports a trimmed project. The failure cases include an unsupported profile, an edit list, truncation, and failure to overwrite a valid MP4 when the new WAV is incomplete. This does not measure quality or throughput for long or complex scenes. In external players or tools, use track presentation duration; raw PCM dumps can still include final padding.
 
 At the #24 merge, stripped x86-64 Linux release binaries built on the same checkout with Rust 1.89.0, `--release --locked` and `CARGO_PROFILE_RELEASE_STRIP=symbols`: **4,261,680 bytes** by default and **7,552,200 bytes** with native media (about **3.14 MiB** more). These are executable sizes, not installer or dependency download sizes.
+
+## Colour contract of the FFmpeg MP4 path
+
+The PNG sequence the engine writes is full-range sRGB. The FFmpeg path converts
+it explicitly to limited-range BT.709 and tags the stream, instead of letting the
+encoder pick a matrix:
+
+```
+scale=in_range=full:out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv
+```
+
+Any earlier filter, such as burned-in subtitles, runs first in the same chain.
+The stream carries `color_range=tv`, `color_space=bt709`, `color_transfer=bt709`
+and `color_primaries=bt709`.
+
+Verified on this machine with a synthetic 720x1280 portrait chart (flat patches,
+neutrals and a dark gradient), encoded through `tramavelo video` and decoded as
+BT.709:
+
+| Patch | Source RGB | Decoded RGB | Largest channel delta |
+| --- | --- | --- | --- |
+| green | 35, 228, 35 | 34, 228, 33 | 2 |
+| red | 228, 35, 35 | 227, 33, 32 | 3 |
+| blue | 35, 35, 228 | 33, 33, 227 | 2 |
+| mid grey | 128, 128, 128 | 128, 128, 128 | 0 |
+| white | 235, 235, 235 | 235, 235, 235 | 0 |
+| black | 18, 18, 18 | 17, 17, 17 | 1 |
+| dark gradient | 98, 98, 98 | 97, 97, 97 | 1 |
+
+Three levels on a saturated patch is 4:2:0 chroma subsampling, not a matrix
+error: an untagged stream decoded as BT.709 moved the same green patch to
+19, 195, 28. The subtitles path reports the same tags. The native media backend
+keeps its own documented BT.709/sRGB contract; this change touches the FFmpeg
+path only.

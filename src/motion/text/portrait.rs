@@ -192,6 +192,8 @@ impl Track {
             align: s.align,
             max_width: None,
             line_height: None,
+            stroke: None,
+            shadow: None,
         };
         let normal = make(&s.font, s.size, s.color);
         let active = make(

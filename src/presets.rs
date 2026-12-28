@@ -2,34 +2,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Ease {
-    #[default]
-    Linear,
-    Hold,
-    Smooth,
-    In,
-    Out,
-}
-impl Ease {
-    pub fn sample(self, t: f32) -> f32 {
-        let t = t.clamp(0., 1.);
-        match self {
-            Self::Linear => t,
-            Self::Hold => {
-                if t >= 1. {
-                    1.
-                } else {
-                    0.
-                }
-            }
-            Self::Smooth => t * t * (3. - 2. * t),
-            Self::In => t * t,
-            Self::Out => 1. - (1. - t) * (1. - t),
-        }
-    }
-}
+pub use tramavelo_ease::Ease;
+pub use tramavelo_ease::BANNER;
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]

@@ -2,9 +2,43 @@
 
 Changes in development and in the published versions. See [usage and compatibility](usage.md) for current commands.
 
-## Unreleased
+## v0.5.0 · 28 December 2026
 
-No changes listed.
+Motion 2D and 3D finishing work. [GitHub source release](https://github.com/kathennn/tramavelo/releases/tag/v0.5.0) · [crates.io 0.5.0](https://crates.io/crates/tramavelo/0.5.0) · [0.5.0 release notes](release-v0.5.0.md)
+
+### Motion 2D
+
+- Text and captions take an outline and a shadow, and captions can scale the active word without reflowing its neighbours. [#83](https://github.com/kathennn/tramavelo/issues/83)
+- Overshoot easings (`back`, `elastic`, `bounce`, `cubic_bezier`) and keys that set only the properties they animate. [#84](https://github.com/kathennn/tramavelo/issues/84)
+- Trim-path draw-on and animated dash offsets for stroked paths. [#85](https://github.com/kathennn/tramavelo/issues/85)
+- Deterministic particles and group instancing with a seed, reported in `--check`. [#86](https://github.com/kathennn/tramavelo/issues/86)
+- Path following and a keyframed 2D camera with pivot, parallax and seeded shake. [#87](https://github.com/kathennn/tramavelo/issues/87)
+- Counters with locale grouping, prefixes, suffixes and text templates. [#88](https://github.com/kathennn/tramavelo/issues/88)
+- A Python authoring builder that emits schema-1 scenes and validates them with `motion --check`. [#89](https://github.com/kathennn/tramavelo/issues/89)
+- Ordered per-layer effect stacks: blur, shadow, glow, outline and motion blur, each with a keyframed strength, plus named `effect_presets`. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- `render --motion-overlay SCENE.json` composites a motion scene over each glTF frame, and the scene, its fonts and its images join the manifest fingerprint.
+- Path morph: a shape can keyframe a whole `ops` list and the renderer interpolates between outlines point by point. [#85](https://github.com/kathennn/tramavelo/issues/85)
+- Groups clip to an arbitrary path with an optional feathered edge, so a circular magnifier over a map is a clip instead of a mask image. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- SVG artwork imports as native paths: shapes, groups, `transform=`, `viewBox`, gradients-to-solid colours and stroke widths become scene layers that scale crisply under a camera zoom. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- Blend modes on layers and groups (`multiply`, `screen`, `overlay`), which is how an impact flash and a vignette are a wash rather than a stack of translucent rectangles. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- `motion --check` reports the layer effects it compiled and their cost class (`none`, `light`, `moderate`, `heavy`).
+- Three story scenes authored natively as the acceptance test for the motion work: a wave impact, a route across a Pacific-centred map built from public-domain Natural Earth coastlines, and a sunset close with a Poppins caption track. [#82](https://github.com/kathennn/tramavelo/issues/82)
+
+### 3D finishing
+
+- A camera depth buffer (`render --depth-out`) and a `post` command that applies depth of field, bloom, a colour grade and film grain to any rendered PNG.
+- Shadow maps at 1024 with a smooth-normal bias, which removes the blotches that curved surfaces carried at 384.
+- An opt-in hemispheric ambient look with sky and ground radiance and a roughness-dependent specular response. [#78](https://github.com/kathennn/tramavelo/issues/78)
+- A lathe primitive revolves an editable radius/height profile with tessellation, open or capped ends, UVs and per-crease hard edges, and materials can take project-local colour, normal and roughness images that the scene builder embeds in the GLB. [#72](https://github.com/kathennn/tramavelo/issues/72)
+- A `water` primitive revolves a ripple over a vessel profile: concentric rings that follow the fill level, animate deterministically, and can be switched off with `amplitude: 0`. [#74](https://github.com/kathennn/tramavelo/issues/74)
+- Opaque base colour is filtered in linear light and picks its mip level from the pixel footprint, which cuts the shimmer of a minified texture on a moving camera by about a quarter. Data slots keep their previous sampling. [#77](https://github.com/kathennn/tramavelo/issues/77)
+- Blended materials can carry a view-dependent rim opacity, so stylized glass stays clear face-on and thickens at its silhouette. Authored with `opacity`, `rim_opacity`, `rim_falloff` and `double_sided`, or with the `TRAMAVELO_rim_opacity` extension on any GLB. [#73](https://github.com/kathennn/tramavelo/issues/73)
+
+### CLI and validation
+
+- `validate` and `inspect` report normal maps without tangents and `KHR_texture_transform` on normal or occlusion slots. [#75](https://github.com/kathennn/tramavelo/issues/75)
+- The FFmpeg MP4 path converts to limited-range BT.709 and tags the stream. [#76](https://github.com/kathennn/tramavelo/issues/76)
+- `scene sequence preview` and `render` take `--quality preview|balanced|max` and report the effective options. [#79](https://github.com/kathennn/tramavelo/issues/79)
 
 ## v0.4.0 · 26 December 2026
 

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "width": 800,
+  "height": 600,
+  "fps": 30,
+  "frames": 20,
+  "background": [22, 34, 52, 255],
+  "fonts": {"display": "NotoSansDisplay-Bold.ttf"},
+  "layers": [
+    {
+      "transform": {"x": 400, "y": 300},
+      "content": {
+        "kind": "group",
+        "isolated": true,
+        "effects": {
+          "shadow": {"color": [0, 0, 0, 255], "dx": 14, "dy": 18, "blur": 14, "opacity": 0.7},
+          "glow": {"color": [246, 202, 91, 255], "blur": 26, "opacity": 0.55}
+        },
+        "layers": [
+          {"content": {"kind": "shape", "shape": {"kind": "rect", "x": -220, "y": -70, "w": 440, "h": 140, "radius": 28},
+                       "fill": {"kind": "solid", "color": [255, 255, 255, 245]}}},
+          {"transform": {"y": 16}, "content": {"kind": "text", "text": "Con efectos",
+            "style": {"font": "display", "size": 64, "color": [14, 28, 46, 255], "align": "center"}}}
+        ]
+      }
+    },
+    {
+      "content": {
+        "kind": "group",
+        "isolated": true,
+        "effects": {"blend": "multiply"},
+        "layers": [
+          {"content": {"kind": "shape", "shape": {"kind": "rect", "x": 0, "y": 0, "w": 800, "h": 600},
+                       "fill": {"kind": "radial", "center": [400, 300], "radius": 520,
+                                "stops": [{"at": 0, "color": [255, 255, 255, 255]},
+                                          {"at": 1, "color": [70, 70, 96, 255]}]}}}
+        ]
+      }
+    }
+  ]
+}

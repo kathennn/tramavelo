@@ -226,9 +226,48 @@ impl Report {
                         "Export normals to preserve authored edge shading.",
                     );
                 }
+                // A normal map needs a tangent frame. Without authored tangents
+                // the map cannot tilt the normal, so the material loses part of
+                // its authored look while the file still passes validation.
+                let material = p["material"]
+                    .as_u64()
+                    .and_then(|i| usize::try_from(i).ok())
+                    .and_then(|i| materials.get(i));
+                if let Some(material) = material {
+                    if material["normalTexture"].is_object()
+                        && p["attributes"].get("TANGENT").is_none()
+                    {
+                        self.note(
+                            "approximated",
+                            "missing_tangents",
+                            &format!("{path}/attributes/TANGENT"),
+                            name(m),
+                            "A normal map has no authored tangents, so it cannot tilt the normal in tangent space",
+                            "Export TANGENT attributes from the modelling tool, or drop the normal map.",
+                        );
+                    }
+                }
             }
         }
         for (i, m) in materials.iter().enumerate() {
+            // The importer applies KHR_texture_transform to base color,
+            // metallic/roughness and emissive maps only; the other slots keep
+            // their untransformed UVs, which silently changes the look.
+            for (slot, path) in [
+                ("normalTexture", "normalTexture"),
+                ("occlusionTexture", "occlusionTexture"),
+            ] {
+                if m[slot]["extensions"]["KHR_texture_transform"].is_object() {
+                    self.note(
+                        "ignored",
+                        "ignored_texture_transform",
+                        &format!("/materials/{i}/{path}/extensions/KHR_texture_transform"),
+                        name(m),
+                        "KHR_texture_transform on this texture slot is not applied",
+                        "Bake the UV transform into the texture coordinates, or move the map to a slot that supports the extension.",
+                    );
+                }
+            }
             if m["alphaMode"] == "BLEND" {
                 self.note("approximated", "blend_shadow_limit", &format!("/materials/{i}/alphaMode"), name(m), "BLEND composites color but does not cast transparent shadows", "Check a still if colored or partial shadows are important; refraction and transmission are not simulated.");
             }
@@ -301,5 +340,174 @@ impl Report {
                 self.note("ignored","optional_extension",path,Some(ext),"Optional extension is not used; only standard fallback data are checked", "Check whether the fallback preserves the intended look, or disable the extension before export.");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn report_for(doc: Value) -> Report {
+        let mut report = Report {
+            bytes: None,
+            inventory: Value::Null,
+            notes: Vec::new(),
+            omitted_notes: 0,
+            blocker: None,
+        };
+        report.scan(&doc, true, false);
+        report
+    }
+
+    fn codes(report: &Report) -> Vec<String> {
+        report
+            .notes
+            .iter()
+            .filter_map(|n| n["code"].as_str().map(str::to_owned))
+            .collect()
+    }
+
+    fn doc(material: Value, attributes: Value) -> Value {
+        json!({
+            "asset": {"version": "2.0"},
+            "buffers": [{"byteLength": 12}],
+            "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 12}],
+            "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"}],
+            "materials": [material],
+            "meshes": [{"name": "Shell", "primitives": [{"attributes": attributes, "material": 0}]}]
+        })
+    }
+
+    #[test]
+    fn a_normal_map_without_tangents_is_reported() {
+        let report = report_for(doc(
+            json!({"name": "Paint", "normalTexture": {"index": 0}}),
+            json!({"POSITION": 0, "NORMAL": 0}),
+        ));
+        let notes: Vec<_> = report
+            .notes
+            .iter()
+            .filter(|n| n["code"] == "missing_tangents")
+            .collect();
+        assert_eq!(notes.len(), 1, "codes: {:?}", codes(&report));
+        assert_eq!(notes[0]["path"], "/meshes/0/primitives/0/attributes/TANGENT");
+        assert_eq!(notes[0]["severity"], "approximated");
+        assert!(notes[0]["hint"].as_str().unwrap().contains("TANGENT"));
+    }
+
+    #[test]
+    fn authored_tangents_keep_the_report_quiet() {
+        let report = report_for(doc(
+            json!({"name": "Paint", "normalTexture": {"index": 0}}),
+            json!({"POSITION": 0, "NORMAL": 0, "TANGENT": 0}),
+        ));
+        assert!(
+            !codes(&report).contains(&"missing_tangents".to_owned()),
+            "codes: {:?}",
+            codes(&report)
+        );
+    }
+
+    #[test]
+    fn a_texture_transform_on_the_normal_slot_is_reported() {
+        let report = report_for(doc(
+            json!({"name": "Paint", "normalTexture": {"index": 0, "extensions": {
+                "KHR_texture_transform": {"scale": [2, 2], "offset": [0.5, 0.5]}
+            }}}),
+            json!({"POSITION": 0, "NORMAL": 0, "TANGENT": 0}),
+        ));
+        let notes: Vec<_> = report
+            .notes
+            .iter()
+            .filter(|n| n["code"] == "ignored_texture_transform")
+            .collect();
+        assert_eq!(notes.len(), 1, "codes: {:?}", codes(&report));
+        assert_eq!(
+            notes[0]["path"],
+            "/materials/0/normalTexture/extensions/KHR_texture_transform"
+        );
+        assert_eq!(notes[0]["severity"], "ignored");
+    }
+
+    /// Minimal GLB on disk, so the test covers the whole inspect path and not
+    /// only the scanner: header, JSON chunk, one small binary chunk.
+    fn glb(doc: &Value) -> std::path::PathBuf {
+        let json = doc.to_string();
+        let mut json_chunk = json.into_bytes();
+        while json_chunk.len() % 4 != 0 {
+            json_chunk.push(b' ');
+        }
+        let bin: Vec<u8> = vec![0; 12];
+        let total = 12 + 8 + json_chunk.len() + 8 + bin.len();
+        let mut out = Vec::with_capacity(total);
+        out.extend_from_slice(b"glTF");
+        out.extend_from_slice(&2u32.to_le_bytes());
+        out.extend_from_slice(&(total as u32).to_le_bytes());
+        out.extend_from_slice(&(json_chunk.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"JSON");
+        out.extend_from_slice(&json_chunk);
+        out.extend_from_slice(&(bin.len() as u32).to_le_bytes());
+        out.extend_from_slice(b"BIN\0");
+        out.extend_from_slice(&bin);
+        let path = std::env::temp_dir().join(format!(
+            "tramavelo-validation-{}-{}.glb",
+            std::process::id(),
+            doc["meshes"][0]["name"].as_str().unwrap_or("case")
+        ));
+        std::fs::write(&path, out).expect("write fixture");
+        path
+    }
+
+    #[test]
+    fn inspect_reports_the_codes_for_a_glb_on_disk() {
+        let missing = glb(&doc(
+            json!({"name": "Paint", "normalTexture": {"index": 0, "extensions": {
+                "KHR_texture_transform": {"scale": [2, 2]}
+            }}}),
+            json!({"POSITION": 0, "NORMAL": 0}),
+        ));
+        let report = Report::inspect(&missing, false);
+        let found = codes(&report);
+        assert!(found.contains(&"missing_tangents".to_owned()), "{found:?}");
+        assert!(
+            found.contains(&"ignored_texture_transform".to_owned()),
+            "{found:?}"
+        );
+        assert!(
+            !report
+                .notes
+                .iter()
+                .any(|n| n["severity"] == "blocking"
+                    && matches!(
+                        n["code"].as_str(),
+                        Some("missing_tangents") | Some("ignored_texture_transform")
+                    )),
+            "both new notes must be non-blocking: {:?}",
+            report.notes
+        );
+        let _ = std::fs::remove_file(missing);
+
+        let control = glb(&doc(
+            json!({"name": "Control", "normalTexture": {"index": 0}}),
+            json!({"POSITION": 0, "NORMAL": 0, "TANGENT": 0}),
+        ));
+        let clean = codes(&Report::inspect(&control, false));
+        assert!(!clean.contains(&"missing_tangents".to_owned()), "{clean:?}");
+        let _ = std::fs::remove_file(control);
+    }
+
+    #[test]
+    fn a_texture_transform_on_base_color_is_not_reported() {
+        let report = report_for(doc(
+            json!({"name": "Paint", "pbrMetallicRoughness": {"baseColorTexture": {
+                "index": 0, "extensions": {"KHR_texture_transform": {"scale": [2, 2]}}
+            }}}),
+            json!({"POSITION": 0, "NORMAL": 0}),
+        ));
+        assert!(
+            !codes(&report).contains(&"ignored_texture_transform".to_owned()),
+            "codes: {:?}",
+            codes(&report)
+        );
     }
 }

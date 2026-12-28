@@ -1,0 +1,562 @@
+{
+  "schema": 1,
+  "materials": {
+    "glass": {
+      "base_color": [
+        0.66,
+        0.82,
+        0.9
+      ],
+      "roughness": 0.08,
+      "opacity": 0.03,
+      "rim_opacity": 0.22,
+      "rim_falloff": 3.0,
+      "double_sided": true
+    },
+    "water": {
+      "base_color": [
+        0.05,
+        0.22,
+        0.28
+      ],
+      "roughness": 0.16,
+      "metallic": 0.0,
+      "rim_opacity": 0.3,
+      "rim_falloff": 2.0,
+      "double_sided": true
+    },
+    "stage": {
+      "base_color": [
+        0.04,
+        0.045,
+        0.05
+      ],
+      "roughness": 0.85
+    },
+    "lamp": {
+      "base_color": [
+        1.0,
+        0.94,
+        0.86
+      ],
+      "emissive": [
+        0.85,
+        0.8,
+        0.72
+      ],
+      "roughness": 0.7
+    }
+  },
+  "nodes": [
+    {
+      "id": "stage",
+      "translation": [
+        0,
+        -1.05,
+        0
+      ],
+      "scale": [
+        16,
+        0.2,
+        16
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stage"
+      }
+    },
+    {
+      "id": "lamp",
+      "translation": [
+        0,
+        0.6,
+        -3.2
+      ],
+      "scale": [
+        5,
+        3,
+        0.2
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "lamp"
+      }
+    },
+    {
+      "id": "low",
+      "translation": [
+        -1.5,
+        0.1,
+        0
+      ],
+      "primitive": {
+        "shape": "lathe",
+        "material": "glass",
+        "segments": 72,
+        "ends": "open",
+        "profile": [
+          [
+            0.34,
+            -0.95
+          ],
+          [
+            0.34,
+            -0.86
+          ],
+          [
+            0.17,
+            -0.72
+          ],
+          [
+            0.22,
+            -0.52
+          ],
+          [
+            0.44,
+            -0.1
+          ],
+          [
+            0.47,
+            0.16
+          ],
+          [
+            0.38,
+            0.44
+          ],
+          [
+            0.31,
+            0.62
+          ],
+          [
+            0.36,
+            0.76
+          ],
+          [
+            0.36,
+            0.84
+          ]
+        ]
+      },
+      "children": [
+        {
+          "id": "water",
+          "primitive": {
+            "shape": "water",
+            "material": "water",
+            "segments": 96,
+            "fill": 0.22,
+            "rings": 26,
+            "amplitude": 0.028,
+            "period": 1.6,
+            "seed": 0.0,
+            "animation": "Ripple",
+            "profile": [
+              [
+                0.34,
+                -0.95
+              ],
+              [
+                0.34,
+                -0.86
+              ],
+              [
+                0.17,
+                -0.72
+              ],
+              [
+                0.22,
+                -0.52
+              ],
+              [
+                0.44,
+                -0.1
+              ],
+              [
+                0.47,
+                0.16
+              ],
+              [
+                0.38,
+                0.44
+              ],
+              [
+                0.31,
+                0.62
+              ],
+              [
+                0.36,
+                0.76
+              ],
+              [
+                0.36,
+                0.84
+              ]
+            ],
+            "radial": 2.0,
+            "angular": 6.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "mid",
+      "translation": [
+        0,
+        0.1,
+        0
+      ],
+      "primitive": {
+        "shape": "lathe",
+        "material": "glass",
+        "segments": 72,
+        "ends": "open",
+        "profile": [
+          [
+            0.34,
+            -0.95
+          ],
+          [
+            0.34,
+            -0.86
+          ],
+          [
+            0.17,
+            -0.72
+          ],
+          [
+            0.22,
+            -0.52
+          ],
+          [
+            0.44,
+            -0.1
+          ],
+          [
+            0.47,
+            0.16
+          ],
+          [
+            0.38,
+            0.44
+          ],
+          [
+            0.31,
+            0.62
+          ],
+          [
+            0.36,
+            0.76
+          ],
+          [
+            0.36,
+            0.84
+          ]
+        ]
+      },
+      "children": [
+        {
+          "id": "water",
+          "primitive": {
+            "shape": "water",
+            "material": "water",
+            "segments": 96,
+            "fill": 0.55,
+            "rings": 26,
+            "amplitude": 0.028,
+            "period": 1.6,
+            "seed": 1.3,
+            "animation": "Ripple",
+            "profile": [
+              [
+                0.34,
+                -0.95
+              ],
+              [
+                0.34,
+                -0.86
+              ],
+              [
+                0.17,
+                -0.72
+              ],
+              [
+                0.22,
+                -0.52
+              ],
+              [
+                0.44,
+                -0.1
+              ],
+              [
+                0.47,
+                0.16
+              ],
+              [
+                0.38,
+                0.44
+              ],
+              [
+                0.31,
+                0.62
+              ],
+              [
+                0.36,
+                0.76
+              ],
+              [
+                0.36,
+                0.84
+              ]
+            ],
+            "radial": 2.0,
+            "angular": 6.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "high",
+      "translation": [
+        1.5,
+        0.1,
+        0
+      ],
+      "primitive": {
+        "shape": "lathe",
+        "material": "glass",
+        "segments": 72,
+        "ends": "open",
+        "profile": [
+          [
+            0.34,
+            -0.95
+          ],
+          [
+            0.34,
+            -0.86
+          ],
+          [
+            0.17,
+            -0.72
+          ],
+          [
+            0.22,
+            -0.52
+          ],
+          [
+            0.44,
+            -0.1
+          ],
+          [
+            0.47,
+            0.16
+          ],
+          [
+            0.38,
+            0.44
+          ],
+          [
+            0.31,
+            0.62
+          ],
+          [
+            0.36,
+            0.76
+          ],
+          [
+            0.36,
+            0.84
+          ]
+        ]
+      },
+      "children": [
+        {
+          "id": "water",
+          "primitive": {
+            "shape": "water",
+            "material": "water",
+            "segments": 96,
+            "fill": 0.86,
+            "rings": 26,
+            "amplitude": 0.028,
+            "period": 1.6,
+            "seed": 2.6,
+            "animation": "Ripple",
+            "profile": [
+              [
+                0.34,
+                -0.95
+              ],
+              [
+                0.34,
+                -0.86
+              ],
+              [
+                0.17,
+                -0.72
+              ],
+              [
+                0.22,
+                -0.52
+              ],
+              [
+                0.44,
+                -0.1
+              ],
+              [
+                0.47,
+                0.16
+              ],
+              [
+                0.38,
+                0.44
+              ],
+              [
+                0.31,
+                0.62
+              ],
+              [
+                0.36,
+                0.76
+              ],
+              [
+                0.36,
+                0.84
+              ]
+            ],
+            "radial": 2.0,
+            "angular": 6.0
+          }
+        }
+      ]
+    },
+    {
+      "id": "wide",
+      "translation": [
+        0,
+        1.15,
+        5.2
+      ],
+      "camera": {
+        "look_at": [
+          0,
+          0.02,
+          0
+        ],
+        "vertical_fov_deg": 36,
+        "far": 60.0
+      }
+    },
+    {
+      "id": "close",
+      "translation": [
+        -0.42,
+        0.34,
+        2.85
+      ],
+      "camera": {
+        "look_at": [
+          -0.42,
+          -0.08,
+          0
+        ],
+        "vertical_fov_deg": 40,
+        "far": 60.0
+      }
+    },
+    {
+      "id": "key",
+      "translation": [
+        -1.2,
+        0.55,
+        -0.9
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 20.0,
+        "color": [
+          1,
+          0.97,
+          0.92
+        ],
+        "range": 9.0
+      }
+    },
+    {
+      "id": "fill",
+      "translation": [
+        1.1,
+        0.5,
+        0.8
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 12.0,
+        "color": [
+          0.82,
+          0.9,
+          1.0
+        ],
+        "range": 9.0
+      }
+    },
+    {
+      "id": "sun",
+      "translation": [
+        -1.5,
+        0.7,
+        -2.2
+      ],
+      "rotation_deg": [
+        18,
+        -30,
+        0
+      ],
+      "light": {
+        "kind": "directional",
+        "intensity": 2.4,
+        "color": [
+          1,
+          0.98,
+          0.95
+        ]
+      }
+    },
+    {
+      "id": "top",
+      "translation": [
+        -0.4,
+        1.5,
+        1.4
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 10.0,
+        "color": [
+          1,
+          0.99,
+          0.96
+        ],
+        "range": 9.0
+      }
+    },
+    {
+      "id": "rim",
+      "translation": [
+        -0.9,
+        0.9,
+        0.3
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 14.0,
+        "color": [
+          0.9,
+          0.95,
+          1.0
+        ],
+        "range": 8.0
+      }
+    }
+  ]
+}

@@ -125,7 +125,7 @@ impl Manifest {
         {
             Some("renderer binary/version")
         } else if self.input_files != other.input_files {
-            Some("scene, lighting, LUT, reference settings or timeline bytes")
+            Some("scene, motion overlay/assets, lighting, LUT, reference settings or timeline bytes")
         } else if (&self.camera, self.camera_index, &self.clip, self.clip_index)
             != (
                 &other.camera,

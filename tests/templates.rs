@@ -82,6 +82,7 @@ fn every_built_in_is_available_in_a_new_directory_and_has_renderable_output() {
         ids,
         [
             "curiosity",
+            "story-beats",
             "interactive-series",
             "showcase-3d",
             "title-transition"

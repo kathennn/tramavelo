@@ -1,0 +1,466 @@
+{
+ "schema": 1,
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "frames": 150,
+ "background": [
+  10,
+  26,
+  44,
+  255
+ ],
+ "layers": [
+  {
+   "start_ms": 0,
+   "transform": {
+    "x": 0,
+    "y": 0,
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "rotate_deg": 0.0,
+    "opacity": 1.0
+   },
+   "content": {
+    "kind": "shape",
+    "shape": {
+     "kind": "rect",
+     "x": -160,
+     "y": 1180,
+     "w": 1400,
+     "h": 820,
+     "radius": 0
+    },
+    "fill": {
+     "kind": "linear",
+     "from": [
+      0,
+      1180
+     ],
+     "to": [
+      0,
+      2000
+     ],
+     "stops": [
+      {
+       "at": 0,
+       "color": [
+        30,
+        104,
+        132,
+        255
+       ]
+      },
+      {
+       "at": 1,
+       "color": [
+        6,
+        22,
+        40,
+        255
+       ]
+      }
+     ]
+    }
+   },
+   "parallax": 0.35
+  },
+  {
+   "start_ms": 0,
+   "transform": {
+    "x": 0,
+    "y": 0,
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "rotate_deg": 0.0,
+    "opacity": 1.0
+   },
+   "content": {
+    "kind": "shape",
+    "shape": {
+     "kind": "path",
+     "ops": [
+      {
+       "op": "move",
+       "p": [
+        120,
+        1520
+       ]
+      },
+      {
+       "op": "cubic",
+       "p": [
+        320.0,
+        1520,
+        320.0,
+        1450,
+        520,
+        1450
+       ]
+      },
+      {
+       "op": "cubic",
+       "p": [
+        640.0,
+        1450,
+        640.0,
+        1260,
+        760,
+        1260
+       ]
+      },
+      {
+       "op": "cubic",
+       "p": [
+        880.0,
+        1260,
+        880.0,
+        920,
+        1000,
+        920
+       ]
+      }
+     ],
+     "trim": [
+      {
+       "at_ms": 200,
+       "from": 0.0,
+       "to": 0.002
+      },
+      {
+       "at_ms": 2200,
+       "from": 0.0,
+       "to": 1.0
+      }
+     ]
+    },
+    "stroke": {
+     "color": [
+      246,
+      202,
+      91,
+      255
+     ],
+     "width": 16,
+     "dash": [
+      28,
+      18
+     ],
+     "dash_offset": [
+      {
+       "at_ms": 200,
+       "value": 0
+      },
+      {
+       "at_ms": 2200,
+       "value": 140
+      }
+     ]
+    }
+   }
+  },
+  {
+   "start_ms": 1150,
+   "transform": {
+    "x": 540,
+    "y": 700,
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "rotate_deg": 0.0,
+    "opacity": 0.0
+   },
+   "content": {
+    "kind": "group",
+    "layers": [
+     {
+      "start_ms": 0,
+      "transform": {
+       "x": 0,
+       "y": 0,
+       "scale_x": 1.0,
+       "scale_y": 1.0,
+       "rotate_deg": 0.0,
+       "opacity": 1.0
+      },
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -430,
+        "y": -110,
+        "w": 860,
+        "h": 220,
+        "radius": 40
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         255,
+         255,
+         255,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "start_ms": 0,
+      "transform": {
+       "x": 0,
+       "y": 26,
+       "scale_x": 1.0,
+       "scale_y": 1.0,
+       "rotate_deg": 0.0,
+       "opacity": 1.0
+      },
+      "content": {
+       "kind": "text",
+       "text": "28.800 juguetes",
+       "style": {
+        "font": "display",
+        "size": 76,
+        "color": [
+         14,
+         28,
+         46,
+         255
+        ],
+        "align": "center"
+       }
+      }
+     }
+    ],
+    "isolated": true
+   },
+   "end_ms": 5000,
+   "keys_inherit": true,
+   "keys": [
+    {
+     "at_ms": 1150,
+     "transform": {
+      "scale_x": 0.35,
+      "scale_y": 0.35,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 1750,
+     "transform": {
+      "scale_x": 1,
+      "scale_y": 1,
+      "opacity": 1
+     },
+     "ease": "back"
+    }
+   ]
+  },
+  {
+   "start_ms": 0,
+   "transform": {
+    "x": 540,
+    "y": 300,
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "rotate_deg": 0.0,
+    "opacity": 1.0
+   },
+   "content": {
+    "kind": "text",
+    "text": "Tramavelo 0.5",
+    "style": {
+     "font": "display",
+     "size": 96,
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "align": "center",
+     "stroke": {
+      "color": [
+       8,
+       20,
+       36,
+       255
+      ],
+      "width": 12
+     },
+     "shadow": {
+      "color": [
+       0,
+       0,
+       0,
+       255
+      ],
+      "dx": 0,
+      "dy": 10,
+      "blur": 14
+     }
+    }
+   },
+   "camera": false
+  },
+  {
+   "start_ms": 0,
+   "transform": {
+    "x": 90,
+    "y": 940,
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "rotate_deg": 0.0,
+    "opacity": 1.0
+   },
+   "content": {
+    "kind": "counter",
+    "style": {
+     "font": "display",
+     "size": 120,
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "align": "left",
+     "stroke": {
+      "color": [
+       8,
+       20,
+       36,
+       255
+      ],
+      "width": 8
+     }
+    },
+    "from": 0,
+    "to": 28800,
+    "from_ms": 300,
+    "to_ms": 2600,
+    "decimals": 0,
+    "group": "es",
+    "suffix": " juguetes",
+    "ease": "out"
+   }
+  },
+  {
+   "start_ms": 0,
+   "transform": {
+    "x": 540,
+    "y": 1720,
+    "scale_x": 1.0,
+    "scale_y": 1.0,
+    "rotate_deg": 0.0,
+    "opacity": 1.0
+   },
+   "content": {
+    "kind": "captions",
+    "style": {
+     "font": "display",
+     "size": 66,
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "align": "center",
+     "stroke": {
+      "color": [
+       12,
+       20,
+       32,
+       255
+      ],
+      "width": 10
+     },
+     "shadow": {
+      "color": [
+       0,
+       0,
+       0,
+       255
+      ],
+      "dx": 0,
+      "dy": 6,
+      "blur": 12
+     }
+    },
+    "active": [
+     246,
+     202,
+     91,
+     255
+    ],
+    "highlight": [
+     246,
+     202,
+     91,
+     255
+    ],
+    "pad": 10,
+    "active_scale": 1.08,
+    "cues": [
+     {
+      "start_ms": 300,
+      "end_ms": 3200,
+      "words": [
+       {
+        "text": "Los",
+        "start_ms": 300,
+        "end_ms": 700
+       },
+       {
+        "text": "patitos",
+        "start_ms": 700,
+        "end_ms": 1400
+       },
+       {
+        "text": "cruzaron",
+        "start_ms": 1400,
+        "end_ms": 2200
+       },
+       {
+        "text": "el",
+        "start_ms": 2200,
+        "end_ms": 2500
+       },
+       {
+        "text": "mundo",
+        "start_ms": 2500,
+        "end_ms": 3200
+       }
+      ]
+     }
+    ]
+   },
+   "camera": false
+  }
+ ],
+ "fonts": {
+  "display": "NotoSansDisplay-Bold.ttf"
+ },
+ "camera": {
+  "keys": [
+   {
+    "at_ms": 0,
+    "zoom": 1.0
+   },
+   {
+    "at_ms": 3200,
+    "x": -70,
+    "y": -50,
+    "zoom": 1.22,
+    "ease": "smooth"
+   }
+  ],
+  "shake": {
+   "seed": 7,
+   "amplitude": 14,
+   "frequency": 7,
+   "decay_ms": 550,
+   "at_ms": 1150,
+   "rotate_deg": 1.2
+  }
+ }
+}

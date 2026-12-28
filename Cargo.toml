@@ -1,6 +1,6 @@
 [package]
 name = "tramavelo"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.89"
 description = "CPU renderer for glTF scenes and 2D motion graphics"
@@ -9,7 +9,7 @@ repository = "https://github.com/kathennn/tramavelo"
 keywords = ["rendering", "gltf", "cpu", "blender"]
 categories = ["command-line-utilities", "rendering"]
 license-file = "LICENSE"
-include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "/docs/**", "!/docs/**/*.mp4", "!/docs/media/directed-narration/audition/*.wav", "!/docs/production/axiom-24/*.jpg"]
+include = ["/Cargo.toml", "/Cargo.lock", "/build.rs", "/vendor/pico/**", "/LICENSE", "/README.md", "/src/**", "/tests/**", "/examples/**", "!/examples/motion/data/**"]
 
 [features]
 default = []
@@ -19,13 +19,14 @@ native-media = ["dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-
 local-bridge = ["dep:cap-std", "dep:cap-fs-ext", "dep:tempfile", "dep:libc"]
 
 [dependencies]
-gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }
+gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform", "extensions"] }
 glam = "0.30"
 imgdec = { package = "image", version = "0.25", default-features = false, features = ["png", "jpeg"] }
 cap-std = { version = "=4.0.3", optional = true }
 cap-fs-ext = { version = "=4.0.3", optional = true }
 tempfile = { version = "=3.27.0", optional = true }
 rayon = "1.12"
+tramavelo-ease = { path = "../tramavelo-libs/tramavelo-ease", version = "0.1.0" }
 png = "0.18"
 serde_json = "1"
 sha2 = "0.10.9"

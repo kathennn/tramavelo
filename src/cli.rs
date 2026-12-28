@@ -6,6 +6,7 @@ mod local_bridge;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
+mod post;
 mod presets;
 mod procedural;
 mod queue;
@@ -24,16 +25,18 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Instant,
 };
-use tramavelo::{compatibility::Report, render, Asset, Pose, Projection};
+use tramavelo::{compatibility::Report, motion::Project as MotionProject, render, Asset, Pose, Projection};
 type R<T> = Result<T, Box<dyn Error>>;
 type WorkerResult<T> = std::result::Result<T, String>;
 const HELP: &str = "Tramavelo, a CPU renderer for GLB scenes and 2D motion graphics
 
 Commands:
+  about (Instagram, CLI and libraries)
+  post IN.png --output OUT.png [--depth MAP] [--focus N] [--bloom-radius N] (grade, bloom, grain)
   inspect SCENE.glb [--format json]
   render-devices [--format json] (probe the optional Vulkan render device)
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
-  render SCENE.glb --output PATH [--frame 0 | --frames 0..=719]
+  render SCENE.glb --output PATH [--frame 0 | --frames 0..=719] [--motion-overlay SCENE.json]
   draft SCENE.glb --project-frames N --output NEW_DIR [--size WxH] [--fps N]
   bench SCENE.glb [--frames 0..=23] [--warmup 2] [--repeat 3]
   motion SCENE.json --output NEW_FRAME_DIR [--frame N | --frames A..=B] (2D motion graphics)
@@ -65,6 +68,7 @@ Render/bench options:
   --gpu-software (Vulkan CPU adapter for testing, not GPU acceleration)
   --exposure FACTOR (default 1.15, or 1.0 with --reference-settings)
   --threads auto|N | --jobs N | --timeline sample-times.json
+  --motion-overlay SCENE.json (render-only, pixel-space 2D over each glTF frame)
   --format text|json | --progress jsonl | --profile | --overwrite
 
 Quality defaults to max (25 coverage samples). preview is 4; balanced is 9.
@@ -103,6 +107,8 @@ pub fn is_command(a: &[String]) -> bool {
                 | "--help"
                 | "-h"
                 | "--version"
+                | "about"
+                | "post"
                 | "help"
         ) || (x == "render" && !a.get(4).is_some_and(|x| x.parse::<usize>().is_ok()))
     })
@@ -202,6 +208,17 @@ pub fn run(a: &[String]) -> R<()> {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    if cmd == "about" {
+        for line in tramavelo::presets::BANNER {
+            println!("{line}");
+        }
+        println!(
+            "{} {} - CPU renderer for GLB scenes and 2D motion graphics",
+            env!("CARGO_PKG_NAME"),
+            env!("CARGO_PKG_VERSION")
+        );
+        return Ok(());
+    }
     if cmd == "mcp" {
         #[cfg(feature = "local-bridge")]
         return local_bridge::run(&a[1..]);
@@ -235,6 +252,14 @@ pub fn run(a: &[String]) -> R<()> {
     }
     if cmd == "presets" {
         return presets::run(&a[1..]);
+    }
+    if cmd == "post" && a.get(1).is_some_and(|x| x == "--help" || x == "-h") {
+        println!("{}", post::HELP);
+        return Ok(());
+    }
+    if cmd == "post" {
+        let path = Path::new(a.get(1).ok_or("post expects IN.png")?);
+        return post::run(path, &Opt::parse(&a[2..], &["output","depth","near","far","focus","aperture","max-radius","dof-scale","bloom-threshold","bloom-radius","bloom-intensity","exposure","contrast","saturation","temperature","vignette","grain","grain-seed","format"], &["no-bloom","no-grade","no-grain"])?);
     }
     if cmd == "queue" {
         return queue::run(&a[1..]);
@@ -310,6 +335,8 @@ pub fn run(a: &[String]) -> R<()> {
             "size",
             "quality",
             "coverage-samples",
+            "depth-out",
+            "motion-overlay",
             "lighting",
             "reference-settings",
             "lut",
@@ -359,7 +386,12 @@ pub fn run(a: &[String]) -> R<()> {
             "bench" => {
                 !matches!(
                     key,
-                    "asset-only" | "output" | "overwrite" | "manifest" | "resume"
+                    "asset-only"
+                        | "output"
+                        | "overwrite"
+                        | "manifest"
+                        | "resume"
+                        | "motion-overlay"
                 ) && !draft_extra(key)
             }
             "render" => !matches!(key, "asset-only" | "warmup" | "repeat") && !draft_extra(key),
@@ -374,6 +406,7 @@ pub fn run(a: &[String]) -> R<()> {
                     | "resume"
                     | "overwrite"
                     | "jobs"
+                    | "motion-overlay"
             ),
             _ => false,
         };
@@ -385,6 +418,13 @@ pub fn run(a: &[String]) -> R<()> {
     if matches!(cmd, "inspect" | "validate") {
         return report_compatibility(cmd, path, &o, is_json);
     }
+    let motion_overlay = o
+        .get("motion-overlay")
+        .map(|scene| {
+            MotionProject::open(Path::new(scene))
+                .map_err(|error| io::Error::other(error.to_string()))
+        })
+        .transpose()?;
     let managed = o.has("manifest") || o.has("resume");
     if managed && o.has("overwrite") {
         return Err(
@@ -401,10 +441,31 @@ pub fn run(a: &[String]) -> R<()> {
         ("reference_settings", o.get("reference-settings")),
         ("lut", o.get("lut")),
         ("timeline", o.get("timeline")),
+        ("motion-overlay", o.get("motion-overlay")),
     ];
+    let fingerprint_inputs = || -> R<BTreeMap<String, sequence::Fingerprint>> {
+        let mut files = sequence::input_fingerprints(path, &inputs)?;
+        if let Some(scene) = o.get("motion-overlay") {
+            let scene_path = Path::new(scene);
+            let root = scene_path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            let dependencies = tramavelo::motion::local_scene_files(scene_path)
+                .map_err(|error| io::Error::other(error.to_string()))?;
+            for (index, relative) in dependencies.into_iter().enumerate() {
+                let dependency = fs::canonicalize(root.join(relative))?;
+                files.insert(
+                    format!("motion-overlay-asset-{index:04}"),
+                    sequence::fingerprint(&dependency)?,
+                );
+            }
+        }
+        Ok(files)
+    };
     let start = Instant::now();
     let before = if managed {
-        Some(sequence::input_fingerprints(path, &inputs)?)
+        Some(fingerprint_inputs()?)
     } else {
         None
     };
@@ -557,6 +618,26 @@ pub fn run(a: &[String]) -> R<()> {
             Ok((i, time))
         })
         .collect::<std::result::Result<_, String>>()?;
+    if let Some(overlay) = &motion_overlay {
+        let info = overlay.info();
+        if info.width as usize != w || info.height as usize != h {
+            return Err("motion overlay canvas must exactly match the glTF render size".into());
+        }
+        if fps != info.fps as f32 {
+            return Err(format!(
+                "motion overlay runs at {} fps; set --fps to the same integer rate",
+                info.fps
+            )
+            .into());
+        }
+        if let Some((frame, _)) = index.iter().find(|(frame, _)| *frame >= info.frames) {
+            return Err(format!(
+                "motion overlay has {} frames; requested glTF frame {frame} is outside it",
+                info.frames
+            )
+            .into());
+        }
+    }
     // This process-only CLI applies setup before creating any Rayon workers.
     for (k, v) in [
         ("AXIOM_SPP", spp.to_string()),
@@ -622,7 +703,7 @@ pub fn run(a: &[String]) -> R<()> {
         );
     }
     let sequence = if let Some(before) = before {
-        if sequence::input_fingerprints(path, &inputs)? != before {
+        if fingerprint_inputs()? != before {
             return Err(
                 "render input changed while it was being read; rerun with stable inputs".into(),
             );
@@ -698,8 +779,10 @@ pub fn run(a: &[String]) -> R<()> {
         pose.cameras.swap(0, cam);
         let pose_ms = ms(initial);
         let rt = Instant::now();
-        let (rgb, paths) = if let Some(gpu) = &gpu {
-            render::frame_with_gpu(
+        let depth_wanted =
+            o.has("depth-out") || motion_overlay.as_ref().is_some_and(|m| m.has_anchors());
+        let (rgb, paths, depth) = if let Some(gpu) = &gpu {
+            let (rgb, paths) = render::frame_with_gpu(
                 gpu,
                 &asset,
                 &pose,
@@ -711,8 +794,10 @@ pub fn run(a: &[String]) -> R<()> {
                 look.as_ref(),
                 spp,
             )
-        } else {
-            render::frame_with_paths(
+            .map_err(|e| e.to_string())?;
+            (rgb, paths, None)
+        } else if depth_wanted {
+            let (rgb, depth) = render::frame_with_depth(
                 &asset,
                 &pose,
                 &areas,
@@ -722,9 +807,33 @@ pub fn run(a: &[String]) -> R<()> {
                 exposure,
                 look.as_ref(),
             )
-        }
-        .map_err(|e| e.to_string())?;
-        Ok((rgb, paths, pose_ms, ms(rt)))
+            .map_err(|e| e.to_string())?;
+            (
+                rgb,
+                render::RenderPaths {
+                    visibility: "cpu",
+                    shading: "cpu",
+                    transparency: None,
+                    gpu_tiles: 0,
+                    mask_cpu_tiles: 0,
+                },
+                Some(depth),
+            )
+        } else {
+            let (rgb, paths) = render::frame_with_paths(
+                &asset,
+                &pose,
+                &areas,
+                w,
+                h,
+                shadows,
+                exposure,
+                look.as_ref(),
+            )
+            .map_err(|e| e.to_string())?;
+            (rgb, paths, None)
+        };
+        Ok((rgb, paths, pose_ms, ms(rt), depth))
     };
     if let Some((plan, _, _)) = draft_plan {
         let source = |i: usize| -> R<Vec<u8>> {
@@ -745,7 +854,32 @@ pub fn run(a: &[String]) -> R<()> {
             return Ok(row);
         }
         let initial = Instant::now();
-        let (rgb, paths, pose_ms, render_ms) = render_pixels(t, initial)?;
+        let (mut rgb, paths, pose_ms, render_ms, depth) = render_pixels(t, initial)?;
+        let motion_ms = if let Some(overlay) = &motion_overlay {
+            let started = Instant::now();
+            if overlay.has_anchors() {
+                // Anchored layers need the same animated pose the frame was
+                // rendered with, plus its depth buffer.
+                let depth = depth
+                    .as_deref()
+                    .ok_or("anchored motion overlay needs a depth buffer")?;
+                let mut pose = asset.pose(clip, t).map_err(|e| e.to_string())?;
+                if cam >= pose.cameras.len() {
+                    return Err("selected camera missing in pose".into());
+                }
+                pose.cameras.swap(0, cam);
+                overlay
+                    .render_over_anchored(i, &mut rgb, &asset, &pose, depth)
+                    .map_err(|error| error.to_string())?;
+            } else {
+                overlay
+                    .render_over(i, &mut rgb)
+                    .map_err(|error| error.to_string())?;
+            }
+            ms(started)
+        } else {
+            0.
+        };
         let save_time = Instant::now();
         if write {
             if let Some(s) = &sequence {
@@ -757,10 +891,21 @@ pub fn run(a: &[String]) -> R<()> {
                 .map_err(|e| e.to_string())?;
             }
         }
+        let mut depth_range = None;
+        if let (Some(path), Some(d)) = (o.get("depth-out"), depth.as_deref()) {
+            if write {
+                let (near, far) = save_depth(Path::new(path), w, h, d).map_err(|e| e.to_string())?;
+                depth_range = Some((near, far));
+            }
+        }
         let png_ms = ms(save_time);
-        let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
+        let mut row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
+                         "depth_out":o.get("depth-out"),"depth_near":depth_range.map(|r| r.0),"depth_far":depth_range.map(|r| r.1),
                          "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency,
                          "gpu_tiles":paths.gpu_tiles,"mask_cpu_tiles":paths.mask_cpu_tiles});
+        if motion_overlay.is_some() {
+            row["motion_ms"] = json!(motion_ms);
+        }
         if prog.is_some() && write {
             eprintln!("{row}");
         }
@@ -1229,6 +1374,50 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// Write a linear depth buffer as an 8-bit grey PNG: 0 is the nearest surface,
+/// 255 the farthest or the background. Returns the range that was encoded, so a
+/// post pass can be told the same numbers with --near and --far.
+fn save_depth(path: &Path, w: usize, h: usize, depth: &[f32]) -> R<(f32, f32)> {
+    let near = depth
+        .iter()
+        .copied()
+        .filter(|d| d.is_finite())
+        .fold(f32::INFINITY, f32::min);
+    let far = depth
+        .iter()
+        .copied()
+        .filter(|d| d.is_finite())
+        .fold(f32::NEG_INFINITY, f32::max);
+    let (near, far) = if near.is_finite() && far > near {
+        (near, far)
+    } else {
+        (0., 1.)
+    };
+    let span = far - near;
+    let grey: Vec<u8> = depth
+        .iter()
+        .map(|d| {
+            if !d.is_finite() {
+                255
+            } else {
+                (((d - near) / span).clamp(0., 1.) * 255.).round() as u8
+            }
+        })
+        .collect();
+    let mut enc = png::Encoder::new(
+        std::io::BufWriter::new(fs::File::create(path)?),
+        w as u32,
+        h as u32,
+    );
+    enc.set_color(png::ColorType::Grayscale);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.set_compression(png::Compression::Fast);
+    let mut out = enc.write_header()?;
+    out.write_image_data(&grey)?;
+    out.finish()?;
+    Ok((near, far))
 }
 
 fn atomic(dst: &Path, overwrite: bool, make: impl FnOnce(&Path) -> R<()>) -> R<()> {

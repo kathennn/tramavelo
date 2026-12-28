@@ -8,7 +8,7 @@ on:
         type: boolean
 jobs:
   package:
-    if: github.repository == 'kathennn/tramavelo' && github.ref == 'refs/heads/release/v0.4.0'
+    if: github.repository == 'kathennn/tramavelo' && github.ref == 'refs/heads/release/v0.5.0'
     name: Unsigned candidate (${{ matrix.platform }})
     concurrency:
       group: desktop-candidate-${{ github.ref }}-${{ matrix.platform }}

@@ -1,0 +1,1044 @@
+{
+  "schema": 1,
+  "materials": {
+    "glass": {
+      "base_color": [
+        0.72,
+        0.86,
+        0.93
+      ],
+      "roughness": 0.04,
+      "opacity": 0.05,
+      "rim_opacity": 0.13,
+      "rim_falloff": 4.0,
+      "double_sided": true
+    },
+    "water": {
+      "base_color": [
+        0.06,
+        0.24,
+        0.3
+      ],
+      "roughness": 0.2,
+      "metallic": 0.0,
+      "rim_opacity": 0.26,
+      "rim_falloff": 2.2,
+      "double_sided": true
+    },
+    "walnut": {
+      "base_color": [
+        0.3,
+        0.17,
+        0.09
+      ],
+      "roughness": 0.42,
+      "metallic": 0.0
+    },
+    "brass": {
+      "base_color": [
+        0.86,
+        0.68,
+        0.32
+      ],
+      "roughness": 0.22,
+      "metallic": 0.85
+    },
+    "hull": {
+      "base_color": [
+        0.55,
+        0.12,
+        0.08
+      ],
+      "roughness": 0.4
+    },
+    "sail": {
+      "base_color": [
+        1.0,
+        0.99,
+        0.96
+      ],
+      "roughness": 0.85,
+      "double_sided": true
+    },
+    "stage": {
+      "base_color": [
+        0.05,
+        0.055,
+        0.065
+      ],
+      "roughness": 0.85
+    },
+    "backdrop": {
+      "base_color": [
+        0.34,
+        0.4,
+        0.5
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0
+    }
+  },
+  "nodes": [
+    {
+      "id": "stage",
+      "translation": [
+        0,
+        -1.45,
+        0
+      ],
+      "scale": [
+        4.0,
+        0.06,
+        4.0
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "stage"
+      }
+    },
+    {
+      "id": "backdrop",
+      "translation": [
+        0,
+        0.4,
+        -2.6
+      ],
+      "scale": [
+        7.0,
+        5.2,
+        0.05
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "backdrop"
+      }
+    },
+    {
+      "id": "turntable",
+      "children": [
+        {
+          "id": "base",
+          "translation": [
+            0,
+            -1.05,
+            0
+          ],
+          "scale": [
+            1.16,
+            0.09,
+            1.16
+          ],
+          "primitive": {
+            "shape": "cylinder",
+            "material": "walnut",
+            "segments": 48
+          }
+        },
+        {
+          "id": "base_ring",
+          "translation": [
+            0,
+            -1.0,
+            0
+          ],
+          "scale": [
+            0.94,
+            0.02,
+            0.94
+          ],
+          "primitive": {
+            "shape": "cylinder",
+            "material": "brass",
+            "segments": 48
+          }
+        },
+        {
+          "id": "cap",
+          "translation": [
+            0,
+            1.05,
+            0
+          ],
+          "scale": [
+            1.16,
+            0.09,
+            1.16
+          ],
+          "primitive": {
+            "shape": "cylinder",
+            "material": "walnut",
+            "segments": 48
+          }
+        },
+        {
+          "id": "cap_ring",
+          "translation": [
+            0,
+            1.0,
+            0
+          ],
+          "scale": [
+            0.94,
+            0.02,
+            0.94
+          ],
+          "primitive": {
+            "shape": "cylinder",
+            "material": "brass",
+            "segments": 48
+          }
+        },
+        {
+          "id": "glass",
+          "primitive": {
+            "shape": "lathe",
+            "material": "glass",
+            "segments": 56,
+            "profile": [
+              [
+                0.1,
+                -1.0
+              ],
+              [
+                0.3,
+                -0.98
+              ],
+              [
+                0.42,
+                -0.9
+              ],
+              [
+                0.46,
+                -0.7
+              ],
+              [
+                0.44,
+                -0.5
+              ],
+              [
+                0.34,
+                -0.3
+              ],
+              [
+                0.2,
+                -0.15
+              ],
+              [
+                0.1,
+                -0.06
+              ],
+              [
+                0.1,
+                0.06
+              ],
+              [
+                0.2,
+                0.15
+              ],
+              [
+                0.34,
+                0.3
+              ],
+              [
+                0.44,
+                0.5
+              ],
+              [
+                0.46,
+                0.7
+              ],
+              [
+                0.42,
+                0.9
+              ],
+              [
+                0.3,
+                0.98
+              ],
+              [
+                0.1,
+                1.0
+              ]
+            ]
+          }
+        },
+        {
+          "id": "sea_low",
+          "primitive": {
+            "shape": "water",
+            "material": "water",
+            "segments": 64,
+            "profile": [
+              [
+                0.1,
+                -1.0
+              ],
+              [
+                0.3,
+                -0.98
+              ],
+              [
+                0.42,
+                -0.9
+              ],
+              [
+                0.46,
+                -0.7
+              ],
+              [
+                0.44,
+                -0.5
+              ],
+              [
+                0.34,
+                -0.3
+              ],
+              [
+                0.2,
+                -0.15
+              ],
+              [
+                0.1,
+                -0.06
+              ]
+            ],
+            "fill": 0.3,
+            "rings": 18,
+            "amplitude": 0.012,
+            "period": 2.6,
+            "radial": 2.2,
+            "angular": 5.0,
+            "seed": 0.7,
+            "animation": "Turn"
+          }
+        },
+        {
+          "id": "sea_mid",
+          "primitive": {
+            "shape": "water",
+            "material": "water",
+            "segments": 64,
+            "profile": [
+              [
+                0.1,
+                -1.0
+              ],
+              [
+                0.3,
+                -0.98
+              ],
+              [
+                0.42,
+                -0.9
+              ],
+              [
+                0.46,
+                -0.7
+              ],
+              [
+                0.44,
+                -0.5
+              ],
+              [
+                0.34,
+                -0.3
+              ],
+              [
+                0.2,
+                -0.15
+              ],
+              [
+                0.1,
+                -0.06
+              ]
+            ],
+            "fill": 0.45,
+            "rings": 18,
+            "amplitude": 0.012,
+            "period": 2.6,
+            "radial": 2.2,
+            "angular": 5.0,
+            "seed": 1.0,
+            "animation": "Turn"
+          }
+        },
+        {
+          "id": "sea_high",
+          "primitive": {
+            "shape": "water",
+            "material": "water",
+            "segments": 64,
+            "profile": [
+              [
+                0.1,
+                -1.0
+              ],
+              [
+                0.3,
+                -0.98
+              ],
+              [
+                0.42,
+                -0.9
+              ],
+              [
+                0.46,
+                -0.7
+              ],
+              [
+                0.44,
+                -0.5
+              ],
+              [
+                0.34,
+                -0.3
+              ],
+              [
+                0.2,
+                -0.15
+              ],
+              [
+                0.1,
+                -0.06
+              ]
+            ],
+            "fill": 0.62,
+            "rings": 18,
+            "amplitude": 0.012,
+            "period": 2.6,
+            "radial": 2.2,
+            "angular": 5.0,
+            "seed": 1.2999999999999998,
+            "animation": "Turn"
+          }
+        },
+        {
+          "id": "boat",
+          "translation": [
+            0.02,
+            -0.416,
+            0.0
+          ],
+          "rotation_deg": [
+            0,
+            24,
+            0
+          ],
+          "children": [
+            {
+              "id": "hull",
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "primitive": {
+                "shape": "extrude",
+                "material": "hull",
+                "depth": 0.084,
+                "profile": [
+                  [
+                    -0.08,
+                    0.022
+                  ],
+                  [
+                    -0.062,
+                    -0.03
+                  ],
+                  [
+                    0.0,
+                    -0.04
+                  ],
+                  [
+                    0.07,
+                    -0.016
+                  ],
+                  [
+                    0.098,
+                    0.018
+                  ],
+                  [
+                    0.092,
+                    0.024
+                  ]
+                ]
+              },
+              "rotation_deg": [
+                0,
+                0,
+                0
+              ],
+              "translation": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "id": "deck",
+              "translation": [
+                0.004,
+                0.024,
+                0.0
+              ],
+              "scale": [
+                0.07,
+                0.01,
+                0.034
+              ],
+              "primitive": {
+                "shape": "cylinder",
+                "material": "walnut",
+                "segments": 32
+              }
+            },
+            {
+              "id": "mast",
+              "translation": [
+                -0.018,
+                0.095,
+                0.0
+              ],
+              "scale": [
+                0.01,
+                0.142,
+                0.01
+              ],
+              "primitive": {
+                "shape": "cylinder",
+                "material": "brass",
+                "segments": 12
+              }
+            },
+            {
+              "id": "sail",
+              "translation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "primitive": {
+                "shape": "extrude",
+                "material": "sail",
+                "depth": 0.004,
+                "profile": [
+                  [
+                    -0.018,
+                    0.022
+                  ],
+                  [
+                    -0.018,
+                    0.168
+                  ],
+                  [
+                    -0.07,
+                    0.022
+                  ]
+                ]
+              },
+              "rotation_deg": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "jib",
+              "translation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "primitive": {
+                "shape": "extrude",
+                "material": "sail",
+                "depth": 0.004,
+                "profile": [
+                  [
+                    -0.012,
+                    0.158
+                  ],
+                  [
+                    0.02,
+                    0.026
+                  ],
+                  [
+                    0.09,
+                    0.022
+                  ]
+                ]
+              },
+              "rotation_deg": [
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "forestay",
+              "translation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "primitive": {
+                "shape": "extrude",
+                "material": "brass",
+                "depth": 0.0026,
+                "profile": [
+                  [
+                    -0.019036435713489078,
+                    0.163215270102644
+                  ],
+                  [
+                    0.08696356428651092,
+                    0.023215270102643983
+                  ],
+                  [
+                    0.08903643571348907,
+                    0.024784729897356018
+                  ],
+                  [
+                    -0.01696356428651092,
+                    0.164784729897356
+                  ]
+                ]
+              }
+            },
+            {
+              "id": "backstay",
+              "translation": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "scale": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "primitive": {
+                "shape": "extrude",
+                "material": "brass",
+                "depth": 0.0026,
+                "profile": [
+                  [
+                    -0.019201012752688262,
+                    0.1644975624261137
+                  ],
+                  [
+                    -0.07720101275268826,
+                    0.02449756242611371
+                  ],
+                  [
+                    -0.07479898724731174,
+                    0.02350243757388629
+                  ],
+                  [
+                    -0.016798987247311735,
+                    0.1635024375738863
+                  ]
+                ]
+              }
+            }
+          ],
+          "scale": [
+            2.2,
+            2.2,
+            2.2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "opening",
+      "translation": [
+        0,
+        0.08,
+        4.65
+      ],
+      "camera": {
+        "look_at": [
+          0,
+          0.0,
+          0
+        ],
+        "vertical_fov_deg": 34,
+        "far": 40
+      }
+    },
+    {
+      "id": "close",
+      "translation": [
+        0.44,
+        -0.06,
+        1.3
+      ],
+      "camera": {
+        "look_at": [
+          0.02,
+          -0.42,
+          0.0
+        ],
+        "vertical_fov_deg": 34,
+        "far": 40
+      }
+    },
+    {
+      "id": "key",
+      "translation": [
+        -1.3,
+        -0.15,
+        -1.15
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 60.0,
+        "color": [
+          1,
+          0.93,
+          0.84
+        ],
+        "range": 8.0
+      }
+    },
+    {
+      "id": "fill",
+      "translation": [
+        1.25,
+        0.25,
+        0.95
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 30.0,
+        "color": [
+          0.82,
+          0.9,
+          1.0
+        ],
+        "range": 8.0
+      }
+    },
+    {
+      "id": "rim",
+      "translation": [
+        -0.9,
+        0.95,
+        0.45
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 26.0,
+        "color": [
+          0.9,
+          0.95,
+          1.0
+        ],
+        "range": 8.0
+      }
+    },
+    {
+      "id": "top",
+      "translation": [
+        0.0,
+        1.7,
+        1.0
+      ],
+      "light": {
+        "kind": "point",
+        "intensity": 40.0,
+        "color": [
+          1,
+          0.99,
+          0.96
+        ],
+        "range": 9.0
+      }
+    },
+    {
+      "id": "sun",
+      "translation": [
+        -1.4,
+        1.2,
+        -2.4
+      ],
+      "rotation_deg": [
+        16,
+        -24,
+        0
+      ],
+      "light": {
+        "kind": "directional",
+        "intensity": 5.0,
+        "color": [
+          1,
+          0.98,
+          0.95
+        ]
+      }
+    }
+  ],
+  "animations": {
+    "Turn": [
+      {
+        "target": "turntable/sea_low",
+        "property": "translation",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0.0,
+            "value": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "time": 1.9995,
+            "value": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "time": 2.0,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 4.5,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 9.5,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "target": "turntable/sea_mid",
+        "property": "translation",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0.0,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 1.9995,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 2.0,
+            "value": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "time": 4.4995,
+            "value": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "time": 4.5,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 9.5,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "target": "turntable/sea_high",
+        "property": "translation",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0.0,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 2.0,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 4.4995,
+            "value": [
+              0.0,
+              -100.0,
+              0.0
+            ]
+          },
+          {
+            "time": 4.5,
+            "value": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "time": 9.5,
+            "value": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "target": "turntable/boat",
+        "property": "translation",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0.0,
+            "value": [
+              0.02,
+              -0.732,
+              0.0
+            ]
+          },
+          {
+            "time": 1.9995,
+            "value": [
+              0.02,
+              -0.732,
+              0.0
+            ]
+          },
+          {
+            "time": 2.0,
+            "value": [
+              0.02,
+              -0.591,
+              0.0
+            ]
+          },
+          {
+            "time": 4.4995,
+            "value": [
+              0.02,
+              -0.591,
+              0.0
+            ]
+          },
+          {
+            "time": 4.5,
+            "value": [
+              0.02,
+              -0.4312,
+              0.0
+            ]
+          },
+          {
+            "time": 9.5,
+            "value": [
+              0.02,
+              -0.4312,
+              0.0
+            ]
+          }
+        ]
+      },
+      {
+        "target": "turntable",
+        "property": "rotation_deg",
+        "interpolation": "linear",
+        "keys": [
+          {
+            "time": 0.0,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 4.5,
+            "value": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "time": 7.5,
+            "value": [
+              0,
+              180,
+              0
+            ]
+          },
+          {
+            "time": 9.5,
+            "value": [
+              0,
+              360,
+              0
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

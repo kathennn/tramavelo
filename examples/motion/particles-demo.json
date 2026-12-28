@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "frames": 60,
+  "background": [8, 18, 32, 255],
+  "fonts": {"display": "NotoSansDisplay-Bold.ttf"},
+  "layers": [
+    {
+      "content": {
+        "kind": "instance",
+        "of": {
+          "kind": "group",
+          "layers": [
+            {"content": {"kind": "shape", "shape": {"kind": "ellipse", "x": -26, "y": -18, "w": 52, "h": 36},
+             "fill": {"kind": "solid", "color": [246, 202, 91, 255]}}},
+            {"content": {"kind": "shape", "shape": {"kind": "ellipse", "x": 14, "y": -34, "w": 22, "h": 22},
+             "fill": {"kind": "solid", "color": [250, 226, 150, 255]}}}
+          ]
+        },
+        "scatter": {"seed": 21, "area": [80, 500, 920, 900], "count": 120,
+                    "scale": [0.5, 1.6], "rotate": [-25, 25], "opacity": [0.5, 1]}
+      }
+    },
+    {
+      "transform": {"x": 540, "y": 1000},
+      "content": {
+        "kind": "particles",
+        "of": {"kind": "shape", "shape": {"kind": "ellipse", "x": -7, "y": -7, "w": 14, "h": 14},
+               "fill": {"kind": "solid", "color": [255, 255, 255, 255]}},
+        "seed": 5,
+        "count": 180,
+        "start_ms": 0,
+        "lifetime_ms": 1800,
+        "gravity": 900,
+        "drag": 1.2,
+        "velocity": [[-620, -780], [620, -180]],
+        "scale": [0.4, 1.4],
+        "spin": [-360, 360]
+      }
+    },
+    {
+      "camera": false,
+      "transform": {"x": 540, "y": 1720},
+      "content": {
+        "kind": "text",
+        "text": "120 patitos · 180 partículas",
+        "style": {"font": "display", "size": 64, "color": [255, 255, 255, 255], "align": "center",
+                  "stroke": {"color": [10, 20, 34, 255], "width": 9}}
+      }
+    }
+  ]
+}

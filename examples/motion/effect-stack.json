@@ -1,0 +1,163 @@
+{
+  "schema": 1,
+  "width": 640,
+  "height": 360,
+  "fps": 24,
+  "frames": 48,
+  "background": [4, 12, 21, 255],
+  "fonts": {
+    "display": "NotoSansDisplay-Bold.ttf",
+    "mono": "NotoSansMono-Regular.ttf"
+  },
+  "effect_presets": {
+    "neon-title": [
+      {
+        "kind": "glow",
+        "radius": 9,
+        "color": [78, 245, 222, 230],
+        "strength": 0.7,
+        "keys": [
+          {"at_ms": 0, "strength": 0.15},
+          {"at_ms": 650, "strength": 1, "ease": "out"},
+          {"at_ms": 1450, "strength": 0.65, "ease": "smooth"}
+        ]
+      },
+      {
+        "kind": "outline",
+        "width": 1.5,
+        "color": [226, 255, 250, 230],
+        "strength": 0.8
+      }
+    ],
+    "card-shadow": [
+      {
+        "kind": "shadow",
+        "radius": 7,
+        "offset": [0, 5],
+        "color": [0, 0, 0, 210],
+        "strength": 0.9
+      }
+    ]
+  },
+  "layers": [
+    {
+      "transform": {"x": 26, "y": 22},
+      "content": {
+        "kind": "shape",
+        "shape": {"kind": "rect", "x": 0, "y": 0, "w": 242, "h": 28, "radius": 14},
+        "fill": {"kind": "solid", "color": [4, 15, 25, 215]}
+      }
+    },
+    {
+      "transform": {"x": 37, "y": 32},
+      "effects": [
+        {"kind": "glow", "radius": 5, "color": [112, 255, 230, 230], "strength": 0.8}
+      ],
+      "content": {
+        "kind": "shape",
+        "shape": {"kind": "ellipse", "x": 0, "y": 0, "w": 7, "h": 7},
+        "fill": {"kind": "solid", "color": [133, 238, 221, 255]}
+      }
+    },
+    {
+      "transform": {"x": 53, "y": 41},
+      "content": {
+        "kind": "text",
+        "text": "TRAMAVELO / PRUEBA DE EFECTOS",
+        "style": {"font": "mono", "size": 9, "color": [174, 235, 224, 255]}
+      }
+    },
+    {
+      "transform": {"x": 455, "y": 41},
+      "content": {
+        "kind": "text",
+        "text": "CPU  |  24 FPS",
+        "style": {"font": "mono", "size": 9, "color": [185, 198, 207, 255]}
+      }
+    },
+    {
+      "transform": {"x": 563, "y": 79},
+      "keys": [
+        {"at_ms": 0, "transform": {"x": 563, "y": 79, "scale_x": 0.8, "scale_y": 0.8, "rotate_deg": 0, "opacity": 0.75}, "ease": "hold"},
+        {"at_ms": 650, "transform": {"x": 563, "y": 79, "scale_x": 1.15, "scale_y": 1.15, "rotate_deg": 0, "opacity": 1}, "ease": "smooth"},
+        {"at_ms": 1500, "transform": {"x": 563, "y": 79, "scale_x": 0.95, "scale_y": 0.95, "rotate_deg": 0, "opacity": 0.8}, "ease": "smooth"}
+      ],
+      "effects": [
+        {"kind": "blur", "radius": 5, "strength": 0.55,
+         "keys": [{"at_ms": 0, "strength": 0.35}, {"at_ms": 650, "strength": 1, "ease": "out"}]}
+      ],
+      "content": {
+        "kind": "shape",
+        "shape": {"kind": "ellipse", "x": 0, "y": 0, "w": 20, "h": 20},
+        "fill": {"kind": "solid", "color": [75, 170, 255, 230]}
+      }
+    },
+    {
+      "transform": {"x": 532, "y": 118},
+      "content": {
+        "kind": "text",
+        "text": "BLUR",
+        "style": {"font": "mono", "size": 9, "color": [174, 205, 225, 230]}
+      }
+    },
+    {
+      "transform": {"x": -30, "y": 222},
+      "keys": [
+        {"at_ms": 0, "transform": {"x": -30, "y": 222, "scale_x": 1, "scale_y": 1, "rotate_deg": 0, "opacity": 0.8}, "ease": "linear"},
+        {"at_ms": 1550, "transform": {"x": 575, "y": 222, "scale_x": 1, "scale_y": 1, "rotate_deg": 0, "opacity": 0.8}, "ease": "linear"}
+      ],
+      "effects": [
+        {"kind": "motion_blur", "vector": [28, 0], "samples": 9, "strength": 0.9,
+         "keys": [{"at_ms": 0, "strength": 0.3}, {"at_ms": 300, "strength": 1, "ease": "out"}]}
+      ],
+      "content": {
+        "kind": "shape",
+        "shape": {"kind": "rect", "x": 0, "y": 0, "w": 70, "h": 2, "radius": 1},
+        "fill": {"kind": "solid", "color": [133, 238, 221, 230]}
+      }
+    },
+    {
+      "transform": {"x": 28, "y": 238},
+      "effects": ["card-shadow", {"kind": "blur", "radius": 1.2, "strength": 0.65}],
+      "content": {
+        "kind": "shape",
+        "shape": {"kind": "rect", "x": 0, "y": 0, "w": 484, "h": 94, "radius": 12},
+        "fill": {"kind": "solid", "color": [4, 15, 27, 218]}
+      }
+    },
+    {
+      "transform": {"x": -290, "y": 280, "opacity": 0},
+      "keys": [
+        {"at_ms": 0, "transform": {"x": -290, "y": 280, "scale_x": 1, "scale_y": 1, "rotate_deg": 0, "opacity": 0}, "ease": "hold"},
+        {"at_ms": 460, "transform": {"x": 52, "y": 280, "scale_x": 1, "scale_y": 1, "rotate_deg": 0, "opacity": 1}, "ease": "out"}
+      ],
+      "effects": ["neon-title", {"kind": "shadow", "radius": 2, "offset": [1, 2], "color": [0, 0, 0, 190]}],
+      "content": {
+        "kind": "text",
+        "text": "MOTION 2D + glTF",
+        "style": {"font": "display", "size": 26, "color": [247, 248, 241, 255]}
+      }
+    },
+    {
+      "transform": {"x": 52, "y": 309},
+      "content": {
+        "kind": "text",
+        "text": "BLUR / SOMBRA / GLOW / CONTORNO / MOTION BLUR",
+        "style": {"font": "mono", "size": 9, "color": [183, 204, 207, 255]}
+      }
+    },
+    {
+      "transform": {"x": 28, "y": 343},
+      "content": {
+        "kind": "progress",
+        "width": 584,
+        "height": 3,
+        "radius": 1.5,
+        "track": [141, 216, 212, 68],
+        "bar": [133, 238, 221, 245],
+        "from_ms": 0,
+        "to_ms": 2000
+      }
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 pub mod compatibility;
 pub mod motion;
+pub mod post;
 pub mod presets;
 pub mod render;
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3, Vec4};
@@ -164,6 +165,15 @@ pub struct Material {
     pub double: bool,
     pub emissive: Vec3,
     pub emissive_map: Option<Sampler>,
+    /// Tramavelo extension `TRAMAVELO_rim_opacity`: multiplies the blended
+    /// face alpha. 1 (the default) leaves the glTF alpha untouched.
+    pub face_opacity: f32,
+    /// Alpha added where the surface turns away from the eye, which is how a
+    /// stylized glass shell stays clear face-on and opaque at its silhouette.
+    /// 0 (the default) is plain glTF blending.
+    pub rim_opacity: f32,
+    /// Exponent of the rim ramp. Larger keeps the rim inside a thinner band.
+    pub rim_falloff: f32,
 }
 #[derive(Debug)]
 pub struct Mip {
@@ -177,6 +187,10 @@ pub struct Texels {
     pub h: usize,
     pub rgba: Vec<[u8; 4]>,
     pub mips: Vec<Mip>,
+    /// Minification levels for a colour slot, averaged in linear light. A
+    /// byte average of sRGB values darkens a mixed edge; this chain does not.
+    /// `None` for images that only feed data slots, which stay byte-averaged.
+    pub color_mips: Option<Vec<Mip>>,
 }
 pub struct Asset {
     nodes: Vec<Node>,
@@ -189,6 +203,33 @@ pub struct Asset {
     pub materials: Vec<Material>,
     pub images: Vec<Texels>,
 }
+impl Asset {
+    /// Resolve a uniquely named glTF node to its animated world transform.
+    pub fn node_world_transform(
+        &self,
+        pose: &Pose,
+        name: &str,
+    ) -> std::result::Result<Mat4, Error> {
+        if pose.transform.len() != self.nodes.len() {
+            return Err(err("pose does not belong to this glTF asset"));
+        }
+        if name.is_empty() {
+            return Err(err("glTF anchor node name must not be empty"));
+        }
+        let mut found = None;
+        for (index, node) in self.nodes.iter().enumerate() {
+            if node.name == name {
+                if found.is_some() {
+                    return Err(err(format!("glTF anchor node name '{name}' is ambiguous")));
+                }
+                found = Some(index);
+            }
+        }
+        let index = found.ok_or_else(|| err(format!("unknown glTF anchor node '{name}'")))?;
+        Ok(pose.transform[index])
+    }
+}
+
 pub struct Pose {
     pub transform: Vec<Mat4>,
     pub instances: Vec<Instance>,
@@ -514,8 +555,19 @@ impl Asset {
             double: false,
             emissive: Vec3::ZERO,
             emissive_map: None,
+            face_opacity: 1.,
+            rim_opacity: 0.,
+            rim_falloff: 2.,
         });
-        let images = images.into_iter().map(texels).collect::<Result<Vec<_>>>()?;
+        let color_images: std::collections::BTreeSet<usize> = materials
+            .iter()
+            .filter_map(|m| m.base_map.map(|s| s.image))
+            .collect();
+        let images = images
+            .into_iter()
+            .enumerate()
+            .map(|(i, img)| texels(img, color_images.contains(&i)))
+            .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             nodes,
             roots,
@@ -940,6 +992,7 @@ fn parse_material(m: gltf::Material<'_>) -> Result<Material> {
         gltf::material::AlphaMode::Mask => Alpha::Mask(m.alpha_cutoff().unwrap_or(0.5)),
         gltf::material::AlphaMode::Blend => Alpha::Blend,
     };
+    let (face_opacity, rim_opacity, rim_falloff) = rim_opacity(m.extensions())?;
     Ok(Material {
         name: m.name().unwrap_or("unnamed").into(),
         base: p.base_color_factor().into(),
@@ -959,9 +1012,57 @@ fn parse_material(m: gltf::Material<'_>) -> Result<Material> {
         double: m.double_sided(),
         emissive: Vec3::from(m.emissive_factor()) * m.emissive_strength().unwrap_or(1.),
         emissive_map: m.emissive_texture().map(info).transpose()?,
+        face_opacity,
+        rim_opacity,
+        rim_falloff,
     })
 }
-fn texels(img: image::Data) -> Result<Texels> {
+fn rim_opacity(e: Option<&serde_json::Map<String, serde_json::Value>>) -> Result<(f32, f32, f32)> {
+    let Some(v) = e.and_then(|e| e.get("TRAMAVELO_rim_opacity")) else {
+        return Ok((1., 0., 2.));
+    };
+    let number = |k: &str, d: f32| -> Result<f32> {
+        match v.get(k) {
+            None => Ok(d),
+            Some(x) => x
+                .as_f64()
+                .map(|x| x as f32)
+                .ok_or_else(|| err(format!("TRAMAVELO_rim_opacity.{k} must be a number"))),
+        }
+    };
+    let (face, rim, falloff) = (
+        number("face", 1.)?,
+        number("rim", 0.)?,
+        number("falloff", 2.)?,
+    );
+    if !(0. ..=1.).contains(&face)
+        || !(0. ..=1.).contains(&rim)
+        || !(0.05 ..=64.).contains(&falloff)
+    {
+        return Err(err(
+            "TRAMAVELO_rim_opacity needs face and rim in 0..1 and falloff in 0.05..64",
+        ));
+    }
+    Ok((face, rim, falloff))
+}
+fn linear_byte(b: u8) -> f32 {
+    let x = b as f32 * (1. / 255.);
+    if x <= 0.04045 {
+        x / 12.92
+    } else {
+        ((x + 0.055) / 1.055).powf(2.4)
+    }
+}
+fn encode_linear(x: f32) -> u8 {
+    let x = x.clamp(0., 1.);
+    let s = if x <= 0.003_130_8 {
+        x * 12.92
+    } else {
+        1.055 * x.powf(1. / 2.4) - 0.055
+    };
+    (s * 255.).round() as u8
+}
+fn texels(img: image::Data, color: bool) -> Result<Texels> {
     use gltf::image::Format as F;
     let channels = match img.format {
         F::R8 => 1,
@@ -1011,5 +1112,65 @@ fn texels(img: image::Data) -> Result<Texels> {
         tw = nw;
         th = nh;
     }
-    Ok(Texels { w, h, rgba, mips })
+    // A colour chain is only built for images a material samples as base
+    // colour: it costs one more copy of the texture, and averaging in linear
+    // light is what stops a minified sRGB texture from darkening.
+    let color_mips = color.then(|| {
+        let mut chain: Vec<Mip> = Vec::with_capacity(mips.len());
+        let mut prev: Vec<[f32; 4]> = rgba
+            .iter()
+            .map(|p| {
+                [
+                    linear_byte(p[0]),
+                    linear_byte(p[1]),
+                    linear_byte(p[2]),
+                    f32::from(p[3]) * (1. / 255.),
+                ]
+            })
+            .collect();
+        let (mut cw, mut ch) = (w, h);
+        while cw > 1 || ch > 1 {
+            let (nw, nh) = (cw.div_ceil(2), ch.div_ceil(2));
+            let mut level = vec![[0u8; 4]; nw * nh];
+            let mut next = vec![[0f32; 4]; nw * nh];
+            for y in 0..nh {
+                for x in 0..nw {
+                    let x0 = (2 * x).min(cw - 1);
+                    let x1 = (x0 + 1).min(cw - 1);
+                    let y0 = (2 * y).min(ch - 1);
+                    let y1 = (y0 + 1).min(ch - 1);
+                    let mut sum = [0f32; 4];
+                    for (sx, sy) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
+                        for c in 0..4 {
+                            sum[c] += prev[sy * cw + sx][c];
+                        }
+                    }
+                    let avg = sum.map(|v| v * 0.25);
+                    next[y * nw + x] = avg;
+                    level[y * nw + x] = [
+                        encode_linear(avg[0]),
+                        encode_linear(avg[1]),
+                        encode_linear(avg[2]),
+                        (avg[3] * 255.).round().clamp(0., 255.) as u8,
+                    ];
+                }
+            }
+            chain.push(Mip {
+                w: nw,
+                h: nh,
+                rgba: level,
+            });
+            prev = next;
+            cw = nw;
+            ch = nh;
+        }
+        chain
+    });
+    Ok(Texels {
+        w,
+        h,
+        rgba,
+        mips,
+        color_mips,
+    })
 }

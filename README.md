@@ -1,8 +1,8 @@
-# Tramavelo 0.4.0
+# Tramavelo 0.5.0
 
-[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo/0.4.0) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
+[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-**Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040--26-december-2026) · [Cargo installation](#install-the-stable-cli).
+**Tramavelo 0.5.0 is the current CLI and Rust engine.** [0.5.0 release notes](docs/release-v0.5.0.md) · [0.5.0 changelog](docs/CHANGELOG.md#v050--28-december-2026) · [0.4.0 release notes](docs/release-v0.4.0.md) · [Cargo installation](#install-the-stable-cli).
 
 **Only the desktop app is in beta.** [Download Tramavelo Desktop Beta 1](#download-desktop-beta-1).
 
@@ -22,18 +22,18 @@ Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on 
 
 ## Install the stable CLI
 
-Tramavelo 0.4.0 is the stable CLI and Rust engine release for production workflows such as CPU rendering of GLB scenes, frame-sequence output and 2D motion graphics. The optional desktop app is the only part in Beta 1.
+Tramavelo 0.5.0 is the CLI and Rust engine release for CPU rendering of GLB scenes, frame-sequence output, 2D motion graphics with an ordered effect stack, and 3D finishing (depth of field, bloom, grade, grain). The optional desktop app is the only part in Beta 1.
 
 Tramavelo requires Rust 1.89 or newer. Rust 1.89 stabilized the intrinsics used by the AVX-512 backend.
 
-Install 0.4.0 from [crates.io](https://crates.io/crates/tramavelo/0.4.0):
+Install 0.5.0 from [crates.io](https://crates.io/crates/tramavelo):
 
 ```sh
-cargo install tramavelo --version 0.4.0 --locked
+cargo install tramavelo --version 0.5.0 --locked
 tramavelo --help
 ```
 
-To build 0.4.0 from source, run this from the root of a 0.4.0 checkout:
+To build 0.5.0 from source, run this from the root of a 0.5.0 checkout:
 
 ```sh
 cargo install --path . --locked
@@ -107,7 +107,7 @@ The `motion` command draws flat vector scenes, animated layers, labels and word-
 
 ### Your first motion video in three commands
 
-After installing Tramavelo 0.4.0, open a fresh directory. The sample files below are pinned to their original public revision. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
+After installing Tramavelo, open a fresh directory. The sample files below are pinned to their original public revision. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
 
 ```sh
 curl -fsSL --remote-name-all 'https://raw.githubusercontent.com/kathennn/tramavelo/v0.3.0/examples/motion/{signal.json,NotoSansDisplay-Bold.ttf,OFL.txt}'
@@ -116,6 +116,17 @@ tramavelo video signal-frames --fps 30 --size 360x640 --count 60 --output signal
 ```
 
 This produces a silent, two-second `signal.mp4` (60 frames), with timed captions drawn into the picture. The scene and its OFL-licensed font must stay in the same folder.
+
+### What 0.5.0 adds to motion
+
+- **Ordered effects** per layer and group: blur, shadow, glow, outline and motion blur, with keyframed strength and named presets. `motion --check` reports the count and its cost class.
+- **Blend modes** (`multiply`, `screen`, `overlay`) so a flash or a vignette is a wash, not a stack of translucent rectangles.
+- **Clips** to a rectangle or to any path, with a feathered edge: the circular magnifier in [`examples/motion/magnifier-clip.json`](examples/motion/magnifier-clip.json) is a clip.
+- **SVG artwork** imports as native paths, so illustrations stay crisp under a camera zoom ([`examples/motion/svg-import.json`](examples/motion/svg-import.json)).
+- **Path morph**, trim-path draw-on, animated dashes, counters, seeded particles and instancing.
+- **A 2D camera** with pivot, parallax, seeded shake and layers that opt out of it, so a HUD stays put.
+
+Three scenes built only from those features ship in [`examples/motion/`](examples/motion/): a wave impact, a route across a Pacific-centred map drawn from public-domain Natural Earth coastlines, and a sunset close with a Poppins caption track.
 
 **Why does metal feel colder than wood?** Tramavelo drew all 1,226 frames, from the vector illustrations to the active-word subtitles and progress bars. FFmpeg encoded the result and attached the prepared audio. [Scene, gallery and measured results](docs/benchmarks/motion-2d/README.md).
 
@@ -206,6 +217,19 @@ Tramavelo and Mitsuba figures are medians of three runs; Cycles is one run. This
 ## Render gallery
 
 Production showcases, synthetic benchmarks and render test scenes. [Video gallery](docs/media/README.md)
+
+### 0.5.0: what changed, in pictures
+
+Every capture below was rendered by this engine from an example in this
+repository. [All 31 captures, with the command and the measured cost of each](docs/media/v0.5.0/README.md).
+
+<img src="docs/media/v0.5.0/glass/glass-rim-zoom.png" alt="A stylized glass shell: clear in the middle, thickening at the silhouette" width="240"> <img src="docs/media/v0.5.0/lathe/turned-vessel.png" alt="A turned wood vessel and a marked copy beside it" width="330"> <img src="docs/media/v0.5.0/motion/effects-frame.png" alt="A motion 2D frame with text outline, glow and shadow effects" width="240">
+
+Stylized glass with a view-dependent rim, a lathe profile with embedded wood
+textures, and ordered per-layer effects in motion 2D. The pair below shows the
+3D finish: the same Orbital Relay frame before and after depth of field.
+
+<img src="docs/media/v0.5.0/post/dof-before.png" alt="Orbital Relay frame before depth of field" width="330"> <img src="docs/media/v0.5.0/post/dof-after.png" alt="The same frame with depth of field" width="330">
 
 ### AXIOM #24: El tiovivo que cambiaba de sitio los escaparates
 

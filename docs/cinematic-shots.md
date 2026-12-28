@@ -38,3 +38,23 @@ For framing, use `push_in`, `reveal` or `object_close_up` as a starting point. S
 Use `lights` to key the existing punctual lights by name. Each key sets linear RGB and intensity. Easing is applied from that key toward the next one (`hold` keeps the old value until the exact next key). In the fixture, frame 15 starts warm; frame 17 snaps to a brighter cyan and the light eases toward green by frame 23. This changes direct illumination, not the light housing's material or its emissive color.
 
 Set a project `exposure_ev` and, when needed, a shot `exposure_offset_ev`. The two values add in EV, then scale the renderer's reference exposure by `2^EV`. The result is fixed per shot, so a cut cannot trigger automatic exposure or a gradual correction. The preview and sequence export use the same fixed balanced CPU renderer. No indirect-light simulation, path tracing, animated emissive materials, audio, MP4 packaging or posting is included.
+
+## Quality and worker options
+
+`scene sequence preview` and `scene sequence render` take `--quality
+preview|balanced|max` (4, 9 and 25 coverage samples) and `--threads 1..8`. The
+default stays `balanced` with one worker, so an existing project renders the
+pixels it always did. Structured output reports `render_options` with the
+effective quality, coverage samples, worker count and requested backend, and
+each sampled frame reports its own `coverage_samples` and the backends that ran.
+
+Measured on this machine (sandbox CPU, two cores), the bundled 24-frame,
+360x640 beacon sequence at `balanced`:
+
+| Workers | Wall time | Time per frame | Output |
+| --- | --- | --- | --- |
+| 1 | 2.523 s | 105 ms | reference |
+| 2 | 1.301 s | 54 ms | reference |
+
+Both runs produced byte-identical PNGs, and a `--quality balanced` preview of
+frame 2 is byte-identical to frame 2 of the render.

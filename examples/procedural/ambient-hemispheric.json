@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "materials": {
+    "polished": {"base_color": [0.85, 0.87, 0.9], "metallic": 1.0, "roughness": 0.08},
+    "brushed": {"base_color": [0.85, 0.87, 0.9], "metallic": 1.0, "roughness": 0.62},
+    "matte": {"base_color": [0.62, 0.64, 0.66], "metallic": 0.0, "roughness": 0.85},
+    "stage": {"base_color": [0.03, 0.035, 0.04], "roughness": 0.6}
+  },
+  "nodes": [
+    {"id": "floor", "translation": [0, -1.15, 0], "scale": [40, 0.2, 40],
+     "primitive": {"shape": "box", "material": "stage"}},
+    {"id": "polished", "translation": [-1.6, 0, 0], "scale": [1.2, 1.2, 1.2],
+     "primitive": {"shape": "sphere", "material": "polished", "segments": 48}},
+    {"id": "brushed", "translation": [0, 0, 0], "scale": [1.2, 1.2, 1.2],
+     "primitive": {"shape": "sphere", "material": "brushed", "segments": 48}},
+    {"id": "matte", "translation": [1.6, 0, 0], "scale": [1.2, 1.2, 1.2],
+     "primitive": {"shape": "sphere", "material": "matte", "segments": 48}},
+    {"id": "camera", "translation": [0, 0.9, 5.2],
+     "camera": {"look_at": [0, -0.1, 0], "vertical_fov_deg": 38, "far": 80.0}}
+  ]
+}

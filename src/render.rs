@@ -15,6 +15,10 @@ use std::{error::Error, fs::File, io::BufWriter, path::Path, sync::LazyLock, tim
 
 type R<T> = Result<T, Box<dyn Error>>;
 const TILE: usize = 32;
+/// Shadow map side. The taps in `Shadow::vis` span up to six texels, so a small
+/// map turns into visible blotches on curved surfaces: at 384 a sphere carries
+/// patches about a dozen pixels across.
+const SHADOW_MAP: usize = 1024;
 const BACKGROUND: Vec3 = Vec3::new(0.007, 0.012, 0.017);
 const OFFSETS: [Vec2; 4] = [
     Vec2::new(0.25, 0.25),
@@ -174,6 +178,28 @@ pub struct ReferenceLook {
     pub world: Vec3,
     pub exposure: f32,
     pub lut: Option<DisplayLut>,
+    /// Opt-in sky/ground ambient. `None` keeps the flat ambient term, so an
+    /// existing reference image renders exactly as before.
+    pub hemispheric: Option<Hemispheric>,
+}
+
+/// Separate sky and ground ambient radiance with a roughness-dependent
+/// specular response. A small, editable look: no environment map, no bounce.
+#[derive(Clone, Copy, Debug)]
+pub struct Hemispheric {
+    pub sky: Vec3,
+    pub ground: Vec3,
+    /// Scale of the diffuse hemisphere response.
+    pub diffuse: f32,
+    /// Scale of the specular response, faded by roughness.
+    pub specular: f32,
+}
+
+impl Hemispheric {
+    fn at(self, direction: Vec3) -> Vec3 {
+        self.ground
+            .lerp(self.sky, (0.5 + 0.5 * direction.y).clamp(0., 1.))
+    }
 }
 impl ReferenceLook {
     pub fn apply(path: &Path, areas: &mut [Area], lut: Option<DisplayLut>) -> R<Self> {
@@ -222,10 +248,33 @@ impl ReferenceLook {
             .as_f64()
             .ok_or("missing reference exposure")? as f32)
             .exp2();
+        let hemispheric = match j.get("ambient_hemispheric") {
+            None | Some(Value::Null) => None,
+            Some(h) => {
+                let scale = |key: &str| -> R<f32> {
+                    h[key]
+                        .as_f64()
+                        .map(|v| v as f32)
+                        .ok_or_else(|| format!("ambient_hemispheric.{key} is required").into())
+                };
+                let diffuse = scale("diffuse")?;
+                let specular = scale("specular")?;
+                if !(0. ..=16.).contains(&diffuse) || !(0. ..=16.).contains(&specular) {
+                    return Err("ambient_hemispheric diffuse and specular must be 0..16".into());
+                }
+                Some(Hemispheric {
+                    sky: vec(&h["sky"])?,
+                    ground: vec(&h["ground"])?,
+                    diffuse,
+                    specular,
+                })
+            }
+        };
         Ok(Self {
             world: radiance,
             exposure,
             lut,
+            hemispheric,
         })
     }
 }
@@ -556,6 +605,7 @@ struct Lit {
     areas: Vec<(Area, [Vec3; 4], Vec<Shadow>)>,
     punt: Vec<(crate::Light, Vec3, Vec3)>,
     ambient: Vec3,
+    hemispheric: Option<Hemispheric>,
     material_lookups: Vec<MaterialLookups>,
 }
 impl Lit {
@@ -579,10 +629,10 @@ impl Lit {
                 let shadow = if shadow_samples == 0 || !a.casts_shadow {
                     Vec::new()
                 } else if n == 1 {
-                    vec![Shadow::new(pose, asset, a, a.center, 384)]
+                    vec![Shadow::new(pose, asset, a, a.center, SHADOW_MAP)]
                 } else {
                     (0..n)
-                        .map(|i| Shadow::new(pose, asset, a, points[i], 384))
+                        .map(|i| Shadow::new(pose, asset, a, points[i], SHADOW_MAP))
                         .collect()
                 };
                 (a.clone(), points, shadow)
@@ -614,6 +664,7 @@ impl Lit {
             ambient: reference
                 .map(|r| r.world + Vec3::new(0.013, 0.017, 0.022))
                 .unwrap_or(Vec3::new(0.061, 0.078, 0.096)),
+            hemispheric: reference.and_then(|r| r.hemispheric),
         }
     }
 }
@@ -1046,6 +1097,11 @@ fn srgb(x: f32) -> f32 {
 }
 // The source channels are bytes at every mip level. Preserve the scalar
 // transfer function (including f32 rounding) while evaluating it just 256 times.
+/// Diagnostic control for the minification work: `TRAMAVELO_TEXTURE_LEVEL0=1`
+/// samples base colour at level 0, which is what the engine did before the
+/// linear-light colour chain existed.
+static LEVEL0_TEXTURES: LazyLock<bool> =
+    LazyLock::new(|| std::env::var_os("TRAMAVELO_TEXTURE_LEVEL0").is_some_and(|v| v != "0"));
 static SRGB_BYTE: LazyLock<[f32; 256]> =
     LazyLock::new(|| std::array::from_fn(|byte| srgb(byte as f32 * (1. / 255.))));
 #[inline]
@@ -1066,10 +1122,15 @@ fn tex_level<const FAST: bool>(
     color: bool,
     lod: usize,
 ) -> Vec4 {
+    let chain = if color {
+        img.color_mips.as_ref().unwrap_or(&img.mips)
+    } else {
+        &img.mips
+    };
     let (w, h, rgba) = if lod == 0 {
         (img.w, img.h, &img.rgba)
     } else {
-        let m = &img.mips[lod - 1];
+        let m = &chain[(lod - 1).min(chain.len() - 1)];
         (m.w, m.h, &m.rgba)
     };
     TextureTaps::new::<FAST>(s, uv, w, h).sample(rgba, color)
@@ -1186,7 +1247,8 @@ impl MaterialLookups {
     }
 }
 
-fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec3 {
+/// Screen-space size of one texel in uv units, from the triangle's uv gradient.
+fn uv_footprint(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> f32 {
     let [a, b, c] = t.pos;
     let d0 = Vec2::new(b.y - c.y, c.x - b.x) * t.area;
     let d1 = Vec2::new(c.y - a.y, a.x - c.x) * t.area;
@@ -1195,9 +1257,31 @@ fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv
     let px = (u0 * (d0.x * a.z) + u1 * (d1.x * b.z) + u2 * (d2.x * c.z)) / inv;
     let py = (u0 * (d0.y * a.z) + u1 * (d1.y * b.z) + u2 * (d2.y * c.z)) / inv;
     let uvsize = Vec2::new(img.w as f32, img.h as f32) * s.scale.abs();
-    let footprint = (px * uvsize)
+    (px * uvsize)
         .length_squared()
-        .max((py * uvsize).length_squared());
+        .max((py * uvsize).length_squared())
+}
+
+/// Base colour under minification, with the level chosen from the footprint
+/// and blended between levels. Colour is filtered in linear light, so a mip
+/// average does not darken a mixed edge the way a byte average does.
+fn base_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec4 {
+    let footprint = uv_footprint(img, s, uv, t, inv);
+    let levels = img.color_mips.as_ref().map(|c| c.len()).unwrap_or(img.mips.len());
+    if FAST && footprint <= 0.5 {
+        return tex_level::<FAST>(img, s, uv, true, 0);
+    }
+    let lod = (0.5 * footprint.max(1e-7).log2() + 0.28).clamp(0., levels as f32);
+    let i = lod as usize;
+    let first = tex_level::<FAST>(img, s, uv, true, i);
+    if i >= levels || lod.fract() < 0.04 {
+        return first;
+    }
+    first.lerp(tex_level::<FAST>(img, s, uv, true, i + 1), lod.fract())
+}
+
+fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec3 {
+    let footprint = uv_footprint(img, s, uv, t, inv);
     // log2(0.5) gives -1, so all smaller footprints already clamp to exactly zero.
     if FAST && footprint <= 0.5 {
         return tex_level::<FAST>(img, s, uv, false, 0).truncate();
@@ -1310,8 +1394,51 @@ fn material_channels(
     index: usize,
     uv: Vec2,
     color: Vec4,
+    tri: &Tri,
+    inv: f32,
 ) -> MaterialChannels {
     let lookups = &lit.material_lookups[index];
+    // A minified opaque base colour reads the linear-light chain; everything
+    // else keeps the combined fetch and the byte-averaged levels it uses now.
+    let minified = m.base_map.filter(|s| {
+        !*LEVEL0_TEXTURES
+            && matches!(m.alpha, Alpha::Opaque)
+            && uv_footprint(&asset.images[s.image], *s, uv, tri, inv) > 0.5
+    });
+    if let Some(s) = minified {
+        let base_texel = base_tex::<false>(&asset.images[s.image], s, uv, tri, inv);
+        let orm = m
+            .orm_map
+            .map(|o| tex(&asset.images[o.image], o, uv, false))
+            .unwrap_or(Vec4::ONE);
+        let color = (m.base * color * base_texel).truncate();
+        let occlusion = m
+            .ao_map
+            .map(|(a, k)| {
+                let ao = if lookups.packed_orm_ao {
+                    orm.x
+                } else {
+                    tex(&asset.images[a.image], a, uv, false).x
+                };
+                1. - (1. - ao) * k
+            })
+            .unwrap_or(1.);
+        let emission = m.emissive
+            * if lookups.base_emission_value {
+                base_texel.truncate()
+            } else {
+                m.emissive_map
+                    .map(|e| tex(&asset.images[e.image], e, uv, true).truncate())
+                    .unwrap_or(Vec3::ONE)
+            };
+        return MaterialChannels {
+            color,
+            metal: m.metal * orm.z,
+            rough: m.rough * orm.y,
+            occlusion,
+            emission,
+        };
+    }
     let (base_texel, orm) = match (m.base_map, m.orm_map) {
         (Some(base), Some(orm)) if lookups.base_orm_taps => {
             let (a, b) = (&asset.images[base.image], &asset.images[orm.image]);
@@ -1377,16 +1504,19 @@ fn shade<const FAST: bool>(
         rough,
         occlusion,
         emission,
-    } = material_channels(asset, lit, m, tri.mat, a.uv, a.c);
+    } = material_channels(asset, lit, m, tri.mat, a.uv, a.c, tri, inv);
     let mut normal = a.n.normalize_or_zero();
     let v = (eye - a.xyz).normalize_or_zero();
     if m.double && normal.dot(v) < 0. {
         normal = -normal;
     }
-    let geom = if tri.normal.length_squared() > 0.25 {
-        tri.normal
-    } else {
+    // Bias the shadow lookup along the normal the surface is actually shaded
+    // with. A face normal is piecewise constant, so on a curved mesh the bias
+    // jumps from triangle to triangle and leaves blotches on the surface.
+    let geom = if normal.length_squared() > 0.25 {
         normal
+    } else {
+        tri.normal
     };
     if let Some((s, scale)) = m.normal_map {
         let t = (a.t.truncate() - normal * normal.dot(a.t.truncate())).normalize_or_zero();
@@ -1394,7 +1524,18 @@ fn shade<const FAST: bool>(
         let map = normal_tex::<FAST>(&asset.images[s.image], s, a.uv, tri, inv) * 2. - Vec3::ONE;
         normal = (t * (map.x * scale) + b * (map.y * scale) + normal * map.z).normalize_or_zero();
     }
-    let mut light = color * lit.ambient * occlusion * (1. - 0.5 * metal);
+    let ambient = match lit.hemispheric {
+        Some(h) => {
+            // Diffuse comes from the hemisphere the normal faces; the specular
+            // lobe reflects the view and fades with roughness, which is what
+            // separates a polished metal from a rough one under ambient light.
+            let reflected = (normal * 2. * normal.dot(v) - v).normalize_or_zero();
+            h.at(normal) * h.diffuse * (1. - metal)
+                + h.at(reflected) * h.specular * (1. - rough).powi(2) * (0.15 + 0.85 * metal)
+        }
+        None => lit.ambient,
+    };
+    let mut light = color * ambient * occlusion * (1. - 0.5 * metal);
     let terms = if FAST {
         Some(Terms::new(color, metal, rough, normal, v))
     } else {
@@ -1493,7 +1634,7 @@ pub fn frame_balanced(
     exposure: f32,
 ) -> R<Vec<u8>> {
     frame_variant::<9, false>(asset, pose, &[], width, height, 2, exposure, None, None)
-        .map(|(pixels, _)| pixels)
+        .map(|(pixels, _, _)| pixels)
 }
 
 pub fn frame_with_look(
@@ -1543,6 +1684,78 @@ pub fn frame_with_paths(
     exposure: f32,
     reference: Option<&ReferenceLook>,
 ) -> R<(Vec<u8>, RenderPaths)> {
+    let (rgb, paths, _) = frame_dispatch(
+        asset,
+        pose,
+        areas,
+        w,
+        h,
+        shadow_samples,
+        exposure,
+        reference,
+    )?;
+    Ok((rgb, paths))
+}
+
+/// Render a frame and keep the linear depth of every pixel.
+///
+/// Depth is what a post pass needs: depth of field, fog, or anything that has
+/// to know how far a pixel is. The background comes back as infinity.
+/// Render one frame at an explicit coverage-sample count, so a caller can offer
+/// a quality selector without the environment variable the CLI uses.
+pub fn frame_with_quality(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+    coverage_samples: usize,
+) -> R<(Vec<u8>, RenderPaths)> {
+    let (rgb, paths, _) = match coverage_samples {
+        4 => frame_variant::<4, false>(asset, pose, areas, w, h, shadow_samples, exposure, reference, None),
+        9 => frame_variant::<9, false>(asset, pose, areas, w, h, shadow_samples, exposure, reference, None),
+        25 => frame_variant::<25, false>(asset, pose, areas, w, h, shadow_samples, exposure, reference, None),
+        _ => return Err("supported coverage counts: 4, 9 or 25".into()),
+    }?;
+    Ok((rgb, paths))
+}
+
+pub fn frame_with_depth(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+) -> R<(Vec<u8>, Vec<f32>)> {
+    let (rgb, _, depth) = frame_dispatch(
+        asset,
+        pose,
+        areas,
+        w,
+        h,
+        shadow_samples,
+        exposure,
+        reference,
+    )?;
+    Ok((rgb, depth))
+}
+
+fn frame_dispatch(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+) -> R<(Vec<u8>, RenderPaths, Vec<f32>)> {
     let spp = std::env::var("AXIOM_SPP")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
@@ -1646,7 +1859,8 @@ pub fn frame_with_gpu(
             exposure,
             reference,
             Some(gpu),
-        ),
+        )
+        .map(|(rgb, paths, _)| (rgb, paths)),
         9 => frame_variant::<9, false>(
             asset,
             pose,
@@ -1657,7 +1871,8 @@ pub fn frame_with_gpu(
             exposure,
             reference,
             Some(gpu),
-        ),
+        )
+        .map(|(rgb, paths, _)| (rgb, paths)),
         25 => frame_variant::<25, false>(
             asset,
             pose,
@@ -1668,7 +1883,8 @@ pub fn frame_with_gpu(
             exposure,
             reference,
             Some(gpu),
-        ),
+        )
+        .map(|(rgb, paths, _)| (rgb, paths)),
         _ => Err("supported coverage counts: 4, 9 or 25".into()),
     }
 }
@@ -1682,7 +1898,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     exposure: f32,
     reference: Option<&ReferenceLook>,
     gpu: Option<&GpuRenderer>,
-) -> R<(Vec<u8>, RenderPaths)> {
+) -> R<(Vec<u8>, RenderPaths, Vec<f32>)> {
     let has_blend = asset
         .materials
         .iter()
@@ -1809,6 +2025,10 @@ fn frame_variant<const N: usize, const FAST: bool>(
         let mut next_fragment = 0;
         let sh = profile.then(Instant::now);
         let mut rgb = Vec::with_capacity(hits.len() / N * 3);
+        // One linear depth per pixel: the mean of the covered samples, so a
+        // silhouette edge reads at the surface it belongs to. No coverage is
+        // the background, which is infinitely far for a post pass.
+        let mut dep: Vec<f32> = Vec::with_capacity(hits.len() / N);
         let mut counts = [0usize; 6];
         #[cfg(target_arch = "x86_64")]
         let batched = if tile_batch16 {
@@ -1961,6 +2181,19 @@ fn frame_variant<const N: usize, const FAST: bool>(
                 }
                 c * (1. / N as f32)
             };
+            let mut inv_sum = 0.;
+            let mut covered = 0u32;
+            for q in s {
+                if q.inv > 0. {
+                    inv_sum += q.inv;
+                    covered += 1;
+                }
+            }
+            dep.push(if covered == 0 || inv_sum <= 0. {
+                f32::INFINITY
+            } else {
+                covered as f32 / inv_sum
+            });
             let display = if let Some(lut) = lut {
                 lut.map(color)
             } else {
@@ -1983,7 +2216,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
         } else {
             (0., 0.)
         };
-        Ok((rgb, v, s, counts))
+        Ok((rgb, dep, v, s, counts))
     };
     let cpu_tiles = || {
         b.list
@@ -2035,19 +2268,21 @@ fn frame_variant<const N: usize, const FAST: bool>(
         cpu_tiles()?
     };
     let mut out = vec![0; w * h * 3];
-    for (i, (t, _, _, _)) in tiles.iter().enumerate() {
+    let mut depth = vec![f32::INFINITY; w * h];
+    for (i, (t, d, _, _, _)) in tiles.iter().enumerate() {
         blit(i, w, h, 3, t, &mut out);
+        blit(i, w, h, 1, d, &mut depth);
     }
     if profile {
         let (v, s) = tiles
             .iter()
-            .fold((0., 0.), |(a, b), (_, v, s, _)| (a + v, b + s));
+            .fold((0., 0.), |(a, b), (_, _, v, s, _)| (a + v, b + s));
         eprintln!("profile_tile_worker_sum_ms triangle_visibility={v:.2} surface_and_srgb={s:.2}");
     }
     if histogram {
         let sums = tiles
             .iter()
-            .fold([0usize; 6], |mut totals, (_, _, _, add)| {
+            .fold([0usize; 6], |mut totals, (_, _, _, _, add)| {
                 for i in 0..6 {
                     totals[i] += add[i];
                 }
@@ -2058,7 +2293,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     if profile {
         eprintln!("camera_visible_triangles={} geometry_ms={:.2} lighting_prep_ms={:.2} visibility_and_surface_ms={:.2} render_ms={:.2}",tris.len(),geometry_done.duration_since(begin).as_secs_f64()*1000.,lights_done.duration_since(geometry_done).as_secs_f64()*1000.,lights_done.elapsed().as_secs_f64()*1000.,begin.elapsed().as_secs_f64()*1000.);
     }
-    Ok((out, paths))
+    Ok((out, paths, depth))
 }
 pub fn save(path: &Path, w: usize, h: usize, rgb: &[u8]) -> R<()> {
     let mut enc = png::Encoder::new(BufWriter::new(File::create(path)?), w as u32, h as u32);
@@ -2091,6 +2326,7 @@ mod tests {
                 .map(|i| [base + i as u8 * 3, 128, 61, 193])
                 .collect(),
             mips: Vec::new(),
+            color_mips: None,
         };
         let images = [
             make_image(2, 3, 44),
@@ -2120,6 +2356,9 @@ mod tests {
             double: false,
             emissive: Vec3::ONE,
             emissive_map: Some(base),
+            face_opacity: 1.,
+            rim_opacity: 0.,
+            rim_falloff: 2.,
         };
         let plan = MaterialLookups::for_material(&images, &m);
         assert!(plan.base_orm_taps && plan.base_emission_value && plan.packed_orm_ao);

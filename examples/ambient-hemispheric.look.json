@@ -1,0 +1,21 @@
+{
+  "area_lights": [],
+  "world": {
+    "nodes": [
+      {
+        "type": "BACKGROUND",
+        "inputs": {
+          "Color": {"default": [0.02, 0.025, 0.03]},
+          "Strength": {"default": 1.0}
+        }
+      }
+    ]
+  },
+  "color_management": {"exposure_ev": 0.0},
+  "ambient_hemispheric": {
+    "sky": [0.55, 0.62, 0.75],
+    "ground": [0.06, 0.05, 0.045],
+    "diffuse": 1.0,
+    "specular": 1.4
+  }
+}
