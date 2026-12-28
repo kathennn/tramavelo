@@ -8,6 +8,7 @@ pub(super) enum Shape {
     Cylinder(u16),
     Cone(u16),
     Lathe(u16),
+    Water(u16),
 }
 impl Shape {
     /// Geometry cache key: identical primitives share one mesh.
@@ -18,6 +19,7 @@ impl Shape {
             Shape::Cylinder(n) => format!("cylinder:{n}"),
             Shape::Cone(n) => format!("cone:{n}"),
             Shape::Lathe(i) => format!("lathe:{i}"),
+            Shape::Water(i) => format!("water:{i}"),
         }
     }
 }
@@ -31,6 +33,18 @@ pub(super) struct Lathe {
     pub cap_start: bool,
     pub cap_end: bool,
     pub crease_deg: f32,
+}
+/// A single connected water surface: a height field over a disc, baked so the
+/// mesh has no gaps. Motion comes from rotating or lifting the whole node.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct WaterShape {
+    pub radius: f32,
+    pub rings: u16,
+    pub segments: u16,
+    pub amplitude: f32,
+    /// Radial waves and angular waves across the disc.
+    pub radial: f32,
+    pub angular: f32,
 }
 #[derive(Default)]
 pub(super) struct Mesh {
@@ -72,7 +86,7 @@ impl Mesh {
         });
     }
 }
-pub(super) fn build(shape: Shape, lathes: &[Lathe]) -> Mesh {
+pub(super) fn build(shape: Shape, lathes: &[Lathe], waters: &[WaterShape]) -> Mesh {
     let mut m = Mesh::default();
     match shape {
         Shape::Box => {
@@ -148,6 +162,7 @@ pub(super) fn build(shape: Shape, lathes: &[Lathe]) -> Mesh {
             }
         }
         Shape::Lathe(index) => lathe(&mut m, &lathes[index as usize]),
+        Shape::Water(index) => water(&mut m, &waters[index as usize]),
     }
     m
 }
@@ -239,6 +254,67 @@ fn lathe(m: &mut Mesh, l: &Lathe) {
             .collect();
         for k in 0..n {
             m.triangle(center, rim[k], rim[k + 1]);
+        }
+    }
+}
+
+/// Height of the baked ripple at a point, tapering to zero at the wall so the
+/// surface meets the vessel instead of poking through it.
+fn ripple(w: &WaterShape, r: f32, theta: f32) -> f32 {
+    if w.amplitude <= 0. {
+        return 0.;
+    }
+    let t = (r / w.radius).clamp(0., 1.);
+    let taper = (1. - t * t).max(0.).powi(2);
+    w.amplitude
+        * taper
+        * (std::f32::consts::TAU * (w.radial * t) + w.angular * theta).sin()
+}
+fn water(m: &mut Mesh, w: &WaterShape) {
+    let rings = usize::from(w.rings).max(1);
+    let segments = usize::from(w.segments).max(3);
+    let height = |r: f32, theta: f32| Vec3::new(theta.cos() * r, ripple(w, r, theta), theta.sin() * r);
+    let normal = |r: f32, theta: f32| {
+        // Central differences on the height field.
+        let e = (w.radius / segments as f32) * 0.25;
+        let e = e.max(1e-4);
+        let rt = (r + e).min(w.radius);
+        let rb = (r - e).max(0.);
+        let dr = (ripple(w, rt, theta) - ripple(w, rb, theta)) / (rt - rb).max(1e-6);
+        // Bound the angular step: near the axis a fixed arc length is a huge
+        // angle, and the resulting slopes would shatter the highlight.
+        let step = (e / r.max(1e-3)).min(0.05);
+        let dt = if r > 1e-3 {
+            (ripple(w, r, theta + step) - ripple(w, r, theta - step)) / (2. * step)
+        } else {
+            0.
+        };
+        let (sin, cos) = theta.sin_cos();
+        Vec3::new(-dr * cos + dt * sin / r.max(1e-3), 1., -dr * sin - dt * cos / r.max(1e-3))
+            .normalize_or_zero()
+    };
+    let mut grid = Vec::with_capacity((rings + 1) * (segments + 1));
+    for k in 0..=rings {
+        let r = w.radius * k as f32 / rings as f32;
+        let mut row = Vec::with_capacity(segments + 1);
+        for j in 0..=segments {
+            let theta = TAU * j as f32 / segments as f32;
+            let p = height(r, theta);
+            let n = if k == 0 { Vec3::Y } else { normal(r, theta) };
+            row.push(m.vertex_uv(p, n, [j as f32 / segments as f32, k as f32 / rings as f32]));
+        }
+        grid.push(row);
+    }
+    for k in 0..rings {
+        for j in 0..segments {
+            let (a, b) = (grid[k][j], grid[k][j + 1]);
+            let (c, d) = (grid[k + 1][j + 1], grid[k + 1][j]);
+            if k == 0 {
+                m.triangle(a, c, d);
+            } else {
+                m.triangle(a, c, d);
+                m.triangle(a, d, b);
+            }
         }
     }
 }

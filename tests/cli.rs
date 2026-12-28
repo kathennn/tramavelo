@@ -1063,8 +1063,31 @@ fn water_surface_fits_the_vessel_and_ripples_deterministically() {
         glb
     };
     let scene = fs::read_to_string("examples/procedural/water-vessel.json").unwrap();
-    let still = scene.replace("\"amplitude\": 0.012", "\"amplitude\": 0.0");
-    assert_ne!(still, scene);
+    // Turn every ripple off, whatever amplitude the example carries today.
+    let mut still = String::with_capacity(scene.len());
+    let mut rest = scene.as_str();
+    while let Some(at) = rest.find("\"amplitude\"") {
+        let (head, tail) = rest.split_at(at + "\"amplitude\"".len());
+        still.push_str(head);
+        let mut end = tail.len();
+        for (i, c) in tail.char_indices() {
+            if c == ':' || c == ' ' || c == '\t' || c == '\n' {
+                continue;
+            }
+            let start = i;
+            for (j, d) in tail[start..].char_indices() {
+                if !(d.is_ascii_digit() || d == '.' || d == '-') {
+                    end = start + j;
+                    break;
+                }
+            }
+            break;
+        }
+        still.push_str(": 0.0");
+        rest = &tail[end..];
+    }
+    still.push_str(rest);
+    assert!(still != scene, "the fixture still carries a ripple amplitude");
     let glb = build("water", &scene);
     let still_glb = build("water-still", &still);
     let lights = t.0.join("lights.json");

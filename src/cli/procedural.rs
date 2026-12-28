@@ -6,7 +6,7 @@ mod mesh;
 
 use super::{atomic, sequence, Opt, R};
 use glam::{EulerRot, Mat4, Quat, Vec3};
-use mesh::{Lathe, Shape};
+use mesh::{Lathe, Shape, WaterShape};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -144,6 +144,10 @@ struct Primitive {
     phase: f32,
     #[serde(default)]
     seed: f32,
+    #[serde(default = "radial")]
+    radial: f32,
+    #[serde(default = "angular")]
+    angular: f32,
     #[serde(default)]
     animation: Option<String>,
 }
@@ -159,6 +163,12 @@ fn amplitude() -> f32 {
 fn period() -> f32 {
     1.6
 }
+fn radial() -> f32 {
+    2.5
+}
+fn angular() -> f32 {
+    2.0
+}
 /// A bounded ripple over a vessel profile, expanded into concentric rings.
 struct Water {
     profile: Vec<[f32; 2]>,
@@ -169,6 +179,8 @@ struct Water {
     period: f32,
     phase: f32,
     seed: f32,
+    radial: f32,
+    angular: f32,
     animation: String,
 }
 impl Primitive {
@@ -219,6 +231,8 @@ impl Primitive {
             period: self.period,
             phase: self.phase,
             seed: self.seed,
+            radial: self.radial,
+            angular: self.angular,
             animation,
         }))
     }
@@ -641,6 +655,7 @@ struct Geometry {
 struct Build {
     buffer: gltf::Buffer,
     lathes: Vec<Lathe>,
+    waters: Vec<WaterShape>,
     geometry: BTreeMap<String, Geometry>,
     mesh_ids: BTreeMap<(String, usize), usize>,
     material_ids: BTreeMap<String, usize>,
@@ -756,7 +771,7 @@ impl Build {
         let g = if let Some(&g) = self.geometry.get(&key) {
             g
         } else {
-            let m = mesh::build(shape, &self.lathes);
+            let m = mesh::build(shape, &self.lathes, &self.waters);
             let uv = if m.has_uv {
                 Some(self.buffer.vectors(&m.uvs, Some(34962), false)?)
             } else {
@@ -881,9 +896,9 @@ impl Build {
         self.nodes[index] = value;
         Ok(index)
     }
-    /// Expands a water surface into one node per concentric ring. Each ring is
-    /// a shallow cone, so a ring's vertical motion tilts its normals and the
-    /// highlight travels; the outermost ring stops at the vessel wall.
+    /// Expands a water body into a filled volume up to the fill level and one
+    /// connected surface on top. The volume is what makes it read as liquid;
+    /// the surface carries the baked ripple, which travels when the node turns.
     fn water(
         &mut self,
         w: &Water,
@@ -900,32 +915,56 @@ impl Build {
             radius > 1e-3,
             "water fill sits where the vessel profile has no radius",
         )?;
-        let rings = usize::from(w.rings);
-        let steps = 16usize;
-        let mut out = Vec::with_capacity(rings);
-        for k in 0..rings {
-            let r0 = radius * k as f32 / rings as f32;
-            let r1 = radius * (k + 1) as f32 / rings as f32;
-            let tilt = if k % 2 == 0 { 1. } else { -1. };
-            let lathe = Lathe {
-                profile: vec![
-                    [r0.max(1e-3), -w.amplitude * tilt],
-                    [r1, w.amplitude * tilt],
-                ],
-                segments: w.segments,
-                cap_start: false,
-                cap_end: false,
-                crease_deg: 20.,
-            };
-            let index = match self.lathes.iter().position(|q| *q == lathe) {
-                Some(i) => i,
-                None => {
-                    self.lathes.push(lathe);
-                    self.lathes.len() - 1
-                }
-            };
-            let mesh = self.mesh_for(Shape::Lathe(index as u16), material)?;
-            let name = format!("{parent_name}/ring{k}");
+        // The volume keeps the vessel wall up to the fill, then closes on top.
+        // The node sits at the waterline, so the volume is built downward from 0.
+        let mut wall: Vec<[f32; 2]> = w
+            .profile
+            .iter()
+            .copied()
+            .filter(|s| s[1] < height)
+            .map(|[r, y]| [r, y - height])
+            .collect();
+        wall.push([radius, 0.]);
+        expect(
+            wall.len() >= 2 && wall.windows(2).all(|w| w[1][1] > w[0][1]),
+            "water needs at least two profile samples below the fill level",
+        )?;
+        let body = Lathe {
+            profile: wall,
+            segments: w.segments,
+            cap_start: true,
+            cap_end: false,
+            crease_deg: 20.,
+        };
+        let body_index = match self.lathes.iter().position(|q| *q == body) {
+            Some(i) => i,
+            None => {
+                self.lathes.push(body);
+                self.lathes.len() - 1
+            }
+        };
+        let surface = WaterShape {
+            radius,
+            rings: w.rings,
+            segments: w.segments,
+            amplitude: w.amplitude,
+            radial: w.radial,
+            angular: w.angular,
+        };
+        let surface_index = match self.waters.iter().position(|q| *q == surface) {
+            Some(i) => i,
+            None => {
+                self.waters.push(surface);
+                self.waters.len() - 1
+            }
+        };
+        let mut out = Vec::with_capacity(2);
+        for (kind, shape) in [
+            ("body", Shape::Lathe(body_index as u16)),
+            ("surface", Shape::Water(surface_index as u16)),
+        ] {
+            let mesh = self.mesh_for(shape, material)?;
+            let name = format!("{parent_name}/{kind}");
             expect(
                 self.nodes.len() < MAX_NODES && depth + 1 <= MAX_DEPTH,
                 "expanded scene exceeds 1,024 nodes or 16 levels",
@@ -944,16 +983,37 @@ impl Build {
             self.parents.push(Some(parent));
             self.scales.push((1., 1.));
             out.push(self.nodes.len() - 1);
-            if w.amplitude > 0. {
-                let phase = w.phase + k as f32 * 0.45 + w.seed;
+            // A slow turn carries the baked ripple across the surface, and a
+            // small lift gives the whole surface a gentle bob.
+            if w.amplitude > 0. && kind == "surface" {
+                let steps = 16usize;
                 let keys = (0..=steps)
                     .map(|i| {
                         let t = w.period * i as f32 / steps as f32;
-                        let y = height
-                            + w.amplitude * (std::f32::consts::TAU * (t / w.period + phase)).sin();
+                        let angle = std::f32::consts::TAU * (t / w.period + w.seed);
+                        let lift = height + w.amplitude * 0.35 * (2. * angle).sin();
                         Key {
                             time: t,
-                            value: [0., y, 0.],
+                            value: [0., lift, 0.],
+                        }
+                    })
+                    .collect();
+                self.water_tracks
+                    .entry(w.animation.clone())
+                    .or_default()
+                    .push(Track {
+                        target: name.clone(),
+                        property: TrackProperty::Translation,
+                        interpolation: Interpolation::Linear,
+                        keys,
+                    });
+                let turns = (0..=steps)
+                    .map(|i| {
+                        let t = w.period * i as f32 / steps as f32;
+                        let deg = 360. * (t / w.period + w.seed);
+                        Key {
+                            time: t,
+                            value: [0., deg, 0.],
                         }
                     })
                     .collect();
@@ -962,9 +1022,9 @@ impl Build {
                     .or_default()
                     .push(Track {
                         target: name,
-                        property: TrackProperty::Translation,
+                        property: TrackProperty::RotationDeg,
                         interpolation: Interpolation::Linear,
-                        keys,
+                        keys: turns,
                     });
             }
         }
