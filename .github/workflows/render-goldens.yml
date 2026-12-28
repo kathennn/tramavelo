@@ -37,17 +37,17 @@ jobs:
         run: |
           set -euo pipefail
           cargo package --locked
-          file=target/package/tramavelo-0.4.0.crate
+          file=target/package/tramavelo-0.5.0.crate
           test -f "$file"
           bytes=$(stat -c %s "$file")
           printf '%s bytes\n' "$bytes"
           test "$bytes" -lt 10000000
           sha256sum "$file"
-          tar -tzf "$file" | grep -E '(/Cargo\.toml|/LICENSE|/docs/release-v0\.4\.0\.md)$'
+          tar -tzf "$file" | grep -E '(/Cargo\.toml|/LICENSE|/docs/release-v0\.5\.0\.md)$'
           scratch=$(mktemp -d)
           trap 'rm -rf "$scratch"' EXIT
           tar -xzf "$file" -C "$scratch"
-          CARGO_TARGET_DIR="$PWD/target/package-verify" cargo install --locked --path "$scratch/tramavelo-0.4.0" --root "$scratch/installed"
+          CARGO_TARGET_DIR="$PWD/target/package-verify" cargo install --locked --path "$scratch/tramavelo-0.5.0" --root "$scratch/installed"
           "$scratch/installed/bin/tramavelo" --help
   exact-rgb:
     name: Exact RGB (${{ matrix.runner }})
