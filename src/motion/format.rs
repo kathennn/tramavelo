@@ -16,6 +16,8 @@ pub(super) struct Scene {
     #[serde(default)]
     pub fonts: BTreeMap<String, String>,
     #[serde(default)]
+    pub effect_presets: BTreeMap<String, Vec<EffectSpec>>,
+    #[serde(default)]
     pub camera: Option<Camera>,
     pub layers: Vec<Layer>,
     pub sampled_vectors: Option<String>,
@@ -512,4 +514,72 @@ pub(super) enum Align {
     Left,
     Center,
     Right,
+}
+
+/// One entry of a layer's ordered effect stack: either an inline effect or the
+/// name of an `effect_presets` entry.
+#[derive(Clone, Deserialize)]
+#[serde(untagged)]
+pub(super) enum EffectUse {
+    Preset(String),
+    Inline(EffectSpec),
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum EffectSpec {
+    Blur {
+        radius: f32,
+        #[serde(default = "one")]
+        strength: f32,
+        #[serde(default)]
+        keys: Vec<EffectKey>,
+    },
+    Shadow {
+        radius: f32,
+        offset: [f32; 2],
+        color: Color,
+        #[serde(default = "one")]
+        strength: f32,
+        #[serde(default)]
+        keys: Vec<EffectKey>,
+    },
+    Glow {
+        radius: f32,
+        color: Color,
+        #[serde(default = "one")]
+        strength: f32,
+        #[serde(default)]
+        keys: Vec<EffectKey>,
+    },
+    Outline {
+        width: f32,
+        color: Color,
+        #[serde(default = "one")]
+        strength: f32,
+        #[serde(default)]
+        keys: Vec<EffectKey>,
+    },
+    MotionBlur {
+        vector: [f32; 2],
+        #[serde(default = "default_motion_blur_samples")]
+        samples: u8,
+        #[serde(default = "one")]
+        strength: f32,
+        #[serde(default)]
+        keys: Vec<EffectKey>,
+    },
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct EffectKey {
+    pub at_ms: u32,
+    pub strength: f32,
+    #[serde(default)]
+    pub ease: Ease,
+}
+
+fn default_motion_blur_samples() -> u8 {
+    7
 }

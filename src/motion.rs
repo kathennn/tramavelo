@@ -1,6 +1,7 @@
 //! Experimental deterministic 2D motion graphics for local assets.
 mod camera;
 mod captions;
+mod effects;
 mod format;
 mod geom;
 mod preset;
