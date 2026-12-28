@@ -82,6 +82,8 @@ pub(super) struct Layer {
     pub keys_inherit: bool,
     #[serde(default)]
     pub presets: Vec<LayerPreset>,
+    #[serde(default)]
+    pub effects: Vec<EffectUse>,
     /// Set to false for captions and HUD layers that must not follow the camera.
     #[serde(default = "yes")]
     pub camera: bool,

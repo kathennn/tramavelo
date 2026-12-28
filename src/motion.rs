@@ -65,6 +65,8 @@ struct Node {
     /// Whether the scene camera moves this layer, and by how much.
     camera: bool,
     parallax: f32,
+    /// Ordered effect stack applied to this layer's pixels after it is drawn.
+    effects: Vec<effects::Effect>,
     draw: Draw,
 }
 
@@ -379,6 +381,29 @@ struct Builder {
     animated_paths: usize,
     instances: usize,
     particles: usize,
+    effect_presets: BTreeMap<String, Vec<EffectSpec>>,
+    effect_count: usize,
+}
+
+fn alpha_bounds(pixmap: &sk::Pixmap) -> Option<(usize, usize, usize, usize)> {
+    let width = pixmap.width() as usize;
+    let mut min_x = width;
+    let mut min_y = pixmap.height() as usize;
+    let mut max_x = 0usize;
+    let mut max_y = 0usize;
+    let mut found = false;
+    for (index, pixel) in pixmap.data().chunks_exact(4).enumerate() {
+        if pixel[3] != 0 {
+            let x = index % width;
+            let y = index / width;
+            min_x = min_x.min(x);
+            min_y = min_y.min(y);
+            max_x = max_x.max(x + 1);
+            max_y = max_y.max(y + 1);
+            found = true;
+        }
+    }
+    found.then_some((min_x, min_y, max_x, max_y))
 }
 
 fn valid(ok: bool, msg: &str) -> MotionResult<()> {
@@ -482,6 +507,19 @@ impl Project {
             "motion needs layers and at most 16 fonts",
         )?;
         let mut build = Builder::new(root, false);
+        for (name, specs) in &scene.effect_presets {
+            valid(
+                !name.is_empty()
+                    && name.len() <= 64
+                    && !specs.is_empty()
+                    && specs.len() <= 8,
+                "each named effect preset must contain 1..=8 effects",
+            )?;
+            for spec in specs {
+                effects::Effect::compile(spec.clone(), 0, MAX_MS)?;
+            }
+        }
+        build.effect_presets = scene.effect_presets.clone();
         build.canvas = Some([scene.width, scene.height]);
         build.fps = scene.fps;
         build.frames = scene.frames;
@@ -621,6 +659,8 @@ impl Builder {
             animated_paths: 0,
             instances: 0,
             particles: 0,
+            effect_presets: BTreeMap::new(),
+            effect_count: 0,
         }
     }
     /// Compile a nested content as its own node, for instance and particle layers.
@@ -632,6 +672,7 @@ impl Builder {
             keys: Vec::new(),
             keys_inherit: false,
             presets: Vec::new(),
+            effects: Vec::new(),
             camera: true,
             parallax: 1.,
             content,
@@ -640,6 +681,49 @@ impl Builder {
     }
     fn camera(&mut self, camera: Camera, centre: [f32; 2]) -> MotionResult<camera::CameraTrack> {
         camera::build(camera, centre)
+    }
+    fn compile_effects(
+        &mut self,
+        uses: Vec<EffectUse>,
+        start: u32,
+        end: u32,
+    ) -> MotionResult<Vec<effects::Effect>> {
+        if uses.is_empty() {
+            return Ok(Vec::new());
+        }
+        valid(
+            !self.samples_only,
+            "sampled vector frames cannot use layer effects",
+        )?;
+        let mut specs = Vec::new();
+        for use_ in uses {
+            match use_ {
+                EffectUse::Preset(name) => {
+                    let preset = self
+                        .effect_presets
+                        .get(&name)
+                        .ok_or_else(|| format!("unknown motion effect preset '{name}'"))?;
+                    specs.extend(preset.iter().cloned());
+                }
+                EffectUse::Inline(spec) => specs.push(spec),
+            }
+        }
+        valid(
+            specs.len() <= 8,
+            "a motion layer supports at most 8 effects after preset expansion",
+        )?;
+        self.effect_count = self
+            .effect_count
+            .checked_add(specs.len())
+            .ok_or("motion effect count overflows")?;
+        valid(
+            self.effect_count <= 512,
+            "motion scenes support at most 512 compiled layer effects",
+        )?;
+        specs
+            .into_iter()
+            .map(|spec| effects::Effect::compile(spec, start, end))
+            .collect()
     }
     fn fonts(&mut self, fonts: &BTreeMap<String, String>) -> MotionResult<()> {
         valid(
@@ -1110,6 +1194,7 @@ impl Builder {
                 }
             }
         };
+        let effects = self.compile_effects(layer.effects, layer.start_ms, end)?;
         Ok(Node {
             start: layer.start_ms,
             end,
@@ -1117,6 +1202,7 @@ impl Builder {
             keys,
             camera: layer.camera,
             parallax: layer.parallax,
+            effects,
             draw,
         })
     }
@@ -1163,6 +1249,64 @@ impl Node {
         })
     }
     fn render(
+        &self,
+        t: f64,
+        dst: &mut sk::Pixmap,
+        parent: sk::Transform,
+        alpha: f32,
+        cam: Option<&camera::CameraTrack>,
+        cam_done: bool,
+    ) -> MotionResult<()> {
+        if self.effects.is_empty() {
+            return self.render_plain(t, dst, parent, alpha, cam, cam_done);
+        }
+        // Effects run on the layer's own pixels, so draw it into its own canvas
+        // first, crop to what it covers plus the effect padding, and composite
+        // the result back where it belongs.
+        let mut full = sk::Pixmap::new(dst.width(), dst.height())
+            .ok_or("cannot allocate effect layer")?;
+        self.render_plain(t, &mut full, parent, alpha, cam, cam_done)?;
+        let Some((min_x, min_y, max_x, max_y)) = alpha_bounds(&full) else {
+            return Ok(());
+        };
+        let padding = self.effects.iter().fold([0usize; 2], |sum, effect| {
+            let p = effect.padding();
+            [sum[0].saturating_add(p[0]), sum[1].saturating_add(p[1])]
+        });
+        let full_width = full.width() as usize;
+        let full_height = full.height() as usize;
+        let x0 = min_x.saturating_sub(padding[0]);
+        let y0 = min_y.saturating_sub(padding[1]);
+        let x1 = max_x.saturating_add(padding[0]).min(full_width);
+        let y1 = max_y.saturating_add(padding[1]).min(full_height);
+        let (crop_width, crop_height) = (x1 - x0, y1 - y0);
+        if crop_width == 0 || crop_height == 0 {
+            return Ok(());
+        }
+        let mut effected = sk::Pixmap::new(crop_width as u32, crop_height as u32)
+            .ok_or("cannot allocate cropped effect layer")?;
+        let row_bytes = crop_width * 4;
+        for row in 0..crop_height {
+            let source = ((y0 + row) * full_width + x0) * 4;
+            let target = row * row_bytes;
+            effected.data_mut()[target..target + row_bytes]
+                .copy_from_slice(&full.data()[source..source + row_bytes]);
+        }
+        for effect in &self.effects {
+            effect.apply(t, &mut effected)?;
+        }
+        dst.draw_pixmap(
+            x0 as i32,
+            y0 as i32,
+            effected.as_ref(),
+            &sk::PixmapPaint::default(),
+            sk::Transform::identity(),
+            None,
+        );
+        Ok(())
+    }
+
+    fn render_plain(
         &self,
         t: f64,
         dst: &mut sk::Pixmap,
