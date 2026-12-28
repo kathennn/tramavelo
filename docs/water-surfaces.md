@@ -6,7 +6,7 @@ A close-up of rising water needs three things: a surface that moves, highlights 
 
 ```json
 {"id": "water", "primitive": {"shape": "water", "material": "water",
-  "fill": 0.55, "rings": 24, "segments": 96, "amplitude": 0.04,
+  "fill": 0.55, "rings": 26, "segments": 96, "amplitude": 0.028,
   "radial": 2.0, "angular": 6.0, "period": 1.6, "seed": 1.3,
   "animation": "Ripple",
   "profile": [[0.34, -0.95], [0.17, -0.72], [0.44, -0.10], [0.47, 0.16], [0.36, 0.84]]}}
@@ -52,7 +52,7 @@ chop  = sin(2π · (2.7 · radial · t - 0.35) - 1.6 · angular · θ + 1.1)
 height = amplitude · taper · (swell + 0.55 · chop) / 1.55
 ```
 
-The taper takes the ripple to zero at the wall, so the surface always meets the vessel instead of poking through it. A single sine reads as a machined groove; the pair reads as a disturbed surface. Normals come from central differences on the same function, so the highlight follows the geometry exactly.
+The taper takes the ripple to zero at 55 % of the radius, so the outer sheet is flat: the surface meets the vessel instead of poking through it, and the crests stay off the waterline silhouette. That matters at a low camera angle, where the whole disc collapses onto a few pixels and a crest that breaks the edge reads as debris. A single sine reads as a machined groove; the pair reads as a disturbed surface. Normals come from central differences on the same function, so the highlight follows the geometry exactly.
 
 Motion is the surface node's own animation: one full turn per `period` plus a small bob, both keyed at 16 samples per period. The baked pattern is not radially symmetric, so turning it slides the crests around the vessel and the highlights travel with them even when the camera is held still.
 
@@ -72,7 +72,7 @@ tramavelo render /tmp/water.glb --output water-close.png --frame 6 --fps 24 --si
 
 ![The ripple in close-up](media/v0.5.0/water/water-close.png)
 
-Measured in the sandbox: the build reports 21 nodes, 9 meshes, 5 lights and 785,504 bytes; a 720x460 frame at `--quality max` takes 954.78 ms from the wide camera and 1,859.02 ms from the close one, where the surface and the glass cover most of the frame.
+Measured in the sandbox: the build reports 21 nodes, 9 meshes, 5 lights and 844,836 bytes; a 720x460 frame at `--quality max` takes 1,020.88 ms from the wide camera and 1,757.92 ms from the close one, where the surface and the glass cover most of the frame.
 
 The surface needs light to show: a raking point light low on one side and a second one above and slightly behind the camera give the travelling glints. With a single distant light the surface is a flat tint, because the renderer has no environment map to reflect.
 
