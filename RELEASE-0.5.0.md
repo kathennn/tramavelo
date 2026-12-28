@@ -89,3 +89,33 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
    their font licences, `cargo package` check with a temporary patch override,
    documented two-step publish order, merge to `main`, tag and GitHub release
    `v0.5.0`, and one closing comment per issue naming its commit.
+
+## Issue state, verified against the tree on 28 December, 22:16 CET
+
+Each row was checked against code, an example and a test in this branch, not
+against the plan below.
+
+| Issue | State | Evidence |
+| --- | --- | --- |
+| #71 sailboat hourglass fixture | done, look still improving | `examples/procedural/sailboat-hourglass.json`, `docs/sailboat-hourglass.md`, `sailboat_hourglass_holds_its_beats` |
+| #72 lathe with UVs | done | `78ac8ce`, `lathe-profiles.md` |
+| #73 rim opacity | done | `7e5d8e8`, `tests/golden` |
+| #74 animated water | done | water primitive, `b4e0045`, fixture test |
+| #75 validate tangents and texture transforms | done | `9f6600c` |
+| #76 FFmpeg SDR tags | done | `e0c6e72` |
+| #77 linear-light mipmaps | done | `503e547`, `4689b0a` |
+| #78 hemispheric ambient | done | `aa2db2d`, `3484fa0` |
+| #79 sequence quality settings | done | `489dbd8` |
+| #80 examples gallery and first-video workflow | done | `390f04b`, `ff79fcc` |
+| #81 Endurance real creation times | not started | no measurement or doc in the tree |
+| #82 three story scenes | done | `story-wave-impact.json`, `story-map-route.json`, `story-sunset.json` |
+| #83 text outline and shadow | done | `caption_outline_draws_behind_the_fill_on_a_bright_background` |
+| #84 overshoot easings | done | `back_ease_overshoots_and_then_lands_on_the_target` |
+| #85 path morph, trim, dash offset | done | `path_morph_interpolates_between_its_keys`, `trimmed_dashed_path_draws_only_its_fraction_and_marches` |
+| #86 particles and instancing | done | `particle_burst_moves_and_expires`, `scatter_instances_are_deterministic_and_counted` |
+| #87 path following and 2D camera | done | `camera_moves_world_layers_and_leaves_hud_layers_fixed`, map-route duck |
+| #88 counters with locale grouping | done | `Counter`/`Grouping` in `src/motion/format.rs`, `counter_is_reported_and_its_value_holds_after_the_end` |
+| #89 Python authoring builder | not started | no builder in the tree |
+| #90 motion effects, blend, clip, SVG | done | effects + `flash-vignette.json`, `magnifier-clip.json`, `svg-import.json` |
+
+Open work before the merge: #81 and #89.
