@@ -14,6 +14,7 @@ tramavelo motion curiosity-project/project.json --frame 83 --output curiosity-83
 | Template ID | First output | Contents |
 | --- | --- | --- |
 | `curiosity` | `project.json` (motion) | A vertical hook, two explanation panels, timed phrase captions, recap and progress bar. |
+| `story-beats` | `project.json` (motion) | A 4-second vertical story card: particle burst, glowing accent bar, animated counter, outlined kicker and title with an overshoot entrance, and a slow camera push. Fields: kicker, title, number, accent. |
 | `interactive-series` | `project.json` and `cover.json` (motion) | An original vertical series with a radio motif, editable beats, previous winner, ending choices and a matching cover. |
 | `showcase-3d` | `scene.json` (procedural scene) | Solid 3D primitives, a pedestal, lighting and a turntable clip. Use `scene build`, then render the GLB with `--camera camera --clip Turn`. |
 | `title-transition` | `project.json` (timeline) | Two original PNG title plates and an editable dissolve in frames. Inspect or preview with `timeline`; no media tool is needed to preview these plates. |
