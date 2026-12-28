@@ -19,9 +19,81 @@ use std::{
     path::{Component, Path, PathBuf},
     sync::Arc,
 };
+use crate::{Asset, Pose as GltfPose, Projection};
+use glam::Vec3;
 use tiny_skia as sk;
 
 pub type MotionResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+/// The glTF frame an anchored motion layer is projected into: the animated
+/// pose, the camera it was rendered with, and the per-pixel depth that decides
+/// whether 3D geometry hides the layer.
+struct AnchorContext<'a> {
+    asset: &'a Asset,
+    pose: &'a GltfPose,
+    depth: &'a [f32],
+    width: usize,
+    height: usize,
+}
+
+impl AnchorContext<'_> {
+    fn project(&self, anchor: &AnchorSpec) -> MotionResult<Option<(f32, f32, f32)>> {
+        let (_, projection, camera_world) = self
+            .pose
+            .cameras
+            .first()
+            .ok_or("no selected glTF camera for anchored motion layer")?;
+        let Projection::Perspective { yfov, near, far, .. } = *projection else {
+            return Err("glTF anchors require a perspective camera".into());
+        };
+        let node_world = self.asset.node_world_transform(self.pose, &anchor.node)?;
+        let world = node_world.transform_point3(Vec3::from_array(anchor.position));
+        valid(world.is_finite(), "non-finite glTF anchor position")?;
+        let eye = camera_world.inverse().transform_point3(world);
+        valid(eye.is_finite(), "non-finite projected glTF anchor")?;
+        let distance = -eye.z;
+        if distance < near || far.is_some_and(|f| distance > f) {
+            return Ok(None);
+        }
+        let focal = self.height as f32 * 0.5 / (yfov * 0.5).tan();
+        let x = self.width as f32 * 0.5 + eye.x / distance * focal;
+        let y = self.height as f32 * 0.5 - eye.y / distance * focal;
+        let inv_depth = 1. / distance;
+        valid(
+            bounded(&[x, y, inv_depth]),
+            "projected glTF anchor exceeds motion coordinate limits",
+        )?;
+        Ok(Some((x, y, inv_depth)))
+    }
+
+    /// `inv_depth` is 1/distance, while the renderer's buffer stores the view
+    /// distance itself (and infinity for the background), so compare distances.
+    fn occludes(&self, x: usize, y: usize, inv_depth: f32) -> bool {
+        let surface = self.depth[y * self.width + x];
+        let distance = 1. / inv_depth;
+        let bias = distance * 0.002 + 0.0001;
+        surface < distance - bias
+    }
+
+    /// Clear the layer's pixels where 3D geometry sits in front of the anchor.
+    fn mask(&self, pixmap: &mut sk::Pixmap, origin_x: usize, origin_y: usize, inv_depth: f32) {
+        let width = pixmap.width() as usize;
+        let height = pixmap.height() as usize;
+        for y in 0..height {
+            for x in 0..width {
+                let (global_x, global_y) = (origin_x + x, origin_y + y);
+                let offset = (y * width + x) * 4;
+                if global_x < self.width
+                    && global_y < self.height
+                    && pixmap.data()[offset + 3] != 0
+                    && self.occludes(global_x, global_y, inv_depth)
+                {
+                    pixmap.data_mut()[offset..offset + 4].fill(0);
+                }
+            }
+        }
+    }
+}
 const MAX_MS: u32 = 10_000_000;
 const MAX_ASSET_BYTES: u64 = 256 << 20;
 const MAX_DECODED_BYTES: u64 = 256 << 20;
@@ -67,6 +139,9 @@ struct Node {
     parallax: f32,
     /// Ordered effect stack applied to this layer's pixels after it is drawn.
     effects: Vec<effects::Effect>,
+    /// glTF node this layer is anchored to, if any.
+    anchor: Option<AnchorSpec>,
+    depth_test: bool,
     draw: Draw,
 }
 
@@ -583,7 +658,7 @@ impl Project {
         let mut out = sk::Pixmap::new(self.info.width, self.info.height)
             .ok_or("cannot allocate motion canvas")?;
         out.fill(color(self.background));
-        self.draw_layers(index, &mut out)?;
+        self.draw_layers(index, &mut out, None)?;
         Ok(out
             .data()
             .chunks_exact(4)
@@ -596,6 +671,47 @@ impl Project {
     /// The scene background is ignored: only its layers are drawn, with
     /// source-over alpha, which is what a 2D overlay on a glTF frame needs.
     pub fn render_over(&self, index: usize, base_rgb: &mut [u8]) -> MotionResult<()> {
+        self.render_over_with_context(index, base_rgb, None)
+    }
+
+    /// Composite a frame using the animated glTF pose and its depth buffer, so
+    /// layers anchored to a node follow it and can be hidden by geometry.
+    pub fn render_over_anchored(
+        &self,
+        index: usize,
+        base_rgb: &mut [u8],
+        asset: &Asset,
+        pose: &GltfPose,
+        depth: &[f32],
+    ) -> MotionResult<()> {
+        let context = AnchorContext {
+            asset,
+            pose,
+            depth,
+            width: self.info.width as usize,
+            height: self.info.height as usize,
+        };
+        self.render_over_with_context(index, base_rgb, Some(&context))
+    }
+
+    /// Whether any layer in this scene needs a glTF pose and depth buffer.
+    pub fn has_anchors(&self) -> bool {
+        self.layers.iter().any(Node::has_anchor)
+    }
+
+    fn render_over_with_context(
+        &self,
+        index: usize,
+        base_rgb: &mut [u8],
+        ctx: Option<&AnchorContext<'_>>,
+    ) -> MotionResult<()> {
+        if self.has_anchors() && ctx.is_none() {
+            return Err("glTF-anchored motion layers require a glTF pose and depth buffer".into());
+        }
+        if ctx.is_some_and(|c| c.depth.len() != self.info.width as usize * self.info.height as usize)
+        {
+            return Err("glTF depth buffer must match the motion canvas dimensions".into());
+        }
         let expected = self.info.width as usize * self.info.height as usize * 3;
         valid(
             base_rgb.len() == expected,
@@ -604,7 +720,7 @@ impl Project {
         let mut overlay = sk::Pixmap::new(self.info.width, self.info.height)
             .ok_or("cannot allocate motion overlay")?;
         overlay.fill(sk::Color::from_rgba8(0, 0, 0, 0));
-        self.draw_layers(index, &mut overlay)?;
+        self.draw_layers(index, &mut overlay, ctx)?;
         for (src, dst) in overlay
             .data()
             .chunks_exact(4)
@@ -621,7 +737,12 @@ impl Project {
         Ok(())
     }
 
-    fn draw_layers(&self, index: usize, dst: &mut sk::Pixmap) -> MotionResult<()> {
+    fn draw_layers(
+        &self,
+        index: usize,
+        dst: &mut sk::Pixmap,
+        ctx: Option<&AnchorContext<'_>>,
+    ) -> MotionResult<()> {
         valid(
             index < self.info.frames,
             "motion frame is outside the scene",
@@ -630,11 +751,11 @@ impl Project {
         let cam = self.camera.as_ref();
         if let Some(s) = &self.samples {
             for node in s.frame(index)? {
-                node.render(t, dst, sk::Transform::identity(), 1., cam, false)?;
+                node.render(t, dst, sk::Transform::identity(), 1., cam, false, ctx)?;
             }
         }
         for node in &self.layers {
-            node.render(t, dst, sk::Transform::identity(), 1., cam, false)?;
+            node.render(t, dst, sk::Transform::identity(), 1., cam, false, ctx)?;
         }
         Ok(())
     }
@@ -673,6 +794,7 @@ impl Builder {
             keys_inherit: false,
             presets: Vec::new(),
             effects: Vec::new(),
+            anchor: None,
             camera: true,
             parallax: 1.,
             content,
@@ -1195,6 +1317,25 @@ impl Builder {
             }
         };
         let effects = self.compile_effects(layer.effects, layer.start_ms, end)?;
+        let anchor = layer.anchor;
+        if let Some(anchor) = &anchor {
+            valid(
+                !self.samples_only,
+                "sampled vector frames cannot use glTF anchors",
+            )?;
+            valid(
+                depth == 0,
+                "glTF anchors are limited to top-level motion layers",
+            )?;
+            valid(
+                !anchor.node.is_empty() && anchor.node.len() <= 256,
+                "glTF anchor node name must contain 1..=256 bytes",
+            )?;
+            valid(
+                bounded(&anchor.position),
+                "invalid glTF anchor local position",
+            )?;
+        }
         Ok(Node {
             start: layer.start_ms,
             end,
@@ -1203,6 +1344,8 @@ impl Builder {
             camera: layer.camera,
             parallax: layer.parallax,
             effects,
+            depth_test: anchor.as_ref().is_none_or(|a| a.depth_test),
+            anchor,
             draw,
         })
     }
@@ -1237,6 +1380,10 @@ impl Pose {
     }
 }
 impl Node {
+    fn has_anchor(&self) -> bool {
+        self.anchor.is_some()
+            || matches!(&self.draw, Draw::Group { layers, .. } if layers.iter().any(Node::has_anchor))
+    }
     fn sample(&self, t: f64) -> Pose {
         let i = self.keys.partition_point(|k| f64::from(k.at_ms) <= t);
         let (at, a) = if i == 0 {
@@ -1256,19 +1403,46 @@ impl Node {
         alpha: f32,
         cam: Option<&camera::CameraTrack>,
         cam_done: bool,
+        ctx: Option<&AnchorContext<'_>>,
     ) -> MotionResult<()> {
-        if self.effects.is_empty() {
-            return self.render_plain(t, dst, parent, alpha, cam, cam_done);
+        let mut anchor_offset = None;
+        let mut depth_test = None;
+        if let Some(anchor) = &self.anchor {
+            let ctx = ctx.ok_or("glTF-anchored motion layers require a glTF frame")?;
+            let Some((x, y, inv_depth)) = ctx.project(anchor)? else {
+                return Ok(());
+            };
+            anchor_offset = Some((x, y));
+            if self.depth_test {
+                depth_test = Some(inv_depth);
+            }
+        }
+        if self.effects.is_empty() && depth_test.is_none() {
+            return self.render_plain(t, dst, parent, alpha, cam, cam_done, ctx, anchor_offset);
         }
         // Effects run on the layer's own pixels, so draw it into its own canvas
         // first, crop to what it covers plus the effect padding, and composite
         // the result back where it belongs.
         let mut full = sk::Pixmap::new(dst.width(), dst.height())
             .ok_or("cannot allocate effect layer")?;
-        self.render_plain(t, &mut full, parent, alpha, cam, cam_done)?;
+        self.render_plain(t, &mut full, parent, alpha, cam, cam_done, ctx, anchor_offset)?;
         let Some((min_x, min_y, max_x, max_y)) = alpha_bounds(&full) else {
             return Ok(());
         };
+        if self.effects.is_empty() {
+            if let (Some(inv_depth), Some(ctx)) = (depth_test, ctx) {
+                ctx.mask(&mut full, 0, 0, inv_depth);
+            }
+            dst.draw_pixmap(
+                0,
+                0,
+                full.as_ref(),
+                &sk::PixmapPaint::default(),
+                sk::Transform::identity(),
+                None,
+            );
+            return Ok(());
+        }
         let padding = self.effects.iter().fold([0usize; 2], |sum, effect| {
             let p = effect.padding();
             [sum[0].saturating_add(p[0]), sum[1].saturating_add(p[1])]
@@ -1295,6 +1469,9 @@ impl Node {
         for effect in &self.effects {
             effect.apply(t, &mut effected)?;
         }
+        if let (Some(inv_depth), Some(ctx)) = (depth_test, ctx) {
+            ctx.mask(&mut effected, x0, y0, inv_depth);
+        }
         dst.draw_pixmap(
             x0 as i32,
             y0 as i32,
@@ -1314,11 +1491,17 @@ impl Node {
         alpha: f32,
         cam: Option<&camera::CameraTrack>,
         cam_done: bool,
+        ctx: Option<&AnchorContext<'_>>,
+        anchor_offset: Option<(f32, f32)>,
     ) -> MotionResult<()> {
         if !(f64::from(self.start)..f64::from(self.end)).contains(&t) {
             return Ok(());
         }
-        let pose = self.sample(t);
+        let mut pose = self.sample(t);
+        if let Some((x, y)) = anchor_offset {
+            pose.x += x;
+            pose.y += y;
+        }
         let alpha = alpha * pose.opacity;
         if alpha == 0. || pose.scale_x == 0. || pose.scale_y == 0. {
             return Ok(());
@@ -1351,6 +1534,7 @@ impl Node {
                             if *isolated { 1. } else { alpha },
                             cam,
                             cam_done,
+                            ctx,
                         )?;
                     }
                     let mut mask = None;
@@ -1416,7 +1600,7 @@ impl Node {
                     );
                 } else {
                     for layer in layers {
-                        layer.render(t, dst, tr, alpha, cam, cam_done)?;
+                        layer.render(t, dst, tr, alpha, cam, cam_done, ctx)?;
                     }
                 }
             }
@@ -1466,6 +1650,7 @@ impl Node {
                         alpha,
                         cam,
                         cam_done,
+                        ctx,
                     )?;
                 }
             }
@@ -1509,6 +1694,7 @@ impl Node {
                                 alpha * fade,
                                 cam,
                                 cam_done,
+                                ctx,
                             )?;
                         }
                     }

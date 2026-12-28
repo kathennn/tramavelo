@@ -779,7 +779,8 @@ pub fn run(a: &[String]) -> R<()> {
         pose.cameras.swap(0, cam);
         let pose_ms = ms(initial);
         let rt = Instant::now();
-        let depth_wanted = o.has("depth-out");
+        let depth_wanted =
+            o.has("depth-out") || motion_overlay.as_ref().is_some_and(|m| m.has_anchors());
         let (rgb, paths, depth) = if let Some(gpu) = &gpu {
             let (rgb, paths) = render::frame_with_gpu(
                 gpu,
@@ -856,9 +857,25 @@ pub fn run(a: &[String]) -> R<()> {
         let (mut rgb, paths, pose_ms, render_ms, depth) = render_pixels(t, initial)?;
         let motion_ms = if let Some(overlay) = &motion_overlay {
             let started = Instant::now();
-            overlay
-                .render_over(i, &mut rgb)
-                .map_err(|error| error.to_string())?;
+            if overlay.has_anchors() {
+                // Anchored layers need the same animated pose the frame was
+                // rendered with, plus its depth buffer.
+                let depth = depth
+                    .as_deref()
+                    .ok_or("anchored motion overlay needs a depth buffer")?;
+                let mut pose = asset.pose(clip, t).map_err(|e| e.to_string())?;
+                if cam >= pose.cameras.len() {
+                    return Err("selected camera missing in pose".into());
+                }
+                pose.cameras.swap(0, cam);
+                overlay
+                    .render_over_anchored(i, &mut rgb, &asset, &pose, depth)
+                    .map_err(|error| error.to_string())?;
+            } else {
+                overlay
+                    .render_over(i, &mut rgb)
+                    .map_err(|error| error.to_string())?;
+            }
             ms(started)
         } else {
             0.

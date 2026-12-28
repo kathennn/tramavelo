@@ -84,6 +84,9 @@ pub(super) struct Layer {
     pub presets: Vec<LayerPreset>,
     #[serde(default)]
     pub effects: Vec<EffectUse>,
+    /// Anchor this layer to a glTF node, in that node's local coordinates.
+    #[serde(default)]
+    pub anchor: Option<AnchorSpec>,
     /// Set to false for captions and HUD layers that must not follow the camera.
     #[serde(default = "yes")]
     pub camera: bool,
@@ -571,6 +574,21 @@ pub(super) enum EffectSpec {
         #[serde(default)]
         keys: Vec<EffectKey>,
     },
+}
+
+/// A point on a named glTF node that a motion layer follows.
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct AnchorSpec {
+    pub node: String,
+    pub position: [f32; 3],
+    /// Whether 3D geometry in front of the anchor hides the layer.
+    #[serde(default = "depth_test_default")]
+    pub depth_test: bool,
+}
+
+fn depth_test_default() -> bool {
+    true
 }
 
 #[derive(Clone, Deserialize)]

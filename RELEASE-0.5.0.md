@@ -26,9 +26,9 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 
 ## Delivery 3: 2D anchors on glTF nodes
 
-- [ ] layer `anchor` (node name + local position), projected through the camera
-- [ ] per-pixel depth test against our own depth buffer, `depth_test: false` to opt out
-- [ ] port `examples/motion/orbital-anchors.json` and reproduce the 96-frame demo
+- [x] layer `anchor` (node name + local position), projected through the camera
+- [x] per-pixel depth test against our own depth buffer, `depth_test: false` to opt out
+- [x] port `examples/motion/orbital-anchors.json` and reproduce the demo
 - [ ] document the limit: opaque and alpha-mask geometry only, BLEND not yet
 
 ## 3D and tooling issues

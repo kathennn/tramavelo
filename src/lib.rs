@@ -190,6 +190,33 @@ pub struct Asset {
     pub materials: Vec<Material>,
     pub images: Vec<Texels>,
 }
+impl Asset {
+    /// Resolve a uniquely named glTF node to its animated world transform.
+    pub fn node_world_transform(
+        &self,
+        pose: &Pose,
+        name: &str,
+    ) -> std::result::Result<Mat4, Error> {
+        if pose.transform.len() != self.nodes.len() {
+            return Err(err("pose does not belong to this glTF asset"));
+        }
+        if name.is_empty() {
+            return Err(err("glTF anchor node name must not be empty"));
+        }
+        let mut found = None;
+        for (index, node) in self.nodes.iter().enumerate() {
+            if node.name == name {
+                if found.is_some() {
+                    return Err(err(format!("glTF anchor node name '{name}' is ambiguous")));
+                }
+                found = Some(index);
+            }
+        }
+        let index = found.ok_or_else(|| err(format!("unknown glTF anchor node '{name}'")))?;
+        Ok(pose.transform[index])
+    }
+}
+
 pub struct Pose {
     pub transform: Vec<Mat4>,
     pub instances: Vec<Instance>,
