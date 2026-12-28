@@ -99,24 +99,24 @@ pub(super) fn keys(
             LayerMove::ObjectPunchIn | LayerMove::WinnerEmphasis => (base, base, Some(scale_up)),
         };
         if let Some(prev) = output.last().filter(|k| k.at_ms == first) {
-            valid(prev.transform==from,"adjacent layer presets must agree on their shared pose; leave a gap to allow a step")?;
+            valid(prev.transform==from.into(),"adjacent layer presets must agree on their shared pose; leave a gap to allow a step")?;
         } else {
             output.push(Key {
                 at_ms: first,
-                transform: from,
+                transform: from.into(),
                 ease: Ease::Hold,
             });
         }
         if let Some(pose) = pulse {
             output.push(Key {
                 at_ms: first + p.duration_ms / 2,
-                transform: pose,
+                transform: pose.into(),
                 ease: easing,
             });
         }
         output.push(Key {
             at_ms: last,
-            transform: to,
+            transform: to.into(),
             ease: easing,
         });
     }

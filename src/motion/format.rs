@@ -15,8 +15,54 @@ pub(super) struct Scene {
     pub background: Color,
     #[serde(default)]
     pub fonts: BTreeMap<String, String>,
+    #[serde(default)]
+    pub camera: Option<Camera>,
     pub layers: Vec<Layer>,
     pub sampled_vectors: Option<String>,
+}
+
+/// A keyframed 2D camera. Layers follow it unless they opt out with
+/// `"camera": false` or scale its effect with `"parallax"`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Camera {
+    #[serde(default)]
+    pub keys: Vec<CameraKey>,
+    pub shake: Option<Shake>,
+    /// Point the zoom and rotation happen around. Defaults to the canvas centre.
+    pub pivot: Option<[f32; 2]>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CameraKey {
+    pub at_ms: u32,
+    #[serde(default)]
+    pub x: f32,
+    #[serde(default)]
+    pub y: f32,
+    #[serde(default = "one")]
+    pub zoom: f32,
+    #[serde(default)]
+    pub rotate_deg: f32,
+    #[serde(default)]
+    pub ease: Ease,
+}
+
+/// Deterministic camera shake: seeded noise, optional decay after `at_ms`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Shake {
+    pub seed: u32,
+    #[serde(default = "shake_amplitude")]
+    pub amplitude: f32,
+    #[serde(default = "shake_frequency")]
+    pub frequency: f32,
+    #[serde(default)]
+    pub decay_ms: u32,
+    pub at_ms: Option<u32>,
+    #[serde(default)]
+    pub rotate_deg: f32,
 }
 
 #[derive(Deserialize)]
@@ -29,9 +75,31 @@ pub(super) struct Layer {
     pub transform: Pose,
     #[serde(default)]
     pub keys: Vec<Key>,
+    /// Keys that omit a field keep the previous value instead of resetting it.
+    #[serde(default)]
+    pub keys_inherit: bool,
     #[serde(default)]
     pub presets: Vec<LayerPreset>,
+    /// Set to false for captions and HUD layers that must not follow the camera.
+    #[serde(default = "yes")]
+    pub camera: bool,
+    /// How much of the camera move this layer follows. 1 follows it, 0 is fixed.
+    #[serde(default = "one")]
+    pub parallax: f32,
     pub content: Content,
+}
+
+fn yes() -> bool {
+    true
+}
+fn one() -> f32 {
+    1.
+}
+fn shake_amplitude() -> f32 {
+    18.
+}
+fn shake_frequency() -> f32 {
+    6.
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize, PartialEq)]
@@ -57,11 +125,66 @@ impl Default for Pose {
     }
 }
 
+/// A keyframe that only has to name the fields it animates.
+#[derive(Clone, Copy, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub(super) struct PartialPose {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub x: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub y: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale_x: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scale_y: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rotate_deg: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
+}
+impl From<Pose> for PartialPose {
+    fn from(p: Pose) -> Self {
+        Self {
+            x: Some(p.x),
+            y: Some(p.y),
+            scale_x: Some(p.scale_x),
+            scale_y: Some(p.scale_y),
+            rotate_deg: Some(p.rotate_deg),
+            opacity: Some(p.opacity),
+        }
+    }
+}
+impl PartialPose {
+    /// Absolute keys reset omitted fields, as they always have.
+    pub(super) fn absolute(self) -> Pose {
+        Pose {
+            x: self.x.unwrap_or(0.),
+            y: self.y.unwrap_or(0.),
+            scale_x: self.scale_x.unwrap_or(1.),
+            scale_y: self.scale_y.unwrap_or(1.),
+            rotate_deg: self.rotate_deg.unwrap_or(0.),
+            opacity: self.opacity.unwrap_or(1.),
+        }
+    }
+    /// Inheriting keys keep whatever the previous pose had.
+    pub(super) fn inherit(self, previous: Pose) -> Pose {
+        Pose {
+            x: self.x.unwrap_or(previous.x),
+            y: self.y.unwrap_or(previous.y),
+            scale_x: self.scale_x.unwrap_or(previous.scale_x),
+            scale_y: self.scale_y.unwrap_or(previous.scale_y),
+            rotate_deg: self.rotate_deg.unwrap_or(previous.rotate_deg),
+            opacity: self.opacity.unwrap_or(previous.opacity),
+        }
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Key {
     pub at_ms: u32,
-    pub transform: Pose,
+    #[serde(default)]
+    pub transform: PartialPose,
     #[serde(default)]
     pub ease: Ease,
 }
@@ -112,7 +235,32 @@ pub(super) enum Shape {
     },
     Path {
         ops: Vec<Op>,
+        /// Draw only part of the path, by arc-length fraction. Keyframable.
+        trim: Option<Trim>,
     },
+}
+
+/// A trim range: `from`/`to` are fractions of the path length, 0..=1.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum Trim {
+    Fixed(TrimRange),
+    Keys(Vec<TrimKey>),
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TrimRange {
+    pub from: f32,
+    pub to: f32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TrimKey {
+    pub at_ms: u32,
+    pub from: f32,
+    pub to: f32,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +279,23 @@ pub(super) struct Stroke {
     pub color: Color,
     pub width: f32,
     pub dash: Option<Vec<f32>>,
+    /// Starting offset into the dash pattern. A number, or `{at_ms, value}` keys
+    /// to march the dashes.
+    pub dash_offset: Option<DashOffset>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum DashOffset {
+    Fixed(f32),
+    Keys(Vec<DashKey>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct DashKey {
+    pub at_ms: u32,
+    pub value: f32,
 }
 
 #[derive(Deserialize)]
@@ -154,6 +319,28 @@ pub(super) enum Content {
         text: String,
         style: TextStyle,
     },
+    /// A number that animates from `from` to `to`, formatted for a locale.
+    Counter {
+        style: TextStyle,
+        #[serde(default)]
+        from: f64,
+        to: f64,
+        #[serde(default)]
+        from_ms: u32,
+        to_ms: u32,
+        #[serde(default)]
+        decimals: u8,
+        #[serde(default)]
+        group: Grouping,
+        #[serde(default)]
+        prefix: String,
+        #[serde(default)]
+        suffix: String,
+        /// Optional wrapper around the value, for example `"{{value}} juguetes"`.
+        template: Option<String>,
+        #[serde(default)]
+        ease: Ease,
+    },
     Captions(CaptionSpec),
     Progress {
         width: f32,
@@ -166,6 +353,19 @@ pub(super) enum Content {
         to_ms: u32,
     },
 }
+
+/// Thousands separator and decimal mark for counters.
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Grouping {
+    #[default]
+    None,
+    /// Spanish: `28.800,5`
+    Es,
+    /// English: `28,800.5`
+    En,
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TextStyle {
@@ -177,6 +377,29 @@ pub(super) struct TextStyle {
     pub align: Align,
     pub max_width: Option<f32>,
     pub line_height: Option<f32>,
+    /// Outline drawn behind the fill: `{color, width}` in pixels at the authored size.
+    pub stroke: Option<Outline>,
+    /// Soft shadow drawn behind the glyph: `{color, dx, dy, blur}`.
+    pub shadow: Option<Shadow>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Outline {
+    pub color: Color,
+    pub width: f32,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Shadow {
+    pub color: Color,
+    #[serde(default)]
+    pub dx: f32,
+    #[serde(default)]
+    pub dy: f32,
+    #[serde(default)]
+    pub blur: f32,
 }
 
 fn default_font() -> String {

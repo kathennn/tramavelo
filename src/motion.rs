@@ -1,6 +1,8 @@
 //! Experimental deterministic 2D motion graphics for local assets.
+mod camera;
 mod captions;
 mod format;
+mod geom;
 mod preset;
 pub use preset::expand as expand_presets;
 mod text;
@@ -10,7 +12,7 @@ pub use captions::{
 };
 use format::*;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashMap},
     fs,
     io::{Cursor, Read},
     path::{Component, Path, PathBuf},
@@ -32,11 +34,20 @@ pub struct Info {
     pub frames: usize,
     pub layers: usize,
     pub sampled_vectors: bool,
+    /// True when the scene has a keyframed camera.
+    pub camera: bool,
+    /// Animated counters in the scene.
+    pub counters: usize,
+    /// Text and caption layers drawn with an outline or a shadow.
+    pub outlined_text: usize,
+    /// Paths drawn with trim or animated dashes.
+    pub animated_paths: usize,
 }
 
 pub struct Project {
     info: Info,
     background: Color,
+    camera: Option<camera::CameraTrack>,
     layers: Vec<Node>,
     samples: Option<Samples>,
 }
@@ -45,8 +56,18 @@ struct Node {
     start: u32,
     end: u32,
     pose: Pose,
-    keys: Vec<Key>,
+    keys: Vec<PoseKey>,
+    /// Whether the scene camera moves this layer, and by how much.
+    camera: bool,
+    parallax: f32,
     draw: Draw,
+}
+
+#[derive(Clone, Copy)]
+struct PoseKey {
+    at_ms: u32,
+    pose: Pose,
+    ease: Ease,
 }
 
 enum Draw {
@@ -55,13 +76,10 @@ enum Draw {
         clip: Option<sk::Path>,
         isolated: bool,
     },
-    Shape(
-        sk::Path,
-        Option<sk::Paint<'static>>,
-        Option<(sk::Paint<'static>, sk::Stroke)>,
-    ),
+    Shape(ShapeDraw),
     Image(Arc<sk::Pixmap>),
     Text(text::Layout),
+    Counter(CounterDraw),
     Captions(text::Captions),
     Progress {
         width: f32,
@@ -72,6 +90,81 @@ enum Draw {
         from: u32,
         to: u32,
     },
+}
+
+struct ShapeDraw {
+    path: sk::Path,
+    /// Flattened arc-length geometry, built only when the path is trimmed.
+    flat: Option<Arc<geom::FlatPath>>,
+    trim: Option<TrimTrack>,
+    fill: Option<sk::Paint<'static>>,
+    stroke: Option<StrokeDraw>,
+}
+
+struct StrokeDraw {
+    paint: sk::Paint<'static>,
+    width: f32,
+    dash: Option<Vec<f32>>,
+    offset: Option<DashTrack>,
+}
+
+struct TrimTrack {
+    keys: Vec<(u32, TrimRange, Ease)>,
+}
+
+impl TrimTrack {
+    fn at(&self, t: f64) -> (f32, f32) {
+        let i = self.keys.partition_point(|k| f64::from(k.0) <= t);
+        if i == 0 {
+            return (self.keys[0].1.from, self.keys[0].1.to);
+        }
+        let (at, a, _) = self.keys[i - 1];
+        let Some(&(next, b, ease)) = self.keys.get(i) else {
+            return (a.from, a.to);
+        };
+        let f = ease.sample(fraction(t, at, next));
+        (
+            a.from + (b.from - a.from) * f,
+            a.to + (b.to - a.to) * f,
+        )
+    }
+}
+
+struct DashTrack {
+    keys: Vec<(u32, f32, Ease)>,
+}
+
+impl DashTrack {
+    fn at(&self, t: f64) -> f32 {
+        let i = self.keys.partition_point(|k| f64::from(k.0) <= t);
+        if i == 0 {
+            return self.keys[0].1;
+        }
+        let (at, a, _) = self.keys[i - 1];
+        let Some(&(next, b, ease)) = self.keys.get(i) else {
+            return a;
+        };
+        a + (b - a) * ease.sample(fraction(t, at, next))
+    }
+}
+
+struct CounterSpec {
+    from: f64,
+    to: f64,
+    from_ms: u32,
+    to_ms: u32,
+    decimals: u8,
+    group: Grouping,
+    prefix: String,
+    suffix: String,
+    template: Option<String>,
+    ease: Ease,
+}
+
+struct CounterDraw {
+    spec: CounterSpec,
+    layouts: HashMap<String, Arc<text::Layout>>,
+    fallback: Arc<text::Layout>,
 }
 
 struct Samples {
@@ -114,6 +207,11 @@ struct Builder {
     samples_only: bool,
     project_end_ms: u32,
     canvas: Option<[u32; 2]>,
+    fps: u32,
+    frames: usize,
+    counters: usize,
+    outlined_text: usize,
+    animated_paths: usize,
 }
 
 fn valid(ok: bool, msg: &str) -> MotionResult<()> {
@@ -219,6 +317,8 @@ impl Project {
         )?;
         let mut build = Builder::new(root, false);
         build.canvas = Some([scene.width, scene.height]);
+        build.fps = scene.fps;
+        build.frames = scene.frames;
         build.project_end_ms = (scene.frames as u64 * 1000).div_ceil(u64::from(scene.fps)) as u32;
         build.fonts(&scene.fonts)?;
         let layers = build.layers(scene.layers, 0)?;
@@ -229,6 +329,15 @@ impl Project {
                 Samples::new(build.read(&path, MAX_ASSET_BYTES)?, scene.frames)
             })
             .transpose()?;
+        let camera = scene
+            .camera
+            .map(|c| {
+                build.camera(
+                    c,
+                    [scene.width as f32 * 0.5, scene.height as f32 * 0.5],
+                )
+            })
+            .transpose()?;
         Ok(Self {
             info: Info {
                 width: scene.width,
@@ -237,8 +346,13 @@ impl Project {
                 frames: scene.frames,
                 layers: build.nodes,
                 sampled_vectors: samples.is_some(),
+                camera: camera.is_some(),
+                counters: build.counters,
+                outlined_text: build.outlined_text,
+                animated_paths: build.animated_paths,
             },
             background: scene.background,
+            camera,
             layers,
             samples,
         })
@@ -268,13 +382,14 @@ impl Project {
         let mut out = sk::Pixmap::new(self.info.width, self.info.height)
             .ok_or("cannot allocate motion canvas")?;
         out.fill(color(self.background));
+        let cam = self.camera.as_ref();
         if let Some(s) = &self.samples {
             for node in s.frame(index)? {
-                node.render(t, &mut out, sk::Transform::identity(), 1.)?;
+                node.render(t, &mut out, sk::Transform::identity(), 1., cam, false)?;
             }
         }
         for node in &self.layers {
-            node.render(t, &mut out, sk::Transform::identity(), 1.)?;
+            node.render(t, &mut out, sk::Transform::identity(), 1., cam, false)?;
         }
         Ok(out
             .data()
@@ -296,7 +411,15 @@ impl Builder {
             samples_only,
             project_end_ms: MAX_MS,
             canvas: None,
+            fps: 30,
+            frames: 1,
+            counters: 0,
+            outlined_text: 0,
+            animated_paths: 0,
         }
+    }
+    fn camera(&mut self, camera: Camera, centre: [f32; 2]) -> MotionResult<camera::CameraTrack> {
+        camera::build(camera, centre)
     }
     fn fonts(&mut self, fonts: &BTreeMap<String, String>) -> MotionResult<()> {
         valid(
@@ -332,7 +455,14 @@ impl Builder {
             )
         } else {
             self.text
-                .captions(&spec.style, spec.active, spec.highlight, spec.pad, cues)
+                .captions(
+                    &spec.style,
+                    spec.active,
+                    spec.highlight,
+                    spec.pad,
+                    spec.active_scale,
+                    cues,
+                )
         }
     }
 
@@ -434,14 +564,33 @@ impl Builder {
             )?;
         }
         valid(layer.keys.len() <= 4096, "too many transform keys")?;
+        valid(
+            layer.parallax.is_finite() && (0. ..=4.).contains(&layer.parallax),
+            "layer parallax must be between 0 and 4",
+        )?;
         let mut prev = None;
         for k in &layer.keys {
-            k.transform.validate()?;
+            validate_partial(&k.transform)?;
             valid(
                 k.at_ms >= layer.start_ms && k.at_ms <= end && prev.is_none_or(|p| p < k.at_ms),
                 "transform keys must be unique, sorted, and inside their layer interval",
             )?;
             prev = Some(k.at_ms);
+        }
+        let mut keys = Vec::with_capacity(layer.keys.len());
+        let mut cursor = layer.transform;
+        for k in &layer.keys {
+            cursor = if layer.keys_inherit {
+                k.transform.inherit(cursor)
+            } else {
+                k.transform.absolute()
+            };
+            cursor.validate()?;
+            keys.push(PoseKey {
+                at_ms: k.at_ms,
+                pose: cursor,
+                ease: k.ease,
+            });
         }
         if self.samples_only {
             valid(
@@ -485,43 +634,106 @@ impl Builder {
                     fill.is_some() || stroke.is_some(),
                     "shape needs fill or stroke",
                 )?;
+                let (shape, trim) = match shape {
+                    Shape::Path { ops, trim } => (Shape::Path { ops, trim: None }, trim),
+                    other => (other, None),
+                };
+                let path = shape_path(shape)?;
                 let fill = fill.map(make_fill).transpose()?;
-                let stroke = stroke
-                    .map(|s| {
-                        valid(bounded(&[s.width]) && s.width > 0., "invalid stroke width")?;
-                        let dash = s
-                            .dash
-                            .map(|dash| {
-                                valid(
-                                    dash.len() <= 32
-                                        && bounded(&dash)
-                                        && dash.iter().all(|d| *d > 0.),
-                                    "invalid stroke dash lengths",
-                                )?;
-                                sk::StrokeDash::new(dash, 0.).ok_or_else(|| {
-                                    Box::<dyn std::error::Error + Send + Sync>::from(
-                                        "invalid stroke dash pattern",
-                                    )
-                                })
-                            })
-                            .transpose()?;
-                        Ok::<_, Box<dyn std::error::Error + Send + Sync>>((
-                            solid(s.color),
-                            sk::Stroke {
-                                width: s.width,
-                                line_cap: sk::LineCap::Round,
-                                line_join: sk::LineJoin::Round,
-                                dash,
-                                ..Default::default()
-                            },
-                        ))
-                    })
-                    .transpose()?;
-                Draw::Shape(shape_path(shape)?, fill, stroke)
+                let stroke = stroke.map(compile_stroke).transpose()?;
+                let (flat, trim) = match trim {
+                    None => (None, None),
+                    Some(t) => {
+                        self.animated_paths += 1;
+                        (
+                            Some(Arc::new(geom::flatten(&path)?)),
+                            Some(compile_trim(t)?),
+                        )
+                    }
+                };
+                if stroke.as_ref().is_some_and(|s| s.offset.is_some()) {
+                    self.animated_paths += 1;
+                }
+                Draw::Shape(ShapeDraw {
+                    path,
+                    flat,
+                    trim,
+                    fill,
+                    stroke,
+                })
             }
             Content::Image { file } => Draw::Image(self.image(&file)?),
-            Content::Text { text, style } => Draw::Text(self.text.label(&style, &text)?),
+            Content::Text { text, style } => {
+                if style.stroke.is_some() || style.shadow.is_some() {
+                    self.outlined_text += 1;
+                }
+                Draw::Text(self.text.label(&style, &text)?)
+            }
+            Content::Counter {
+                style,
+                from,
+                to,
+                from_ms,
+                to_ms,
+                decimals,
+                group,
+                prefix,
+                suffix,
+                template,
+                ease,
+            } => {
+                valid(
+                    from_ms < to_ms && valid_time(to_ms),
+                    "invalid counter time range",
+                )?;
+                valid(
+                    decimals <= 6 && from.is_finite() && to.is_finite(),
+                    "counter needs 0..=6 decimals and finite values",
+                )?;
+                valid(
+                    prefix.len() <= 64 && suffix.len() <= 64,
+                    "counter prefix and suffix are limited to 64 bytes",
+                )?;
+                let spec = CounterSpec {
+                    from,
+                    to,
+                    from_ms,
+                    to_ms,
+                    decimals,
+                    group,
+                    prefix,
+                    suffix,
+                    template,
+                    ease,
+                };
+                if style.stroke.is_some() || style.shadow.is_some() {
+                    self.outlined_text += 1;
+                }
+                self.counters += 1;
+                let mut layouts = HashMap::new();
+                let fallback = Arc::new(self.text.label(&style, &spec.format(spec.value(0.)))?);
+                for frame in 0..self.frames {
+                    let t = frame as f64 * 1000. / f64::from(self.fps);
+                    let text = spec.format(spec.value(t));
+                    if !layouts.contains_key(&text) {
+                        valid(
+                            layouts.len() < 8192,
+                            "a counter shows more than 8192 distinct values",
+                        )?;
+                        let layout = Arc::new(self.text.label(&style, &text)?);
+                        layouts.insert(text, layout);
+                    }
+                }
+                Draw::Counter(CounterDraw {
+                    spec,
+                    layouts,
+                    fallback,
+                })
+            }
             Content::Captions(spec) => {
+                if spec.style.stroke.is_some() || spec.style.shadow.is_some() {
+                    self.outlined_text += 1;
+                }
                 valid(spec.portrait.is_none()||(depth==0&&layer.transform==Pose::default()&&layer.keys.is_empty()),"portrait captions require a top-level layer without a transform or transform keys")?;
                 Draw::Captions(self.captions(&spec)?)
             }
@@ -554,7 +766,9 @@ impl Builder {
             start: layer.start_ms,
             end,
             pose: layer.transform,
-            keys: layer.keys,
+            keys,
+            camera: layer.camera,
+            parallax: layer.parallax,
             draw,
         })
     }
@@ -594,10 +808,10 @@ impl Node {
         let (at, a) = if i == 0 {
             (self.start, self.pose)
         } else {
-            (self.keys[i - 1].at_ms, self.keys[i - 1].transform)
+            (self.keys[i - 1].at_ms, self.keys[i - 1].pose)
         };
         self.keys.get(i).map_or(a, |b| {
-            a.mix(b.transform, b.ease.sample(fraction(t, at, b.at_ms)))
+            a.mix(b.pose, b.ease.sample(fraction(t, at, b.at_ms)))
         })
     }
     fn render(
@@ -606,6 +820,8 @@ impl Node {
         dst: &mut sk::Pixmap,
         parent: sk::Transform,
         alpha: f32,
+        cam: Option<&camera::CameraTrack>,
+        cam_done: bool,
     ) -> MotionResult<()> {
         if !(f64::from(self.start)..f64::from(self.end)).contains(&t) {
             return Ok(());
@@ -615,7 +831,12 @@ impl Node {
         if alpha == 0. || pose.scale_x == 0. || pose.scale_y == 0. {
             return Ok(());
         }
-        let tr = parent.pre_concat(pose.matrix());
+        let mut tr = parent;
+        if let Some(cam) = cam.filter(|_| self.camera && !cam_done) {
+            tr = tr.pre_concat(cam.transform(t, self.parallax));
+        }
+        let cam_done = cam_done || (cam.is_some() && self.camera);
+        let tr = tr.pre_concat(pose.matrix());
         valid(
             bounded(&[tr.sx, tr.sy, tr.kx, tr.ky, tr.tx, tr.ty]),
             "composed motion transform exceeds coordinate limits",
@@ -630,7 +851,14 @@ impl Node {
                     let mut off = sk::Pixmap::new(dst.width(), dst.height())
                         .ok_or("cannot allocate motion group")?;
                     for layer in layers {
-                        layer.render(t, &mut off, tr, if *isolated { 1. } else { alpha })?;
+                        layer.render(
+                            t,
+                            &mut off,
+                            tr,
+                            if *isolated { 1. } else { alpha },
+                            cam,
+                            cam_done,
+                        )?;
                     }
                     let mut mask = None;
                     if let Some(p) = clip {
@@ -653,22 +881,47 @@ impl Node {
                     );
                 } else {
                     for layer in layers {
-                        layer.render(t, dst, tr, alpha)?;
+                        layer.render(t, dst, tr, alpha, cam, cam_done)?;
                     }
                 }
             }
-            Draw::Shape(p, fill, stroke) => {
-                if let Some(fill) = fill {
+            Draw::Shape(s) => {
+                let trimmed = match (&s.trim, &s.flat) {
+                    (Some(track), Some(flat)) => {
+                        let (from, to) = track.at(t);
+                        Some(geom::trim(flat, from, to))
+                    }
+                    _ => None,
+                };
+                let path = trimmed.as_ref().unwrap_or(&s.path);
+                if let Some(fill) = &s.fill {
                     let paint = with_alpha(fill, alpha);
-                    dst.fill_path(p, &paint, sk::FillRule::Winding, tr, None);
+                    dst.fill_path(path, &paint, sk::FillRule::Winding, tr, None);
                 }
-                if let Some((paint, s)) = stroke {
-                    let paint = with_alpha(paint, alpha);
-                    dst.stroke_path(p, &paint, s, tr, None);
+                if let Some(stroke) = &s.stroke {
+                    let offset = stroke.offset.as_ref().map_or(0., |o| o.at(t));
+                    let dash = stroke
+                        .dash
+                        .as_ref()
+                        .and_then(|dash| sk::StrokeDash::new(dash.clone(), offset));
+                    let paint = with_alpha(&stroke.paint, alpha);
+                    let s = sk::Stroke {
+                        width: stroke.width,
+                        line_cap: sk::LineCap::Round,
+                        line_join: sk::LineJoin::Round,
+                        dash,
+                        ..Default::default()
+                    };
+                    dst.stroke_path(path, &paint, &s, tr, None);
                 }
             }
             Draw::Image(image) => draw_pixmap(dst, image, tr, alpha),
             Draw::Text(text) => text.draw(dst, tr, alpha, None),
+            Draw::Counter(counter) => {
+                let value = counter.spec.format(counter.spec.value(t));
+                let layout = counter.layouts.get(&value).unwrap_or(&counter.fallback);
+                layout.draw(dst, tr, alpha, None);
+            }
             Draw::Captions(captions) => captions.draw(t, dst, tr, alpha),
             Draw::Progress {
                 width,
@@ -806,7 +1059,7 @@ fn shape_path(shape: Shape) -> MotionResult<sk::Path> {
             rect_check(x, y, w, h, 0.)?;
             sk::Rect::from_xywh(x, y, w, h).and_then(sk::PathBuilder::from_oval)
         }
-        Shape::Path { ops } => {
+        Shape::Path { ops, .. } => {
             valid(
                 (2..=8192).contains(&ops.len()),
                 "vector path needs 2..8192 operations",
@@ -846,4 +1099,201 @@ fn shape_path(shape: Shape) -> MotionResult<sk::Path> {
         }
     };
     path.ok_or_else(|| "degenerate vector path".into())
+}
+
+fn validate_partial(p: &PartialPose) -> MotionResult<()> {
+    let pose = p.absolute();
+    valid(
+        [p.x, p.y, p.rotate_deg, p.scale_x, p.scale_y, p.opacity]
+            .into_iter()
+            .flatten()
+            .all(f32::is_finite),
+        "invalid keyframe value",
+    )?;
+    pose.validate()
+}
+
+fn compile_stroke(s: Stroke) -> MotionResult<StrokeDraw> {
+    valid(bounded(&[s.width]) && s.width > 0., "invalid stroke width")?;
+    let dash = s
+        .dash
+        .map(|dash| {
+            valid(
+                dash.len() <= 32 && bounded(&dash) && dash.iter().all(|d| *d > 0.),
+                "invalid stroke dash lengths",
+            )?;
+            Ok::<_, Box<dyn std::error::Error + Send + Sync>>(dash)
+        })
+        .transpose()?;
+    let offset = s
+        .dash_offset
+        .map(|offset| match offset {
+            DashOffset::Fixed(value) => {
+                valid(bounded(&[value]), "invalid dash offset")?;
+                Ok::<_, Box<dyn std::error::Error + Send + Sync>>(DashTrack {
+                    keys: vec![(0, value, Ease::Linear)],
+                })
+            }
+            DashOffset::Keys(keys) => {
+                valid(
+                    (1..=512).contains(&keys.len()),
+                    "dash_offset needs 1..=512 keys",
+                )?;
+                let mut out = Vec::with_capacity(keys.len());
+                let mut previous = None;
+                for k in keys {
+                    valid(
+                        bounded(&[k.value]) && previous.is_none_or(|p| p < k.at_ms),
+                        "dash_offset keys must be sorted, unique and finite",
+                    )?;
+                    previous = Some(k.at_ms);
+                    out.push((k.at_ms, k.value, Ease::Linear));
+                }
+                Ok(DashTrack { keys: out })
+            }
+        })
+        .transpose()?;
+    valid(
+        dash.is_some() || offset.is_none(),
+        "dash_offset needs a dash pattern on the same stroke",
+    )?;
+    Ok(StrokeDraw {
+        paint: solid(s.color),
+        width: s.width,
+        dash,
+        offset,
+    })
+}
+
+fn compile_trim(t: Trim) -> MotionResult<TrimTrack> {
+    let keys = match t {
+        Trim::Fixed(r) => vec![(0, r, Ease::Linear)],
+        Trim::Keys(keys) => {
+            valid(
+                (1..=512).contains(&keys.len()),
+                "trim needs 1..=512 keys",
+            )?;
+            let mut out = Vec::with_capacity(keys.len());
+            let mut previous = None;
+            for k in keys {
+                valid(
+                    previous.is_none_or(|p| p < k.at_ms),
+                    "trim keys must be sorted and unique",
+                )?;
+                previous = Some(k.at_ms);
+                out.push((
+                    k.at_ms,
+                    TrimRange {
+                        from: k.from,
+                        to: k.to,
+                    },
+                    Ease::Linear,
+                ));
+            }
+            out
+        }
+    };
+    for (_, range, _) in &keys {
+        geom::check_range(range.from, range.to)?;
+    }
+    Ok(TrimTrack { keys })
+}
+
+impl CounterSpec {
+    fn value(&self, t: f64) -> f64 {
+        let span = f64::from(self.to_ms - self.from_ms);
+        let raw = ((t - f64::from(self.from_ms)) / span).clamp(0., 1.) as f32;
+        let eased = f64::from(self.ease.sample(raw));
+        self.from + (self.to - self.from) * eased
+    }
+
+    fn format(&self, value: f64) -> String {
+        let value = if value.is_finite() { value } else { 0. };
+        let decimals = self.decimals as usize;
+        let negative = value < 0.;
+        let magnitude = value.abs();
+        let factor = 10f64.powi(decimals as i32);
+        let scaled = (magnitude * factor).round() / factor;
+        let whole = scaled.trunc();
+        let mut fraction = format!("{:.*}", decimals, scaled - whole);
+        if let Some(dot) = fraction.find('.') {
+            fraction = fraction.split_off(dot + 1);
+        }
+        let digits = format!("{whole:.0}");
+        let (thousands, decimal) = match self.group {
+            Grouping::None => ("", "."),
+            Grouping::Es => (".", ","),
+            Grouping::En => (",", "."),
+        };
+        let mut grouped = String::new();
+        for (i, c) in digits.chars().enumerate() {
+            if i > 0 && (digits.len() - i) % 3 == 0 && !thousands.is_empty() {
+                grouped.push_str(thousands);
+            }
+            grouped.push(c);
+        }
+        let mut number = String::new();
+        if negative {
+            number.push('-');
+        }
+        number.push_str(&grouped);
+        if decimals > 0 {
+            number.push_str(decimal);
+            number.push_str(&fraction);
+        }
+        match &self.template {
+            Some(template) => template.replace("{{value}}", &number),
+            None => format!("{}{}{}", self.prefix, number, self.suffix),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn spec(from: f64, to: f64, decimals: u8, group: Grouping) -> CounterSpec {
+        CounterSpec {
+            from,
+            to,
+            from_ms: 0,
+            to_ms: 1000,
+            decimals,
+            group,
+            prefix: String::new(),
+            suffix: String::new(),
+            template: None,
+            ease: Ease::Linear,
+        }
+    }
+
+    #[test]
+    fn counters_format_spanish_and_english_numbers() {
+        let es = spec(0., 28800., 0, Grouping::Es);
+        assert_eq!(es.format(28800.), "28.800");
+        assert_eq!(es.format(0.), "0");
+        assert_eq!(es.format(-1500.), "-1.500");
+        let en = spec(0., 1234567., 0, Grouping::En);
+        assert_eq!(en.format(1234567.), "1,234,567");
+        let decimals = spec(0., 1., 2, Grouping::Es);
+        assert_eq!(decimals.format(0.5), "0,50");
+        let plain = spec(0., 1., 1, Grouping::None);
+        assert_eq!(plain.format(0.25), "0.3");
+        let mut decorated = spec(0., 10., 0, Grouping::Es);
+        decorated.prefix = "x".into();
+        decorated.suffix = " juguetes".into();
+        assert_eq!(decorated.format(9.), "x9 juguetes");
+        decorated.template = Some("{{value}} juguetes".into());
+        assert_eq!(decorated.format(9.), "9 juguetes");
+    }
+
+    #[test]
+    fn counter_value_respects_time_and_easing() {
+        let mut s = spec(0., 100., 0, Grouping::None);
+        assert_eq!(s.value(0.), 0.);
+        assert_eq!(s.value(500.), 50.);
+        assert_eq!(s.value(9999.), 100.);
+        s.ease = Ease::In;
+        assert!(s.value(500.) < 50.);
+    }
 }

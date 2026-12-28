@@ -25,6 +25,9 @@ pub struct CaptionSpec {
     pub(super) highlight: Color,
     #[serde(default = "padding")]
     pub(super) pad: f32,
+    /// Scale applied to the active word, without reflowing its neighbours.
+    #[serde(default = "one")]
+    pub(super) active_scale: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) portrait: Option<text::portrait::Spec>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -40,6 +43,9 @@ fn highlight() -> Color {
 }
 fn padding() -> f32 {
     4.
+}
+fn one() -> f32 {
+    1.
 }
 
 #[derive(Deserialize, Serialize)]

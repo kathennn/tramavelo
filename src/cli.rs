@@ -30,6 +30,7 @@ type WorkerResult<T> = std::result::Result<T, String>;
 const HELP: &str = "Tramavelo, a CPU renderer for GLB scenes and 2D motion graphics
 
 Commands:
+  about (Instagram, CLI and libraries)
   inspect SCENE.glb [--format json]
   render-devices [--format json] (probe the optional Vulkan render device)
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
@@ -103,6 +104,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "--help"
                 | "-h"
                 | "--version"
+                | "about"
                 | "help"
         ) || (x == "render" && !a.get(4).is_some_and(|x| x.parse::<usize>().is_ok()))
     })
@@ -200,6 +202,17 @@ pub fn run(a: &[String]) -> R<()> {
     }
     if cmd == "--version" {
         println!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if cmd == "about" {
+        for line in tramavelo::presets::BANNER {
+            println!("{line}");
+        }
+        println!(
+            "{} {} - CPU renderer for GLB scenes and 2D motion graphics",
+            env!("CARGO_PKG_NAME"),
+            env!("CARGO_PKG_VERSION")
+        );
         return Ok(());
     }
     if cmd == "mcp" {
