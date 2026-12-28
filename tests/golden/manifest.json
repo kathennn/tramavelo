@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "reference_revision": "1ec0eb4584f216c65342794b6e52fff14c8ed288",
-  "reference_build": "Portable cargo +stable build --release --locked, rustc 1.101.0, Linux x86_64",
+  "reference_revision": "df024465e9831024c4d132026a21a4f0f19ca155",
+  "reference_build": "Portable cargo build --release --locked, rustc 1.89.0, Linux x86_64; the 0.5.0 shadow maps (1024, smooth-normal bias) replace the 1ec0eb4 oracle for shadow-cast",
   "command": "tramavelo render {scene} {common_args} {case_args} --backend {backend} --output {png}",
   "comparison": "Exact decoded 8-bit RGB; no platform or backend exceptions",
   "color": "Built-in neutral film curve and sRGB output, exposure 1. No external LUT.",
