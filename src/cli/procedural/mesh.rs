@@ -7,25 +7,64 @@ pub(super) enum Shape {
     Sphere(u16),
     Cylinder(u16),
     Cone(u16),
+    Lathe(u16),
+}
+impl Shape {
+    /// Geometry cache key: identical primitives share one mesh.
+    pub(super) fn key(&self) -> String {
+        match self {
+            Shape::Box => "box".into(),
+            Shape::Sphere(n) => format!("sphere:{n}"),
+            Shape::Cylinder(n) => format!("cylinder:{n}"),
+            Shape::Cone(n) => format!("cone:{n}"),
+            Shape::Lathe(i) => format!("lathe:{i}"),
+        }
+    }
+}
+/// A revolution profile. `Shape::Lathe` carries an index into the scene's
+/// profile table so the shape stays copyable and cacheable.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Lathe {
+    /// Radius and height samples, ordered by increasing height.
+    pub profile: Vec<[f32; 2]>,
+    pub segments: u16,
+    pub cap_start: bool,
+    pub cap_end: bool,
+    pub crease_deg: f32,
 }
 #[derive(Default)]
 pub(super) struct Mesh {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub has_uv: bool,
     pub indices: Vec<u32>,
 }
 impl Mesh {
     fn vertex(&mut self, p: Vec3, n: Vec3) -> u32 {
+        self.push(p, n, [0., 0.])
+    }
+    fn vertex_uv(&mut self, p: Vec3, n: Vec3, uv: [f32; 2]) -> u32 {
+        self.has_uv = true;
+        self.push(p, n, uv)
+    }
+    fn push(&mut self, p: Vec3, n: Vec3, uv: [f32; 2]) -> u32 {
         let i = self.positions.len() as u32;
         self.positions.push(p.to_array());
         self.normals.push(n.to_array());
+        self.uvs.push(uv);
         i
     }
     fn triangle(&mut self, a: u32, b: u32, c: u32) {
+        if a == b || b == c || a == c {
+            return;
+        }
         let p = |i| Vec3::from_array(self.positions[i as usize]);
         let n = |i| Vec3::from_array(self.normals[i as usize]);
         let orientation = (p(b) - p(a)).cross(p(c) - p(a)).dot(n(a) + n(b) + n(c));
-        debug_assert!(orientation.abs() > 1e-10);
+        if orientation.abs() <= 1e-12 {
+            return;
+        }
         self.indices.extend(if orientation >= 0. {
             [a, b, c]
         } else {
@@ -33,7 +72,7 @@ impl Mesh {
         });
     }
 }
-pub(super) fn build(shape: Shape) -> Mesh {
+pub(super) fn build(shape: Shape, lathes: &[Lathe]) -> Mesh {
     let mut m = Mesh::default();
     match shape {
         Shape::Box => {
@@ -108,10 +147,98 @@ pub(super) fn build(shape: Shape) -> Mesh {
                 }
             }
         }
+        Shape::Lathe(index) => lathe(&mut m, &lathes[index as usize]),
     }
     m
 }
 fn ring(k: u16, n: u16) -> Vec3 {
     let (z, x) = (TAU * f32::from(k) / f32::from(n)).sin_cos();
     Vec3::new(x, 0., z)
+}
+/// Revolves a profile around the Y axis. Each band between two samples carries
+/// its own two rings, so a crease in the profile becomes a hard edge while a
+/// smooth curve keeps averaged normals. `u` runs around the revolution and the
+/// seam is duplicated at 0 and 1; `v` follows the profile's arc length.
+fn lathe(m: &mut Mesh, l: &Lathe) {
+    let n = usize::from(l.segments);
+    let p = &l.profile;
+    let bands = p.len() - 1;
+    let edge: Vec<[f32; 2]> = (0..bands)
+        .map(|i| {
+            let (dr, dy) = (p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+            let len = (dr * dr + dy * dy).sqrt();
+            // Outward normal of the profile edge, in (radius, height).
+            [dy / len, -dr / len]
+        })
+        .collect();
+    let mut along = vec![0f32; p.len()];
+    for i in 0..bands {
+        let (dr, dy) = (p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+        along[i + 1] = along[i] + (dr * dr + dy * dy).sqrt();
+    }
+    let total = along[bands];
+    let crease = l.crease_deg.to_radians().cos();
+    let smooth = |a: [f32; 2], b: [f32; 2]| a[0] * b[0] + a[1] * b[1] >= crease;
+    let blend = |a: [f32; 2], b: [f32; 2]| [a[0] + b[0], a[1] + b[1]];
+    let ring_at = |m: &mut Mesh, r: f32, y: f32, normal: [f32; 2], v: f32| -> Vec<u32> {
+        if r <= 1e-6 {
+            let axis = Vec3::Y * normal[1];
+            let i = m.vertex_uv(Vec3::Y * y, axis.normalize_or_zero(), [0.5, v]);
+            return vec![i; usize::from(l.segments) + 1];
+        }
+        (0..=usize::from(l.segments))
+            .map(|k| {
+                let (sin, cos) = (TAU * k as f32 / l.segments as f32).sin_cos();
+                let dir = Vec3::new(cos, 0., sin);
+                let normal = (dir * normal[0] + Vec3::Y * normal[1]).normalize_or_zero();
+                m.vertex_uv(
+                    dir * r + Vec3::Y * y,
+                    normal,
+                    [k as f32 / l.segments as f32, v],
+                )
+            })
+            .collect()
+    };
+    for s in 0..bands {
+        let here = edge[s];
+        let top = if s > 0 && smooth(edge[s - 1], here) {
+            blend(edge[s - 1], here)
+        } else {
+            here
+        };
+        let bottom = if s + 1 < bands && smooth(here, edge[s + 1]) {
+            blend(here, edge[s + 1])
+        } else {
+            here
+        };
+        let hi = ring_at(m, p[s][0], p[s][1], top, along[s] / total);
+        let lo = ring_at(m, p[s + 1][0], p[s + 1][1], bottom, along[s + 1] / total);
+        for k in 0..n {
+            m.triangle(hi[k], lo[k], lo[k + 1]);
+            m.triangle(hi[k], lo[k + 1], hi[k + 1]);
+        }
+    }
+    for (end, up) in [(0, false), (bands, true)] {
+        let capped = if up { l.cap_end } else { l.cap_start };
+        let r = p[end][0];
+        if !capped || r <= 1e-6 {
+            continue;
+        }
+        let y = p[end][1];
+        let normal = if up { Vec3::Y } else { -Vec3::Y };
+        let center = m.vertex_uv(Vec3::Y * y, normal, [0.5, 0.5]);
+        let rim: Vec<u32> = (0..=n)
+            .map(|k| {
+                let (sin, cos) = (TAU * k as f32 / n as f32).sin_cos();
+                m.vertex_uv(
+                    Vec3::new(cos * r, y, sin * r),
+                    normal,
+                    [0.5 + 0.5 * cos, 0.5 + 0.5 * sin],
+                )
+            })
+            .collect();
+        for k in 0..n {
+            m.triangle(center, rim[k], rim[k + 1]);
+        }
+    }
 }

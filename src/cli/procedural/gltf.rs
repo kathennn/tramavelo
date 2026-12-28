@@ -37,6 +37,22 @@ impl Buffer {
             .push(json!({"bufferView":index,"componentType":component,"count":count,"type":ty}));
         Ok(acc)
     }
+    /// Appends raw bytes (an embedded image) as a plain buffer view.
+    pub fn blob(&mut self, bytes: &[u8]) -> R<usize> {
+        let offset = self.data.len();
+        expect(
+            offset + bytes.len() <= BIN_LIMIT,
+            "generated binary buffer exceeds 32 MiB",
+        )?;
+        self.data.extend_from_slice(bytes);
+        while self.data.len() % 4 != 0 {
+            self.data.push(0);
+        }
+        let index = self.views.len();
+        self.views
+            .push(json!({"buffer":0,"byteLength":bytes.len(),"byteOffset":offset}));
+        Ok(index)
+    }
     pub fn vectors<const N: usize>(
         &mut self,
         rows: &[[f32; N]],
@@ -45,6 +61,7 @@ impl Buffer {
     ) -> R<usize> {
         let ty = match N {
             1 => "SCALAR",
+            2 => "VEC2",
             3 => "VEC3",
             4 => "VEC4",
             _ => unreachable!("internal accessor width"),

@@ -697,3 +697,215 @@ fn rim_opacity_thickens_glass_at_grazing_angles() {
     let b = shot(&glass, "oblique", "pose-b");
     assert_ne!(a.2, b.2, "the rim follows the camera");
 }
+
+/// #72: a revolved profile with UVs, embedded project images and a marked
+/// texture that shows the seam is duplicated instead of smeared.
+#[test]
+fn lathe_vessel_carries_uvs_textures_and_a_clean_seam() {
+    let t = Temp::new("lathe");
+    let glb = t.0.join("vessel.glb");
+    let build = run(&[
+        "scene",
+        "build",
+        "examples/procedural/turned-vessel.json",
+        "--output",
+        glb.to_str().unwrap(),
+        "--format",
+        "json",
+    ]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&build.stdout).unwrap();
+    assert_eq!(report["images"], 3, "the example embeds its three textures");
+    assert_eq!(report["lathe_profiles"], 2, "two distinct profiles are revolved");
+    assert!(
+        report["expanded_triangles"].as_u64().unwrap() > 2_000,
+        "the profiles tessellate: {report}"
+    );
+    let check = run(&["validate", glb.to_str().unwrap(), "--camera", "front"]);
+    assert!(
+        check.status.success(),
+        "{}",
+        String::from_utf8_lossy(&check.stdout)
+    );
+    assert!(
+        !String::from_utf8_lossy(&check.stdout).contains("tangent"),
+        "the builder supplies tangents, so a normal map needs no warning"
+    );
+    let lights = t.0.join("lights.json");
+    fs::write(
+        &lights,
+        r#"{"formats":[{"camera":{"name":"camera"},"area_lights_and_proxies":[]}]}"#,
+    )
+    .unwrap();
+    let shot = |camera: &str| -> (usize, usize, Vec<[u8; 4]>) {
+        let out = t.0.join(format!("{camera}.png"));
+        let r = run(&[
+            "render",
+            glb.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+            "--size",
+            "360x240",
+            "--quality",
+            "balanced",
+            "--camera",
+            camera,
+            "--lighting",
+            lights.to_str().unwrap(),
+            "--overwrite",
+        ]);
+        assert!(
+            r.status.success(),
+            "{camera}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        decode_png(&fs::read(out).unwrap())
+    };
+    let front = shot("front");
+    let close = shot("close");
+    assert_ne!(front.2, close.2, "the grain stays attached as the camera moves");
+    // The marked texture carries a pure red line on the u=0 seam. A duplicated
+    // seam draws it once as a thin vertical run; a shared seam would stretch it
+    // across the whole wrap and light up many columns.
+    let (w, h, px) = front;
+    let red = |p: &[u8; 4]| {
+        i32::from(p[0]) > 50
+            && i32::from(p[0]) > 3 * i32::from(p[1])
+            && i32::from(p[0]) > 3 * i32::from(p[2])
+    };
+    let mut columns = Vec::new();
+    for x in 0..w {
+        let count = (0..h).filter(|y| red(&px[y * w + x])).count();
+        if count >= 20 {
+            columns.push(x);
+        }
+    }
+    assert!(!columns.is_empty(), "the marked seam is visible in the frame");
+    let first = columns[0];
+    let last = *columns.last().unwrap();
+    assert_eq!(
+        last - first + 1,
+        columns.len(),
+        "the seam shows as one contiguous run, not scattered columns: {columns:?}"
+    );
+    assert!(
+        last - first < 12,
+        "the seam stays a thin line instead of smearing over the wrap ({} columns)",
+        last - first + 1
+    );
+}
+
+fn lathe_scene(primitive: &str) -> String {
+    format!(
+        r#"{{"schema":1,"materials":{{"m":{{"base_color":[0.8,0.8,0.8]}}}},
+        "nodes":[{{"id":"p","primitive":{primitive}}},
+                 {{"id":"c","translation":[0,0,3],"camera":{{"look_at":[0,0,0]}}}}]}}"#
+    )
+}
+
+/// #72: a bad profile fails with a diagnostic that names the problem.
+#[test]
+fn lathe_rejects_invalid_profiles_and_geometry_budgets() {
+    let t = Temp::new("lathe-bad");
+    let check = |name: &str, scene: String, want: &str| {
+        let path = t.0.join(format!("{name}.json"));
+        fs::write(&path, scene).unwrap();
+        let r = run(&["scene", "check", path.to_str().unwrap()]);
+        assert!(!r.status.success(), "{name} should fail");
+        let stderr = String::from_utf8_lossy(&r.stderr);
+        assert!(stderr.contains(want), "{name}: {stderr}");
+    };
+    check(
+        "flat",
+        lathe_scene(r#"{"shape":"lathe","material":"m","profile":[[0.5,0.0],[0.5,0.0]]}"#),
+        "strictly increase",
+    );
+    check(
+        "axis",
+        lathe_scene(r#"{"shape":"lathe","material":"m","profile":[[0.0,0.0],[0.0,1.0]]}"#),
+        "on the axis",
+    );
+    check(
+        "short",
+        lathe_scene(r#"{"shape":"lathe","material":"m","profile":[[0.5,0.0]]}"#),
+        "2..=64 samples",
+    );
+    check(
+        "wide",
+        lathe_scene(r#"{"shape":"lathe","material":"m","profile":[[20.0,0.0],[1.0,1.0]]}"#),
+        "radius in 0..=16",
+    );
+    check(
+        "coarse",
+        lathe_scene(
+            r#"{"shape":"lathe","material":"m","segments":4,"profile":[[0.5,0.0],[1.0,1.0]]}"#,
+        ),
+        "segments must be 8..=128",
+    );
+    check(
+        "unrelated",
+        lathe_scene(r#"{"shape":"sphere","material":"m","profile":[[0.5,0.0],[1.0,1.0]]}"#),
+        "only a lathe primitive takes a profile",
+    );
+    // The scene budget stops a project that would explode into too much geometry.
+    let profile = r#"[[0.5,0.0],[0.9,0.4],[0.5,0.8],[0.7,1.2],[0.5,1.6],[0.8,2.0],[0.5,2.4],
+        [0.7,2.8],[0.5,3.2],[0.6,3.6],[0.5,4.0],[0.8,4.4],[0.5,4.8],[0.7,5.2],[0.5,5.6],
+        [0.6,6.0],[0.5,6.4],[0.8,6.8],[0.5,7.2],[0.7,7.6],[0.5,8.0],[0.6,8.4],[0.5,8.8],
+        [0.8,9.2],[0.5,9.6],[0.7,10.0],[0.5,10.4],[0.6,10.8],[0.5,11.2],[0.8,11.6],
+        [0.5,12.0],[0.7,12.4],[0.5,12.8]]"#;
+    let nodes: Vec<String> = (0..40)
+        .map(|i| {
+            format!(
+                r#"{{"id":"p{i}","translation":[0,0,{i}],"primitive":{{"shape":"lathe","material":"m","segments":128,"profile":{profile}}}}}"#
+            )
+        })
+        .collect();
+    let scene = format!(
+        r#"{{"schema":1,"materials":{{"m":{{"base_color":[0.8,0.8,0.8]}}}},
+        "nodes":[{}]}}"#,
+        nodes.join(",")
+    );
+    check("budget", scene, "budget exceeded");
+}
+
+/// #72: images stay inside the project folder and must be real PNG or JPEG.
+#[test]
+fn lathe_textures_must_be_local_and_decodable() {
+    let t = Temp::new("lathe-tex");
+    let scene = |path: &str| {
+        format!(
+            r#"{{"schema":1,"materials":{{"m":{{"base_color":[1,1,1],"base_color_map":"{path}"}}}},
+            "nodes":[{{"id":"p","primitive":{{"shape":"lathe","material":"m","profile":[[0.5,0.0],[0.5,1.0]]}}}},
+                     {{"id":"c","translation":[0,0,3],"camera":{{"look_at":[0,0,0]}}}}]}}"#
+        )
+    };
+    for (name, path, want) in [
+        ("escape", "../outside.png", "inside the project folder"),
+        ("missing", "tex/none.png", "image"),
+    ] {
+        let file = t.0.join(format!("{name}.json"));
+        fs::write(&file, scene(path)).unwrap();
+        let r = run(&["scene", "check", file.to_str().unwrap()]);
+        assert!(!r.status.success(), "{name} should fail");
+        assert!(
+            String::from_utf8_lossy(&r.stderr).contains(want),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+    }
+    let junk = t.0.join("junk.png");
+    fs::write(&junk, b"not an image").unwrap();
+    let file = t.0.join("junk.json");
+    fs::write(&file, scene("junk.png")).unwrap();
+    let r = run(&["scene", "check", file.to_str().unwrap()]);
+    assert!(!r.status.success());
+    assert!(
+        String::from_utf8_lossy(&r.stderr).contains("PNG or JPEG"),
+        "{}",
+        String::from_utf8_lossy(&r.stderr)
+    );
+}

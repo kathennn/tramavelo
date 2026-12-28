@@ -6,7 +6,7 @@ mod mesh;
 
 use super::{atomic, sequence, Opt, R};
 use glam::{EulerRot, Mat4, Quat, Vec3};
-use mesh::Shape;
+use mesh::{Lathe, Shape};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -22,6 +22,7 @@ const MAX_DEPTH: usize = 16;
 const MAX_VERTICES: usize = 250_000;
 const MAX_TRIANGLES: usize = 500_000;
 const MAX_KEYS: usize = 32_768;
+const IMAGE_LIMIT: u64 = 4 * 1024 * 1024;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,6 +54,12 @@ struct Material {
     rim_falloff: f32,
     #[serde(default)]
     double_sided: bool,
+    #[serde(default)]
+    base_color_map: Option<String>,
+    #[serde(default)]
+    normal_map: Option<String>,
+    #[serde(default)]
+    roughness_map: Option<String>,
 }
 fn two() -> f32 {
     2.
@@ -107,6 +114,7 @@ enum Form {
     Sphere,
     Cylinder,
     Cone,
+    Lathe,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -115,16 +123,64 @@ struct Primitive {
     material: String,
     #[serde(default)]
     segments: Option<u16>,
+    /// Radius and height samples for `"shape": "lathe"`, ordered by height.
+    #[serde(default)]
+    profile: Option<Vec<[f32; 2]>>,
+    #[serde(default)]
+    ends: Option<Ends>,
+    #[serde(default = "crease")]
+    crease_deg: f32,
+}
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Ends {
+    Open,
+    Start,
+    End,
+    Capped,
+}
+fn crease() -> f32 {
+    35.
 }
 impl Primitive {
-    fn shape(&self) -> R<Shape> {
+    fn shape(&self, lathes: &mut Vec<Lathe>) -> R<Shape> {
         let n = self.segments.unwrap_or_else(segments);
         match self.shape {
             Form::Box => {
-                expect(self.segments.is_none(), "box does not take segments")?;
+                expect(
+                    self.segments.is_none() && self.profile.is_none() && self.ends.is_none(),
+                    "box takes neither segments, profile nor ends",
+                )?;
                 Ok(Shape::Box)
             }
+            Form::Lathe => {
+                let Some(profile) = &self.profile else {
+                    return Err("a lathe primitive needs a \"profile\" of [radius, height] samples".into());
+                };
+                let lathe = lathe_profile(
+                    profile,
+                    self.segments.unwrap_or(48),
+                    self.ends.unwrap_or(Ends::Open),
+                    self.crease_deg,
+                )?;
+                let index = match lathes.iter().position(|q| *q == lathe) {
+                    Some(i) => i,
+                    None => {
+                        lathes.push(lathe);
+                        lathes.len() - 1
+                    }
+                };
+                expect(
+                    index < usize::from(u16::MAX),
+                    "too many distinct lathe profiles",
+                )?;
+                Ok(Shape::Lathe(index as u16))
+            }
             _ => {
+                expect(
+                    self.profile.is_none() && self.ends.is_none(),
+                    "only a lathe primitive takes a profile and ends",
+                )?;
                 expect(
                     (8..=64).contains(&n),
                     "round primitive segments must be 8..=64",
@@ -138,6 +194,60 @@ impl Primitive {
             }
         }
     }
+}
+fn lathe_profile(profile: &[[f32; 2]], segments: u16, ends: Ends, crease_deg: f32) -> R<Lathe> {
+    expect(
+        (2..=64).contains(&profile.len()),
+        format!("a lathe profile needs 2..=64 samples, got {}", profile.len()),
+    )?;
+    expect(
+        (8..=128).contains(&segments),
+        "lathe segments must be 8..=128",
+    )?;
+    expect(
+        crease_deg.is_finite() && (0. ..=180.).contains(&crease_deg),
+        "lathe crease_deg must be in 0..=180",
+    )?;
+    let mut off_axis = 0;
+    for (i, [radius, height]) in profile.iter().enumerate() {
+        expect(
+            radius.is_finite()
+                && (0. ..=16.).contains(radius)
+                && height.is_finite()
+                && (-16. ..=16.).contains(height),
+            format!("lathe sample {i} needs a radius in 0..=16 and a height in -16..=16"),
+        )?;
+        if i > 0 {
+            expect(
+                *height > profile[i - 1][1],
+                format!("lathe profile heights must strictly increase (sample {i})"),
+            )?;
+            expect(
+                *radius > 1e-6 || profile[i - 1][0] > 1e-6,
+                format!("lathe samples {} and {i} both sit on the axis", i - 1),
+            )?;
+        }
+        if *radius > 1e-6 {
+            off_axis += 1;
+        }
+    }
+    expect(
+        off_axis > 0,
+        "a lathe profile needs at least one sample off the axis",
+    )?;
+    let caps = usize::from(matches!(ends, Ends::Start | Ends::End | Ends::Capped));
+    let triangles = usize::from(segments) * (profile.len() - 1) * 2 + usize::from(segments) * caps;
+    expect(
+        triangles <= 200_000,
+        format!("lathe would emit {triangles} triangles; the per-primitive limit is 200,000"),
+    )?;
+    Ok(Lathe {
+        profile: profile.to_vec(),
+        segments,
+        cap_start: matches!(ends, Ends::Start | Ends::Capped),
+        cap_end: matches!(ends, Ends::End | Ends::Capped),
+        crease_deg,
+    })
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -276,7 +386,7 @@ fn load_project(path: &Path) -> R<(Vec<u8>, Value)> {
         "scene input exceeds 1 MiB",
     )?;
     let scene: Scene = serde_json::from_slice(&bytes)?;
-    let (glb, report) = compile(&scene)?;
+    let (glb, report) = compile(&scene, path.parent().unwrap_or(Path::new(".")))?;
     tramavelo::Asset::from_glb(&glb)?;
     Ok((glb, report))
 }
@@ -341,7 +451,7 @@ fn validate_nodes(
                 scene.materials.contains_key(&p.material),
                 format!("{} references missing material {:?}", n.id, p.material),
             )?;
-            p.shape()?;
+            p.shape(&mut Vec::new())?;
         }
         if let Some(g) = &n.group {
             expect(
@@ -427,6 +537,8 @@ fn check_group<'a>(
 struct Geometry {
     position: usize,
     normal: usize,
+    uv: Option<usize>,
+    tangent: Option<usize>,
     index: usize,
     verts: usize,
     tris: usize,
@@ -434,9 +546,14 @@ struct Geometry {
 #[derive(Default)]
 struct Build {
     buffer: gltf::Buffer,
-    geometry: BTreeMap<Shape, Geometry>,
-    mesh_ids: BTreeMap<(Shape, usize), usize>,
+    lathes: Vec<Lathe>,
+    geometry: BTreeMap<String, Geometry>,
+    mesh_ids: BTreeMap<(String, usize), usize>,
     material_ids: BTreeMap<String, usize>,
+    textured: BTreeSet<String>,
+    images: Vec<Value>,
+    textures: Vec<Value>,
+    texture_ids: BTreeMap<String, usize>,
     node_ids: BTreeMap<String, usize>,
     meshes: Vec<Value>,
     nodes: Vec<Value>,
@@ -448,26 +565,105 @@ struct Build {
     triangles: usize,
     total_keys: usize,
 }
+impl Build {
+    /// Embeds a project-local PNG or JPEG once and returns its texture index.
+    fn texture(&mut self, path: &str, dir: &Path) -> R<usize> {
+        if let Some(&t) = self.texture_ids.get(path) {
+            return Ok(t);
+        }
+        expect(
+            Path::new(path).is_relative() && !path.split(['/', '\\']).any(|s| s == ".."),
+            format!("image {path:?} must be a relative path inside the project folder"),
+        )?;
+        let bytes = fs::read(dir.join(path)).map_err(|e| format!("image {path:?}: {e}"))?;
+        expect(
+            bytes.len() as u64 <= IMAGE_LIMIT,
+            format!("image {path:?} exceeds the 4 MiB image limit"),
+        )?;
+        let mime = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            "image/png"
+        } else if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            "image/jpeg"
+        } else {
+            return Err(format!("image {path:?} must be a PNG or JPEG file").into());
+        };
+        let view = self.buffer.blob(&bytes)?;
+        let image = self.images.len();
+        self.images.push(json!({"bufferView": view, "mimeType": mime}));
+        let texture = self.textures.len();
+        self.textures.push(json!({"sampler": 0, "source": image}));
+        self.texture_ids.insert(path.to_string(), texture);
+        Ok(texture)
+    }
+}
+/// Per-vertex tangents from the mesh UVs, so a normal map on a lathe resolves
+/// against the same `u` direction the colour map uses.
+fn tangents(m: &mesh::Mesh) -> Vec<[f32; 4]> {
+    use glam::Vec2;
+    let mut sum = vec![Vec3::ZERO; m.positions.len()];
+    for t in m.indices.chunks_exact(3) {
+        let [i, j, k] = [t[0] as usize, t[1] as usize, t[2] as usize];
+        let p = |i: usize| Vec3::from_array(m.positions[i]);
+        let uv = |i: usize| Vec2::from_array(m.uvs[i]);
+        let (e1, e2) = (p(j) - p(i), p(k) - p(i));
+        let (d1, d2) = (uv(j) - uv(i), uv(k) - uv(i));
+        let det = d1.x * d2.y - d2.x * d1.y;
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        let along = (e1 * d2.y - e2 * d1.y) / det;
+        for v in [i, j, k] {
+            sum[v] += along;
+        }
+    }
+    (0..m.positions.len())
+        .map(|i| {
+            let n = Vec3::from_array(m.normals[i]);
+            let t = (sum[i] - n * n.dot(sum[i])).normalize_or_zero();
+            [t.x, t.y, t.z, 1.]
+        })
+        .collect()
+}
 fn extrema(v: [f32; 3]) -> (f32, f32) {
     let [x, y, z] = v;
     (x.min(y).min(z), x.max(y).max(z))
 }
 impl Build {
     fn mesh(&mut self, p: &Primitive) -> R<usize> {
-        let shape = p.shape()?;
+        let shape = p.shape(&mut self.lathes)?;
         let material = self.material_ids[&p.material];
-        let g = if let Some(&g) = self.geometry.get(&shape) {
+        expect(
+            !self.textured.contains(&p.material) || matches!(shape, Shape::Lathe(_)),
+            format!(
+                "material {:?} carries an image map, and only lathe primitives provide UVs",
+                p.material
+            ),
+        )?;
+        let key = shape.key();
+        let g = if let Some(&g) = self.geometry.get(&key) {
             g
         } else {
-            let m = mesh::build(shape);
+            let m = mesh::build(shape, &self.lathes);
+            let uv = if m.has_uv {
+                Some(self.buffer.vectors(&m.uvs, Some(34962), false)?)
+            } else {
+                None
+            };
+            let tangent = if m.has_uv {
+                Some(self.buffer.vectors(&tangents(&m), Some(34962), false)?)
+            } else {
+                None
+            };
             let g = Geometry {
                 position: self.buffer.vectors(&m.positions, Some(34962), true)?,
                 normal: self.buffer.vectors(&m.normals, Some(34962), false)?,
+                uv,
+                tangent,
                 index: self.buffer.indices(&m.indices)?,
                 verts: m.positions.len(),
                 tris: m.indices.len() / 3,
             };
-            self.geometry.insert(shape, g);
+            self.geometry.insert(key.clone(), g);
             g
         };
         self.vertices += g.verts;
@@ -476,12 +672,19 @@ impl Build {
             self.vertices <= MAX_VERTICES && self.triangles <= MAX_TRIANGLES,
             "expanded mesh budget exceeded (250,000 vertices and 500,000 triangles)",
         )?;
-        if let Some(&found) = self.mesh_ids.get(&(shape, material)) {
+        if let Some(&found) = self.mesh_ids.get(&(key.clone(), material)) {
             return Ok(found);
         }
         let index = self.meshes.len();
-        self.meshes.push(json!({"primitives":[{"attributes":{"POSITION":g.position,"NORMAL":g.normal},"indices":g.index,"material":material}]}));
-        self.mesh_ids.insert((shape, material), index);
+        let mut primitive = json!({"attributes":{"POSITION":g.position,"NORMAL":g.normal},"indices":g.index,"material":material});
+        if let Some(uv) = g.uv {
+            primitive["attributes"]["TEXCOORD_0"] = json!(uv);
+        }
+        if let Some(tangent) = g.tangent {
+            primitive["attributes"]["TANGENT"] = json!(tangent);
+        }
+        self.meshes.push(json!({"primitives":[primitive]}));
+        self.mesh_ids.insert((key, material), index);
         Ok(index)
     }
     fn node(
@@ -655,7 +858,7 @@ impl Build {
         Ok(())
     }
 }
-fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
+fn compile(scene: &Scene, dir: &Path) -> R<(Vec<u8>, Value)> {
     expect(
         scene.schema == 1,
         "unsupported procedural scene schema; expected 1",
@@ -669,7 +872,7 @@ fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
     )?;
     let mut b = Build::default();
     let mut materials = Vec::new();
-    let mut rim_used = false;
+    let mut used: Vec<&str> = Vec::new();
     for (name, m) in &scene.materials {
         expect(
             id(name)
@@ -681,7 +884,20 @@ fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
             format!("invalid material {name:?}"),
         )?;
         b.material_ids.insert(name.clone(), materials.len());
-        let mut material = json!({"name":name,"pbrMetallicRoughness":{"baseColorFactor":[m.base_color[0],m.base_color[1],m.base_color[2],m.opacity],"metallicFactor":m.metallic,"roughnessFactor":m.roughness},"emissiveFactor":m.emissive});
+        let mut pbr = json!({"baseColorFactor":[m.base_color[0],m.base_color[1],m.base_color[2],m.opacity],"metallicFactor":m.metallic,"roughnessFactor":m.roughness});
+        if let Some(path) = &m.base_color_map {
+            pbr["baseColorTexture"] = json!({"index": b.texture(path, dir)?});
+            b.textured.insert(name.clone());
+        }
+        if let Some(path) = &m.roughness_map {
+            pbr["metallicRoughnessTexture"] = json!({"index": b.texture(path, dir)?});
+            b.textured.insert(name.clone());
+        }
+        let mut material = json!({"name":name,"pbrMetallicRoughness":pbr,"emissiveFactor":m.emissive});
+        if let Some(path) = &m.normal_map {
+            material["normalTexture"] = json!({"index": b.texture(path, dir)?});
+            b.textured.insert(name.clone());
+        }
         if m.opacity < 1. || m.rim_opacity > 0. {
             material["alphaMode"] = json!("BLEND");
         }
@@ -692,7 +908,9 @@ fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
             // Tramavelo-only: glTF has no view-dependent alpha, so a renderer
             // that does not know this extension sees plain blended glass.
             material["extensions"] = json!({"TRAMAVELO_rim_opacity":{"rim":m.rim_opacity,"falloff":m.rim_falloff}});
-            rim_used = true;
+            if !used.contains(&"TRAMAVELO_rim_opacity") {
+                used.push("TRAMAVELO_rim_opacity");
+            }
         }
         materials.push(material);
     }
@@ -724,17 +942,22 @@ fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
         animations.push(b.animation(name, tracks)?);
     }
     b.validate_scales()?;
-    let mut report = json!({"schema":1,"nodes":b.nodes.len(),"meshes":b.meshes.len(),"expanded_vertices":b.vertices,"expanded_triangles":b.triangles,"cameras":b.cameras.len(),"lights":b.lights.len(),"animations":animations.len()});
+    let mut report = json!({"schema":1,"nodes":b.nodes.len(),"meshes":b.meshes.len(),"expanded_vertices":b.vertices,"expanded_triangles":b.triangles,"cameras":b.cameras.len(),"lights":b.lights.len(),"images":b.images.len(),"lathe_profiles":b.lathes.len(),"animations":animations.len()});
     let mut gltf = json!({"asset":{"version":"2.0","generator":"Tramavelo procedural scene schema 1"},"scene":0,"scenes":[{"nodes":roots}],"nodes":b.nodes,"meshes":b.meshes,"materials":materials,"cameras":b.cameras});
-    if rim_used {
-        gltf["extensionsUsed"] = json!(["TRAMAVELO_rim_opacity"]);
+    if !b.images.is_empty() {
+        gltf["images"] = json!(b.images);
+        gltf["samplers"] = json!([{"magFilter":9729,"minFilter":9729,"wrapS":10497,"wrapT":10497}]);
+        gltf["textures"] = json!(b.textures);
     }
     if !animations.is_empty() {
         gltf["animations"] = json!(animations);
     }
     if !b.lights.is_empty() {
-        gltf["extensionsUsed"] = json!(["KHR_lights_punctual"]);
+        used.push("KHR_lights_punctual");
         gltf["extensions"] = json!({"KHR_lights_punctual":{"lights":b.lights}});
+    }
+    if !used.is_empty() {
+        gltf["extensionsUsed"] = json!(used);
     }
     let glb = b.buffer.finish(gltf)?;
     report["bytes"] = json!(glb.len());
