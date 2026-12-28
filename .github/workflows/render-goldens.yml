@@ -1,7 +1,7 @@
 name: Render goldens
 on:
   push:
-    branches: [main, 'release/v0.4.0']
+    branches: [main, 'release/v0.5.0']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -13,14 +13,14 @@ permissions:
   contents: read
 jobs:
   stage-desktop-draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.stage_desktop_draft && github.ref == 'refs/heads/release/v0.4.0'
+    if: github.event_name == 'workflow_dispatch' && inputs.stage_desktop_draft && github.ref == 'refs/heads/release/v0.5.0'
     uses: ./.github/workflows/desktop-packaging.yml
     permissions:
       contents: write
     with:
       stage: true
   crate-archive:
-    if: github.ref == 'refs/heads/release/v0.4.0'
+    if: github.ref == 'refs/heads/release/v0.5.0'
     name: Registry source package (no upload)
     runs-on: ubuntu-24.04
     timeout-minutes: 20

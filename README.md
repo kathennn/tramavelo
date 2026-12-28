@@ -1,8 +1,8 @@
-# Tramavelo 0.4.0
+# Tramavelo 0.5.0
 
-[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo/0.4.0) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
+[![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-**Tramavelo 0.4.0 is the stable CLI and Rust engine.** [0.4.0 release notes](docs/release-v0.4.0.md) · [0.4.0 changelog](docs/CHANGELOG.md#v040--26-december-2026) · [Cargo installation](#install-the-stable-cli).
+**Tramavelo 0.5.0 is the current CLI and Rust engine.** [0.5.0 changelog](docs/CHANGELOG.md#v050--in-development) · [0.4.0 release notes](docs/release-v0.4.0.md) · [Cargo installation](#install-the-stable-cli).
 
 **Only the desktop app is in beta.** [Download Tramavelo Desktop Beta 1](#download-desktop-beta-1).
 
@@ -22,18 +22,18 @@ Tramavelo renders self-contained glTF binary scenes (`.glb`) into PNG frames on 
 
 ## Install the stable CLI
 
-Tramavelo 0.4.0 is the stable CLI and Rust engine release for production workflows such as CPU rendering of GLB scenes, frame-sequence output and 2D motion graphics. The optional desktop app is the only part in Beta 1.
+Tramavelo 0.5.0 is the CLI and Rust engine release for CPU rendering of GLB scenes, frame-sequence output, 2D motion graphics with an ordered effect stack, and 3D finishing (depth of field, bloom, grade, grain). The optional desktop app is the only part in Beta 1.
 
 Tramavelo requires Rust 1.89 or newer. Rust 1.89 stabilized the intrinsics used by the AVX-512 backend.
 
-Install 0.4.0 from [crates.io](https://crates.io/crates/tramavelo/0.4.0):
+Install 0.5.0 from [crates.io](https://crates.io/crates/tramavelo):
 
 ```sh
-cargo install tramavelo --version 0.4.0 --locked
+cargo install tramavelo --version 0.5.0 --locked
 tramavelo --help
 ```
 
-To build 0.4.0 from source, run this from the root of a 0.4.0 checkout:
+To build 0.5.0 from source, run this from the root of a 0.5.0 checkout:
 
 ```sh
 cargo install --path . --locked

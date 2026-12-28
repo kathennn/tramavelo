@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(TramaveloDesktop VERSION 0.4.0 LANGUAGES CXX)
+project(TramaveloDesktop VERSION 0.5.0 LANGUAGES CXX)
 include(GNUInstallDirs)
 include(CTest)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Quick QuickControls2 LinguistTools Network Widgets)
