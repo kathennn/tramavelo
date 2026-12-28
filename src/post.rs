@@ -74,24 +74,16 @@ impl Dof {
         // Downsample colour and collect the strongest circle of confusion per
         // low-resolution pixel.
         let mut small = vec![0f32; lw * lh * 3];
-        let mut blur_weight = vec![0f32; lw * lh];
-        let max_radius = self.max_radius;
         small
             .par_chunks_mut(lw * 3)
-            .zip(blur_weight.par_chunks_mut(lw))
             .enumerate()
-            .for_each(|(ly, (row, weight))| {
+            .for_each(|(ly, row)| {
                 for y in ly * scale..(ly * scale + scale).min(h) {
                     for x in 0..w {
-                        let lx = x / scale;
+                        let j = (x / scale) * 3;
                         let i = (y * w + x) * 3;
-                        let j = lx * 3;
                         for c in 0..3 {
                             row[j + c] += f32::from(rgb[i + c]);
-                        }
-                        let coc = self.coc(depth[y * w + x]).abs() / max_radius;
-                        if coc > weight[lx] {
-                            weight[lx] = coc;
                         }
                     }
                 }
@@ -107,13 +99,14 @@ impl Dof {
         rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
             let ly = y / scale;
             for x in 0..w {
-                let lx = x / scale;
-                let weight = blur_weight[ly * lw + lx].clamp(0., 1.);
+                // The pixel's own circle of confusion, not the cell's maximum:
+                // a cell-sized weight puts stair steps along every silhouette.
+                let weight = (self.coc(depth[y * w + x]).abs() / self.max_radius).clamp(0., 1.);
                 if weight <= 0.01 {
                     continue;
                 }
                 let i = x * 3;
-                let j = (ly * lw + lx) * 3;
+                let j = (ly * lw + x / scale) * 3;
                 for c in 0..3 {
                     let a = f32::from(row[i + c]);
                     row[i + c] = (a + (blurred[j + c] - a) * weight)
