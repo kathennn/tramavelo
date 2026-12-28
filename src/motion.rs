@@ -42,6 +42,10 @@ pub struct Info {
     pub outlined_text: usize,
     /// Paths drawn with trim or animated dashes.
     pub animated_paths: usize,
+    /// Instances drawn by instance layers.
+    pub instances: usize,
+    /// Particles per frame drawn by particle emitters.
+    pub particles: usize,
 }
 
 pub struct Project {
@@ -80,6 +84,8 @@ enum Draw {
     Image(Arc<sk::Pixmap>),
     Text(text::Layout),
     Counter(CounterDraw),
+    Instance(InstanceDraw),
+    Particles(ParticlesDraw),
     Captions(text::Captions),
     Progress {
         width: f32,
@@ -167,6 +173,30 @@ struct CounterDraw {
     fallback: Arc<text::Layout>,
 }
 
+/// One authored group drawn at many transforms.
+struct InstanceDraw {
+    node: Box<Node>,
+    placements: Vec<Pose>,
+}
+
+struct ParticleSpec {
+    seed: u32,
+    count: u32,
+    start_ms: u32,
+    gravity: f32,
+    drag: f32,
+    lifetime_ms: u32,
+    velocity: [[f32; 2]; 2],
+    scale: [f32; 2],
+    spin: [f32; 2],
+    origin: [f32; 2],
+}
+
+struct ParticlesDraw {
+    node: Box<Node>,
+    spec: ParticleSpec,
+}
+
 struct Samples {
     data: Vec<u8>,
     index: Vec<(usize, usize)>,
@@ -212,6 +242,8 @@ struct Builder {
     counters: usize,
     outlined_text: usize,
     animated_paths: usize,
+    instances: usize,
+    particles: usize,
 }
 
 fn valid(ok: bool, msg: &str) -> MotionResult<()> {
@@ -350,6 +382,8 @@ impl Project {
                 counters: build.counters,
                 outlined_text: build.outlined_text,
                 animated_paths: build.animated_paths,
+                instances: build.instances,
+                particles: build.particles,
             },
             background: scene.background,
             camera,
@@ -416,7 +450,24 @@ impl Builder {
             counters: 0,
             outlined_text: 0,
             animated_paths: 0,
+            instances: 0,
+            particles: 0,
         }
+    }
+    /// Compile a nested content as its own node, for instance and particle layers.
+    fn child(&mut self, content: Content, depth: usize) -> MotionResult<Node> {
+        let layer = Layer {
+            start_ms: 0,
+            end_ms: None,
+            transform: Pose::default(),
+            keys: Vec::new(),
+            keys_inherit: false,
+            presets: Vec::new(),
+            camera: true,
+            parallax: 1.,
+            content,
+        };
+        self.layer(layer, depth + 1)
     }
     fn camera(&mut self, camera: Camera, centre: [f32; 2]) -> MotionResult<camera::CameraTrack> {
         camera::build(camera, centre)
@@ -730,6 +781,125 @@ impl Builder {
                     fallback,
                 })
             }
+            Content::Instance {
+                of,
+                transforms,
+                scatter,
+            } => {
+                let node = self.child(*of, depth)?;
+                let mut placements = Vec::new();
+                for p in &transforms {
+                    validate_partial(p)?;
+                    placements.push(p.absolute());
+                }
+                if let Some(s) = scatter {
+                    valid(
+                        placements.is_empty(),
+                        "an instance layer uses transforms or scatter, not both",
+                    )?;
+                    valid(
+                        (1..=5000).contains(&s.count),
+                        "scatter count must be 1..=5000",
+                    )?;
+                    rect_check(s.area[0], s.area[1], s.area[2], s.area[3], 0.)?;
+                    let scale = s.scale.unwrap_or([1., 1.]);
+                    let rotate = s.rotate.unwrap_or([0., 0.]);
+                    let opacity = s.opacity.unwrap_or([1., 1.]);
+                    valid(
+                        bounded(&[scale[0], scale[1], rotate[0], rotate[1]])
+                            && (0. ..=1.).contains(&opacity[0])
+                            && (0. ..=1.).contains(&opacity[1])
+                            && opacity[0] <= opacity[1],
+                        "scatter scale, rotation or opacity out of range",
+                    )?;
+                    for i in 0..s.count {
+                        let unit = |salt: u32| {
+                            camera::hash_unit(s.seed ^ salt, i as i64) * 0.5 + 0.5
+                        };
+                        placements.push(Pose {
+                            x: s.area[0] + unit(1) * s.area[2],
+                            y: s.area[1] + unit(2) * s.area[3],
+                            scale_x: scale[0] + (scale[1] - scale[0]) * unit(3),
+                            scale_y: scale[0] + (scale[1] - scale[0]) * unit(3),
+                            rotate_deg: rotate[0] + (rotate[1] - rotate[0]) * unit(4),
+                            opacity: opacity[0] + (opacity[1] - opacity[0]) * unit(5),
+                        });
+                    }
+                }
+                valid(
+                    !placements.is_empty(),
+                    "an instance layer needs transforms or a scatter",
+                )?;
+                self.instances += placements.len();
+                Draw::Instance(InstanceDraw {
+                    node: Box::new(node),
+                    placements,
+                })
+            }
+            Content::Particles {
+                of,
+                seed,
+                count,
+                start_ms,
+                gravity,
+                drag,
+                lifetime_ms,
+                velocity,
+                scale,
+                spin,
+                origin,
+            } => {
+                valid(
+                    (1..=5000).contains(&count),
+                    "particle count must be 1..=5000",
+                )?;
+                valid(
+                    (50..=60_000).contains(&lifetime_ms),
+                    "particle lifetime must be 50..=60000 ms",
+                )?;
+                valid(
+                    gravity.is_finite()
+                        && gravity.abs() <= 20_000.
+                        && drag.is_finite()
+                        && (0. ..=50.).contains(&drag),
+                    "particle gravity or drag out of range",
+                )?;
+                let velocity = velocity.unwrap_or([[-260., -520.], [260., -120.]]);
+                valid(
+                    bounded(&[
+                        velocity[0][0], velocity[0][1], velocity[1][0], velocity[1][1],
+                    ]) && velocity[0][0] <= velocity[1][0]
+                        && velocity[0][1] <= velocity[1][1],
+                    "particle velocity needs two sorted [x, y] ranges",
+                )?;
+                let scale = scale.unwrap_or([0.6, 1.2]);
+                let spin = spin.unwrap_or([-180., 180.]);
+                valid(
+                    bounded(&[scale[0], scale[1], spin[0], spin[1]])
+                        && scale[0] > 0.
+                        && scale[0] <= scale[1],
+                    "particle scale or spin out of range",
+                )?;
+                let origin = origin.unwrap_or([0., 0.]);
+                valid(bounded(&origin), "invalid particle origin")?;
+                let node = self.child(*of, depth)?;
+                self.particles += count as usize;
+                Draw::Particles(ParticlesDraw {
+                    node: Box::new(node),
+                    spec: ParticleSpec {
+                        seed,
+                        count,
+                        start_ms,
+                        gravity,
+                        drag,
+                        lifetime_ms,
+                        velocity,
+                        scale,
+                        spin,
+                        origin,
+                    },
+                })
+            }
             Content::Captions(spec) => {
                 if spec.style.stroke.is_some() || spec.style.shadow.is_some() {
                     self.outlined_text += 1;
@@ -921,6 +1091,63 @@ impl Node {
                 let value = counter.spec.format(counter.spec.value(t));
                 let layout = counter.layouts.get(&value).unwrap_or(&counter.fallback);
                 layout.draw(dst, tr, alpha, None);
+            }
+            Draw::Instance(instance) => {
+                for placement in &instance.placements {
+                    instance.node.render(
+                        t,
+                        dst,
+                        tr.pre_concat(placement.matrix()),
+                        alpha,
+                        cam,
+                        cam_done,
+                    )?;
+                }
+            }
+            Draw::Particles(particles) => {
+                let spec = &particles.spec;
+                if t >= f64::from(spec.start_ms) {
+                    let elapsed = ((t - f64::from(spec.start_ms)) / 1000.) as f32;
+                    let life = spec.lifetime_ms as f32 / 1000.;
+                    if elapsed <= life {
+                        let fade = (1. - elapsed / life).clamp(0., 1.);
+                        let damp = if spec.drag > 0. {
+                            (1. - (-spec.drag * elapsed).exp()) / spec.drag
+                        } else {
+                            elapsed
+                        };
+                        for i in 0..spec.count {
+                            let unit = |salt: u32| {
+                                camera::hash_unit(spec.seed ^ salt, i as i64) * 0.5 + 0.5
+                            };
+                            let vx = spec.velocity[0][0]
+                                + (spec.velocity[1][0] - spec.velocity[0][0]) * unit(11);
+                            let vy = spec.velocity[0][1]
+                                + (spec.velocity[1][1] - spec.velocity[0][1]) * unit(13);
+                            let scale = spec.scale[0]
+                                + (spec.scale[1] - spec.scale[0]) * unit(17);
+                            let spin = spec.spin[0] + (spec.spin[1] - spec.spin[0]) * unit(19);
+                            let pose = Pose {
+                                x: spec.origin[0] + vx * damp,
+                                y: spec.origin[1]
+                                    + vy * damp
+                                    + 0.5 * spec.gravity * elapsed * elapsed,
+                                scale_x: scale,
+                                scale_y: scale,
+                                rotate_deg: spin * elapsed,
+                                opacity: 1.,
+                            };
+                            particles.node.render(
+                                t,
+                                dst,
+                                tr.pre_concat(pose.matrix()),
+                                alpha * fade,
+                                cam,
+                                cam_done,
+                            )?;
+                        }
+                    }
+                }
             }
             Draw::Captions(captions) => captions.draw(t, dst, tr, alpha),
             Draw::Progress {

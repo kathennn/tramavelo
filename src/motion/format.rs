@@ -342,6 +342,35 @@ pub(super) enum Content {
         ease: Ease,
     },
     Captions(CaptionSpec),
+    /// Draw one authored group many times: an explicit list or a seeded scatter.
+    Instance {
+        of: Box<Content>,
+        #[serde(default)]
+        transforms: Vec<PartialPose>,
+        scatter: Option<Scatter>,
+    },
+    /// A deterministic burst: seeded particles with velocity, gravity and drag.
+    Particles {
+        of: Box<Content>,
+        seed: u32,
+        count: u32,
+        #[serde(default)]
+        start_ms: u32,
+        #[serde(default = "gravity")]
+        gravity: f32,
+        #[serde(default)]
+        drag: f32,
+        #[serde(default = "lifetime")]
+        lifetime_ms: u32,
+        #[serde(default)]
+        velocity: Option<[[f32; 2]; 2]>,
+        #[serde(default)]
+        scale: Option<[f32; 2]>,
+        #[serde(default)]
+        spin: Option<[f32; 2]>,
+        #[serde(default)]
+        origin: Option<[f32; 2]>,
+    },
     Progress {
         width: f32,
         height: f32,
@@ -352,6 +381,25 @@ pub(super) enum Content {
         from_ms: u32,
         to_ms: u32,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Scatter {
+    pub seed: u32,
+    /// x, y, width, height of the area instances are scattered in.
+    pub area: [f32; 4],
+    pub count: u32,
+    pub scale: Option<[f32; 2]>,
+    pub rotate: Option<[f32; 2]>,
+    pub opacity: Option<[f32; 2]>,
+}
+
+fn gravity() -> f32 {
+    900.
+}
+fn lifetime() -> u32 {
+    1200
 }
 
 /// Thousands separator and decimal mark for counters.

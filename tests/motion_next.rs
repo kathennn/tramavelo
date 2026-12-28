@@ -224,3 +224,39 @@ fn invalid_next_version_scenes_fail_with_a_clear_message() {
     };
     assert!(err.contains("trim"), "{err}");
 }
+
+#[test]
+fn scatter_instances_are_deterministic_and_counted() {
+    let work = Scratch::new();
+    let of = json!({"kind":"shape","shape":{"kind":"rect","x":-4,"y":-4,"w":8,"h":8},
+                    "fill":{"kind":"solid","color":[255,0,0,255]}});
+    let scatter = json!({"content":{"kind":"instance","of":of,
+        "scatter":{"seed":42,"area":[0,0,60,60],"count":40,"scale":[0.5,1.5]}}});
+    let p = Project::open(&work.write("scatter.json", &scene(64, 64, 10, 3, vec![scatter]))).unwrap();
+    assert_eq!(p.info().instances, 40);
+    let a = p.frame(0).unwrap();
+    let b = p.frame(0).unwrap();
+    assert_eq!(a, b, "the same seed gives the same frame");
+    let lit = a.chunks_exact(3).filter(|px| px[0] > 200).count();
+    assert!(lit > 200, "the scatter draws visible instances, got {lit}");
+}
+
+#[test]
+fn particle_burst_moves_and_expires() {
+    let work = Scratch::new();
+    let of = json!({"kind":"shape","shape":{"kind":"rect","x":-3,"y":-3,"w":6,"h":6},
+                    "fill":{"kind":"solid","color":[255,0,0,255]}});
+    let emitter = json!({"content":{"kind":"particles","of":of,"seed":9,"count":60,
+        "start_ms":0,"lifetime_ms":400,"gravity":600,"drag":1.5,
+        "velocity":[[-200,-400],[200,-100]],"origin":[32,50]}});
+    let p = Project::open(&work.write("particles.json", &scene(64, 64, 10, 8, vec![emitter]))).unwrap();
+    assert_eq!(p.info().particles, 60);
+    let early = p.frame(1).unwrap();
+    let later = p.frame(3).unwrap();
+    let after = p.frame(7).unwrap();
+    assert_ne!(early, later, "the burst moves");
+    assert!(
+        after.chunks_exact(3).all(|px| px[0] < 60),
+        "particles are gone after their lifetime"
+    );
+}

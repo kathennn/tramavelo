@@ -49,7 +49,7 @@ pub(super) struct ShakeSpec {
     rotate_deg: f32,
 }
 
-fn hash_unit(seed: u32, step: i64) -> f32 {
+pub(super) fn hash_unit(seed: u32, step: i64) -> f32 {
     let mut x = (step as u64)
         .wrapping_mul(0x9E37_79B9_7F4A_7C15)
         .wrapping_add(u64::from(seed).wrapping_mul(0xD1B5_4A32_D192_ED03));
