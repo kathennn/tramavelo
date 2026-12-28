@@ -34,6 +34,9 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 ## 3D and tooling issues
 
 - [ ] #71 matched portrait 3D quality fixture for the sailboat hourglass
+  - done: `examples/procedural/sailboat-hourglass.json` builds (22 nodes, 10 meshes, 5,492 triangles, 279,756 bytes, 2 cameras, 5 lights, one clip) and renders a 720x1280 portrait opening frame that reads as a sailboat hourglass: lathe glass, wooden base and cap, brass rings, water in the lower bulb, boat on the waterline. Two beats are authored as cameras (`opening`, `close`); the 180-degree turn is a `turntable` rotation track in the `Turn` clip, which is why the water ripple keys into the same clip (the renderer refuses a scene with two clips and no `--clip`).
+  - open: the water level does not rise yet. `fill` is a build-time field, so a rising level needs either a stack of vessel-radius discs whose Y scale grows in sequence (exact radius, small slope error per disc) or a keyed `fill` that rebuilds geometry; decide and implement. Then the checkpoints (opening, close, high water, mid-turn, return), the v0.4.0 baseline, the render sequence plus MP4, the deterministic checks and the review checklist, and `docs/sailboat-hourglass.md`.
+  - open: the glass reads milky grey rather than clear; tune opacity and rim before calling the look done.
 - [x] #72 lathed and profile meshes with UVs in native 3D scenes (78ac8ce)
 - [x] #73 view-dependent rim opacity for stylized glass (7e5d8e8)
 - [x] #74 deterministic animated water surfaces (surface winding b4e0045, liquid inset and accepted look 506d595; docs and captures regenerated; issue close pending the owner seeing the frames)
