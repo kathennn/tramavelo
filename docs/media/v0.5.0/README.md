@@ -123,3 +123,24 @@ profile at three fills: the waterline follows the fill and the surface stops at
 the wall. The close-up shows the concentric rings and the highlights travelling
 across them while the camera is still. Measured: 471.90 ms from the wide camera
 and 955.70 ms from the close one. See [water-surfaces.md](../../water-surfaces.md).
+
+## The 0.5.0 sailboat and the builder
+
+![The sailboat hourglass](hourglass/sailboat-sloop.png)
+![One component placed twice](motion/builder-components.png)
+
+The hourglass is `examples/procedural/sailboat-hourglass.json`, built and
+rendered with
+
+```sh
+tramavelo scene build examples/procedural/sailboat-hourglass.json --output hourglass.glb
+tramavelo render hourglass.glb --output opening.png --frame 0 --camera opening --quality max --exposure 1.8
+```
+
+It is a glass vessel with a lathe profile, a water primitive, and a boat whose
+hull and sails are extruded outlines, so the sails are flat triangles rather
+than cones. The second image is `examples/motion/build-components.py`: the same
+component placed at full size with its block on the leading edge, and again at
+0.6 scale and flipped, with the block on the trailing edge. The builder writes
+the scene, `motion --check` validates it, and a test in `tests/cli.rs` renders
+it and asserts the two blocks land on opposite edges.
