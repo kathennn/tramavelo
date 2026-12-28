@@ -1,0 +1,1438 @@
+{
+ "schema": 1,
+ "width": 1080,
+ "height": 1920,
+ "fps": 30,
+ "frames": 240,
+ "background": [
+  10,
+  26,
+  46,
+  255
+ ],
+ "fonts": {
+  "display": "NotoSansDisplay-Bold.ttf"
+ },
+ "camera": {
+  "keys": [
+   {
+    "at_ms": 0,
+    "zoom": 1.0,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "at_ms": 2000,
+    "zoom": 1.18,
+    "x": 20,
+    "y": 20,
+    "ease": "smooth"
+   },
+   {
+    "at_ms": 4500,
+    "zoom": 1.3,
+    "x": -40,
+    "y": -30,
+    "ease": "smooth"
+   },
+   {
+    "at_ms": 7967,
+    "zoom": 1.35,
+    "x": -60,
+    "y": -40,
+    "ease": "smooth"
+   }
+  ]
+ },
+ "layers": [
+  {
+   "camera": false,
+   "content": {
+    "kind": "shape",
+    "shape": {
+     "kind": "rect",
+     "x": 0,
+     "y": 0,
+     "w": 1080,
+     "h": 1920
+    },
+    "fill": {
+     "kind": "radial",
+     "center": [
+      540,
+      900
+     ],
+     "radius": 1200,
+     "stops": [
+      {
+       "at": 0,
+       "color": [
+        20,
+        58,
+        92,
+        255
+       ]
+      },
+      {
+       "at": 1,
+       "color": [
+        8,
+        20,
+        36,
+        255
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "transform": {
+    "x": 540,
+    "y": 1000
+   },
+   "content": {
+    "kind": "group",
+    "layers": [
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           -380,
+           -300
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -300,
+           -360
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -180,
+           -350
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -120,
+           -300
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -150,
+           -240
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -90,
+           -200
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -40,
+           -230
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           20,
+           -180
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           60,
+           -120
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -10,
+           -90
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -60,
+           -140
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -140,
+           -120
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -200,
+           -170
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -300,
+           -160
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -360,
+           -220
+          ]
+         },
+         {
+          "op": "close"
+         }
+        ]
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         46,
+         142,
+         104,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           -60,
+           -60
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           40,
+           -90
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           120,
+           -40
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           90,
+           40
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           30,
+           90
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -40,
+           60
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -90,
+           10
+          ]
+         },
+         {
+          "op": "close"
+         }
+        ]
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         62,
+         166,
+         120,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           120,
+           -120
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           210,
+           -160
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           300,
+           -110
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           320,
+           -20
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           280,
+           60
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           220,
+           120
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           160,
+           60
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           140,
+           -20
+          ]
+         },
+         {
+          "op": "close"
+         }
+        ]
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         46,
+         142,
+         104,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           -320,
+           40
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -240,
+           10
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -180,
+           60
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -200,
+           150
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -260,
+           220
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -330,
+           180
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -360,
+           110
+          ]
+         },
+         {
+          "op": "close"
+         }
+        ]
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         62,
+         166,
+         120,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           180,
+           180
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           260,
+           160
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           320,
+           220
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           300,
+           300
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           220,
+           320
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           170,
+           260
+          ]
+         },
+         {
+          "op": "close"
+         }
+        ]
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         46,
+         142,
+         104,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -420,
+        "y": -228,
+        "w": 860,
+        "h": 2
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -420,
+        "y": -76,
+        "w": 860,
+        "h": 2
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -420,
+        "y": 76,
+        "w": 860,
+        "h": 2
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -420,
+        "y": 228,
+        "w": 860,
+        "h": 2
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -420,
+        "y": 380,
+        "w": 860,
+        "h": 2
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -277,
+        "y": -400,
+        "w": 2,
+        "h": 800
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -134,
+        "y": -400,
+        "w": 2,
+        "h": 800
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": 9,
+        "y": -400,
+        "w": 2,
+        "h": 800
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": 152,
+        "y": -400,
+        "w": 2,
+        "h": 800
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": 295,
+        "y": -400,
+        "w": 2,
+        "h": 800
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": 438,
+        "y": -400,
+        "w": 2,
+        "h": 800
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         120,
+         180,
+         200,
+         40
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           -250,
+           -250
+          ]
+         },
+         {
+          "op": "cubic",
+          "p": [
+           -160,
+           -180,
+           -60,
+           -120,
+           40,
+           -40
+          ]
+         },
+         {
+          "op": "cubic",
+          "p": [
+           140,
+           40,
+           190,
+           120,
+           230,
+           190
+          ]
+         }
+        ],
+        "trim": [
+         {
+          "at_ms": 1200,
+          "from": 0.0,
+          "to": 0.002
+         },
+         {
+          "at_ms": 3600,
+          "from": 0.0,
+          "to": 1.0
+         }
+        ]
+       },
+       "stroke": {
+        "color": [
+         255,
+         214,
+         64,
+         255
+        ],
+        "width": 10,
+        "dash": [
+         26,
+         18
+        ],
+        "dash_offset": [
+         {
+          "at_ms": 1200,
+          "value": 0
+         },
+         {
+          "at_ms": 4600,
+          "value": 160
+         }
+        ]
+       }
+      }
+     },
+     {
+      "keys": [
+       {
+        "at_ms": 1200,
+        "transform": {
+         "x": -250,
+         "y": -250,
+         "scale_x": 0.5,
+         "scale_y": 0.5,
+         "opacity": 0
+        }
+       },
+       {
+        "at_ms": 1400,
+        "transform": {
+         "x": -200,
+         "y": -200,
+         "scale_x": 0.62,
+         "scale_y": 0.62,
+         "opacity": 1
+        },
+        "ease": "out"
+       },
+       {
+        "at_ms": 3600,
+        "transform": {
+         "x": 230,
+         "y": 190,
+         "scale_x": 0.62,
+         "scale_y": 0.62,
+         "opacity": 1
+        },
+        "ease": "smooth"
+       }
+      ],
+      "content": {
+       "kind": "group",
+       "layers": [
+        {
+         "transform": {
+          "x": 6,
+          "y": 8
+         },
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "ellipse",
+           "x": -52,
+           "y": -36,
+           "w": 104,
+           "h": 72
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            0,
+            0,
+            0,
+            60
+           ]
+          }
+         }
+        },
+        {
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "ellipse",
+           "x": -50,
+           "y": -34,
+           "w": 100,
+           "h": 68
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            255,
+            209,
+            48,
+            255
+           ]
+          }
+         }
+        },
+        {
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "path",
+           "ops": [
+            {
+             "op": "move",
+             "p": [
+              24,
+              -32
+             ]
+            },
+            {
+             "op": "cubic",
+             "p": [
+              24,
+              -78,
+              78,
+              -78,
+              74,
+              -40
+             ]
+            },
+            {
+             "op": "cubic",
+             "p": [
+              72,
+              -12,
+              42,
+              -4,
+              16,
+              -12
+             ]
+            },
+            {
+             "op": "close"
+            }
+           ]
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            255,
+            226,
+            120,
+            255
+           ]
+          }
+         }
+        },
+        {
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "path",
+           "ops": [
+            {
+             "op": "move",
+             "p": [
+              68,
+              -58
+             ]
+            },
+            {
+             "op": "line",
+             "p": [
+              100,
+              -50
+             ]
+            },
+            {
+             "op": "line",
+             "p": [
+              68,
+              -38
+             ]
+            },
+            {
+             "op": "close"
+            }
+           ]
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            240,
+            132,
+            36,
+            255
+           ]
+          }
+         }
+        },
+        {
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "ellipse",
+           "x": 46,
+           "y": -68,
+           "w": 11,
+           "h": 11
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            24,
+            30,
+            44,
+            255
+           ]
+          }
+         }
+        }
+       ]
+      }
+     },
+     {
+      "keys": [
+       {
+        "at_ms": 3700,
+        "transform": {
+         "x": 282,
+         "y": 238,
+         "scale_x": 0.3,
+         "scale_y": 0.3,
+         "opacity": 0
+        }
+       },
+       {
+        "at_ms": 3900,
+        "transform": {
+         "x": 282,
+         "y": 238,
+         "scale_x": 1.0,
+         "scale_y": 1.0,
+         "opacity": 1
+        },
+        "ease": "back"
+       }
+      ],
+      "content": {
+       "kind": "group",
+       "layers": [
+        {
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "path",
+           "ops": [
+            {
+             "op": "move",
+             "p": [
+              0,
+              0
+             ]
+            },
+            {
+             "op": "cubic",
+             "p": [
+              -26,
+              -40,
+              -30,
+              -72,
+              0,
+              -78
+             ]
+            },
+            {
+             "op": "cubic",
+             "p": [
+              30,
+              -72,
+              26,
+              -40,
+              0,
+              0
+             ]
+            },
+            {
+             "op": "close"
+            }
+           ]
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            226,
+            72,
+            58,
+            255
+           ]
+          }
+         }
+        },
+        {
+         "content": {
+          "kind": "shape",
+          "shape": {
+           "kind": "ellipse",
+           "x": -11,
+           "y": -62,
+           "w": 22,
+           "h": 22
+          },
+          "fill": {
+           "kind": "solid",
+           "color": [
+            255,
+            255,
+            255,
+            255
+           ]
+          }
+         }
+        }
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "camera": false,
+   "keys": [
+    {
+     "at_ms": 0,
+     "transform": {
+      "x": 90,
+      "y": 240,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 400,
+     "transform": {
+      "x": 90,
+      "y": 240,
+      "opacity": 1
+     },
+     "ease": "out"
+    }
+   ],
+   "content": {
+    "kind": "group",
+    "isolated": true,
+    "effects": {
+     "shadow": {
+      "color": [
+       0,
+       0,
+       0,
+       255
+      ],
+      "dx": 6,
+      "dy": 10,
+      "blur": 18,
+      "opacity": 0.5
+     }
+    },
+    "layers": [
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 560,
+        "h": 104,
+        "radius": 28
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         255,
+         255,
+         255,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "transform": {
+       "x": 28,
+       "y": 62
+      },
+      "content": {
+       "kind": "text",
+       "text": "DE ALASKA A HAW\u00c1I",
+       "style": {
+        "font": "display",
+        "size": 40,
+        "color": [
+         18,
+         34,
+         54,
+         255
+        ],
+        "align": "left"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "camera": false,
+   "keys": [
+    {
+     "at_ms": 0,
+     "transform": {
+      "x": 90,
+      "y": 380,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 600,
+     "transform": {
+      "x": 90,
+      "y": 380,
+      "opacity": 1
+     },
+     "ease": "out"
+    }
+   ],
+   "content": {
+    "kind": "group",
+    "isolated": true,
+    "effects": {
+     "shadow": {
+      "color": [
+       0,
+       0,
+       0,
+       255
+      ],
+      "dx": 6,
+      "dy": 10,
+      "blur": 16,
+      "opacity": 0.45
+     }
+    },
+    "layers": [
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": 0,
+        "y": 0,
+        "w": 300,
+        "h": 84,
+        "radius": 24
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         246,
+         202,
+         91,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "transform": {
+       "x": 26,
+       "y": 52
+      },
+      "content": {
+       "kind": "text",
+       "text": "3.200 km",
+       "style": {
+        "font": "display",
+        "size": 38,
+        "color": [
+         18,
+         34,
+         54,
+         255
+        ],
+        "align": "left"
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "camera": false,
+   "keys": [
+    {
+     "at_ms": 0,
+     "transform": {
+      "x": 90,
+      "y": 1500,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 4200,
+     "transform": {
+      "x": 90,
+      "y": 1500,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 4500,
+     "transform": {
+      "x": 90,
+      "y": 1500,
+      "opacity": 1
+     },
+     "ease": "out"
+    }
+   ],
+   "content": {
+    "kind": "text",
+    "text": "Cruz\u00f3 el",
+    "style": {
+     "font": "display",
+     "size": 82,
+     "color": [
+      255,
+      255,
+      255,
+      255
+     ],
+     "align": "left",
+     "stroke": {
+      "color": [
+       6,
+       16,
+       28,
+       255
+      ],
+      "width": 12
+     },
+     "shadow": {
+      "color": [
+       0,
+       0,
+       0,
+       190
+      ],
+      "dx": 0,
+      "dy": 8,
+      "blur": 22
+     }
+    }
+   }
+  },
+  {
+   "camera": false,
+   "keys": [
+    {
+     "at_ms": 0,
+     "transform": {
+      "x": 90,
+      "y": 1630,
+      "scale_x": 0.7,
+      "scale_y": 0.7,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 4400,
+     "transform": {
+      "x": 90,
+      "y": 1630,
+      "scale_x": 0.7,
+      "scale_y": 0.7,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 4560,
+     "transform": {
+      "x": 90,
+      "y": 1630,
+      "scale_x": 1.1,
+      "scale_y": 1.1,
+      "opacity": 1
+     },
+     "ease": "out"
+    },
+    {
+     "at_ms": 4680,
+     "transform": {
+      "x": 90,
+      "y": 1630,
+      "scale_x": 1.0,
+      "scale_y": 1.0,
+      "opacity": 1
+     },
+     "ease": "smooth"
+    }
+   ],
+   "content": {
+    "kind": "text",
+    "text": "Pac\u00edfico",
+    "style": {
+     "font": "display",
+     "size": 104,
+     "color": [
+      246,
+      202,
+      91,
+      255
+     ],
+     "align": "left",
+     "stroke": {
+      "color": [
+       6,
+       16,
+       28,
+       255
+      ],
+      "width": 12
+     },
+     "shadow": {
+      "color": [
+       0,
+       0,
+       0,
+       190
+      ],
+      "dx": 0,
+      "dy": 10,
+      "blur": 26
+     }
+    }
+   }
+  }
+ ]
+}

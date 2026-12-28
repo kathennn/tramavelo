@@ -451,3 +451,22 @@ fn a_particle_burst_starts_when_its_layer_does() {
     assert!(mid[0] > 50, "burst at 1.5 s, faded but there: {mid:?}");
     assert_eq!(at(&project.frame(19).unwrap(), 100, 50, 50), [0, 0, 0], "spent by 1.9 s");
 }
+
+#[test]
+fn a_layer_that_ignores_the_camera_takes_its_children_with_it() {
+    let work = Scratch::new();
+    let child = json!({"content": {"kind": "shape",
+        "shape": {"kind": "rect", "x": -20, "y": -20, "w": 40, "h": 40},
+        "fill": {"kind": "solid", "color": [255, 0, 0, 255]}}});
+    let hud = json!({"camera": false, "transform": {"x": 300, "y": 300},
+        "content": {"kind": "group", "layers": [child]}});
+    let mut scene = scene(400, 400, 10, 1, vec![hud]);
+    scene["camera"] = json!({"keys": [{"at_ms": 0, "zoom": 2.0}]});
+    let frame = Project::open(&work.write("hud.json", &scene))
+        .unwrap()
+        .frame(0)
+        .unwrap();
+    // Zoom 2.0 around the centre would drag a following layer to (200, 200).
+    assert_eq!(at(&frame, 400, 300, 300), [255, 0, 0], "the HUD group stays put");
+    assert_eq!(at(&frame, 400, 200, 200), [0, 0, 0], "and it did not follow the camera");
+}

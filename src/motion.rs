@@ -1668,7 +1668,9 @@ impl Node {
         if let Some(cam) = cam.filter(|_| self.camera && !cam_done) {
             tr = tr.pre_concat(cam.transform(t, self.parallax));
         }
-        let cam_done = cam_done || (cam.is_some() && self.camera);
+        // A layer that opts out of the camera takes its whole subtree with it:
+        // children must not apply the camera their parent just refused.
+        let cam_done = cam_done || cam.is_some();
         let tr = tr.pre_concat(pose.matrix());
         valid(
             bounded(&[tr.sx, tr.sy, tr.kx, tr.ky, tr.tx, tr.ty]),
