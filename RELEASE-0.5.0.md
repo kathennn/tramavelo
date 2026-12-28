@@ -20,9 +20,10 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [x] #88 animated counters with locale formatting
 - [x] #89 Python authoring builder
 - [x] #90 shadow, glow, blur, outline, motion blur, blend modes, effect presets
-- [ ] #90b clip by arbitrary path with optional feather
-- [ ] #90c SVG import for static artwork
-- [ ] #82 recreate three reference scenes natively (acceptance for the above)
+- [x] #90b clip by arbitrary path with optional feather (e7e7713, `a_group_clips_to_a_shape_and_feathers_its_edge`, `examples/motion/magnifier-clip.json`)
+- [x] #90c SVG import for static artwork (a4679ce, `svg_artwork_imports_into_native_paths`, `examples/motion/svg-import.json`; the importer now honours `viewBox` and `transform=` after c9779f1)
+- [x] #90 effects report their cost class in `--check` (55d2873); flash and vignette by blend wash (c0355ca, `examples/motion/flash-vignette.json`)
+- [x] #82 recreate three reference scenes natively (5373f6f, a1c8a6a, eb5d3e5 wave impact; 85be992, b30fa31 map route with Natural Earth coastlines; 2cb4433, 44afd22 sunset close with Poppins)
 
 ## Delivery 3: 2D anchors on glTF nodes
 
@@ -71,9 +72,11 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [~] CHANGELOG entry for v0.5.0 written; release notes page pending
 - [ ] README: badges, features, install, what the engine can produce
 - [ ] docs: motion effects, post 3D, overlay, images with licences
-- [ ] demo videos rendered by this engine, with fonts and their OFL licence
-- [ ] `cargo package` check for both crates (temporary patch override, not committed)
-- [ ] document the two-step publish order with exact commands
+- [x] demo videos: the owner switched video production off (Telegram 287073146), so 0.5.0 publishes no videos of our own making
+- [x] fonts carry their licences: Noto Sans Display Bold (`examples/motion/OFL.txt`) and Poppins Bold (`examples/motion/Poppins-OFL.txt`), both SIL OFL 1.1
+- [x] `cargo package` check: `tramavelo-ease` packages clean (9 files, 29.2 KiB); the engine cannot resolve `tramavelo-ease 0.1.0` from the registry until the first publish, which is the reason for the order below. Its package contents are checked with `cargo package --list`: 275 files, 10.2 MiB uncompressed, about 4.6 MiB compressed. `docs/` and `examples/motion/data/` were removed from `include` because they pushed the crate past the registry size limit.
+- [x] two-step publish order documented with exact commands (`docs/release-v0.5.0.md#crates`)
+- [x] release notes page `docs/release-v0.5.0.md`
 - [ ] merge to main, tag v0.5.0, GitHub release
 - [ ] close the issues that are actually done, each with its commit
 

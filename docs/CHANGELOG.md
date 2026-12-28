@@ -17,6 +17,12 @@ Motion 2D and 3D finishing work. Every entry below is in `next-version-motion`.
 - A Python authoring builder that emits schema-1 scenes and validates them with `motion --check`. [#89](https://github.com/kathennn/tramavelo/issues/89)
 - Ordered per-layer effect stacks: blur, shadow, glow, outline and motion blur, each with a keyframed strength, plus named `effect_presets`. [#90](https://github.com/kathennn/tramavelo/issues/90)
 - `render --motion-overlay SCENE.json` composites a motion scene over each glTF frame, and the scene, its fonts and its images join the manifest fingerprint.
+- Path morph: a shape can keyframe a whole `ops` list and the renderer interpolates between outlines point by point. [#85](https://github.com/kathennn/tramavelo/issues/85)
+- Groups clip to an arbitrary path with an optional feathered edge, so a circular magnifier over a map is a clip instead of a mask image. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- SVG artwork imports as native paths: shapes, groups, `transform=`, `viewBox`, gradients-to-solid colours and stroke widths become scene layers that scale crisply under a camera zoom. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- Blend modes on layers and groups (`multiply`, `screen`, `overlay`), which is how an impact flash and a vignette are a wash rather than a stack of translucent rectangles. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- `motion --check` reports the layer effects it compiled and their cost class (`none`, `light`, `moderate`, `heavy`).
+- Three story scenes authored natively as the acceptance test for the motion work: a wave impact, a route across a Pacific-centred map built from public-domain Natural Earth coastlines, and a sunset close with a Poppins caption track. [#82](https://github.com/kathennn/tramavelo/issues/82)
 
 ### 3D finishing
 
