@@ -42,7 +42,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [ ] #77 reduce opaque base-color shimmer with linear-light mipmaps
 - [x] #78 opt-in hemispheric ambient look
 - [x] #79 expose CPU quality settings and effective render options in sequences
-- [ ] #80 CPU-first examples gallery and first-video workflow test
+- [~] #80 CPU-first examples gallery written; first-video workflow test pending
 
 ## Release chores
 
