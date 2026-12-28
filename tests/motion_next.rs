@@ -207,9 +207,10 @@ fn invalid_next_version_scenes_fail_with_a_clear_message() {
     let work = Scratch::new();
     let mut bad = red_rect(0., 0.);
     bad["keys"] = json!([{"at_ms":0,"transform":{"x":0},"ease":{"cubic_bezier":[1.4,0,0.2,1]}}]);
-    let err = Project::open(&work.write("bad-ease.json", &scene(64, 64, 10, 2, vec![bad])))
-        .unwrap_err()
-        .to_string();
+    let err = match Project::open(&work.write("bad-ease.json", &scene(64, 64, 10, 2, vec![bad]))) {
+        Ok(_) => panic!("a bad bezier must fail"),
+        Err(e) => e.to_string(),
+    };
     assert!(err.contains("cubic_bezier"), "{err}");
 
     let mut trim = json!({"content":{"kind":"shape",
@@ -217,8 +218,9 @@ fn invalid_next_version_scenes_fail_with_a_clear_message() {
                  "trim":{"from":0.8,"to":0.2}},
         "stroke":{"color":[255,0,0,255],"width":2}}});
     trim["keys"] = json!([]);
-    let err = Project::open(&work.write("bad-trim.json", &scene(64, 64, 10, 2, vec![trim])))
-        .unwrap_err()
-        .to_string();
+    let err = match Project::open(&work.write("bad-trim.json", &scene(64, 64, 10, 2, vec![trim]))) {
+        Ok(_) => panic!("a reversed trim must fail"),
+        Err(e) => e.to_string(),
+    };
     assert!(err.contains("trim"), "{err}");
 }
