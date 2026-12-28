@@ -45,6 +45,20 @@ struct Material {
     metallic: f32,
     #[serde(default = "rough")]
     roughness: f32,
+    #[serde(default = "one")]
+    opacity: f32,
+    #[serde(default)]
+    rim_opacity: f32,
+    #[serde(default = "two")]
+    rim_falloff: f32,
+    #[serde(default)]
+    double_sided: bool,
+}
+fn two() -> f32 {
+    2.
+}
+fn one() -> f32 {
+    1.
 }
 fn rough() -> f32 {
     0.65
@@ -655,16 +669,32 @@ fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
     )?;
     let mut b = Build::default();
     let mut materials = Vec::new();
+    let mut rim_used = false;
     for (name, m) in &scene.materials {
         expect(
             id(name)
                 && range(m.base_color, 0., 1.)
                 && range(m.emissive, 0., 1.)
-                && range([m.metallic, m.roughness], 0., 1.),
+                && range([m.metallic, m.roughness], 0., 1.)
+                && range([m.opacity, m.rim_opacity], 0., 1.)
+                && range([m.rim_falloff], 0.05, 64.),
             format!("invalid material {name:?}"),
         )?;
         b.material_ids.insert(name.clone(), materials.len());
-        materials.push(json!({"name":name,"pbrMetallicRoughness":{"baseColorFactor":[m.base_color[0],m.base_color[1],m.base_color[2],1.],"metallicFactor":m.metallic,"roughnessFactor":m.roughness},"emissiveFactor":m.emissive}));
+        let mut material = json!({"name":name,"pbrMetallicRoughness":{"baseColorFactor":[m.base_color[0],m.base_color[1],m.base_color[2],m.opacity],"metallicFactor":m.metallic,"roughnessFactor":m.roughness},"emissiveFactor":m.emissive});
+        if m.opacity < 1. || m.rim_opacity > 0. {
+            material["alphaMode"] = json!("BLEND");
+        }
+        if m.double_sided {
+            material["doubleSided"] = json!(true);
+        }
+        if m.rim_opacity > 0. {
+            // Tramavelo-only: glTF has no view-dependent alpha, so a renderer
+            // that does not know this extension sees plain blended glass.
+            material["extensions"] = json!({"TRAMAVELO_rim_opacity":{"rim":m.rim_opacity,"falloff":m.rim_falloff}});
+            rim_used = true;
+        }
+        materials.push(material);
     }
     validate_nodes(scene, &scene.nodes, 1, &mut BTreeSet::new())?;
     let mut dependencies = BTreeMap::new();
@@ -696,6 +726,9 @@ fn compile(scene: &Scene) -> R<(Vec<u8>, Value)> {
     b.validate_scales()?;
     let mut report = json!({"schema":1,"nodes":b.nodes.len(),"meshes":b.meshes.len(),"expanded_vertices":b.vertices,"expanded_triangles":b.triangles,"cameras":b.cameras.len(),"lights":b.lights.len(),"animations":animations.len()});
     let mut gltf = json!({"asset":{"version":"2.0","generator":"Tramavelo procedural scene schema 1"},"scene":0,"scenes":[{"nodes":roots}],"nodes":b.nodes,"meshes":b.meshes,"materials":materials,"cameras":b.cameras});
+    if rim_used {
+        gltf["extensionsUsed"] = json!(["TRAMAVELO_rim_opacity"]);
+    }
     if !animations.is_empty() {
         gltf["animations"] = json!(animations);
     }

@@ -43,7 +43,9 @@ pub(super) fn fragments<const N: usize>(
     for &id in ids {
         let tri = &tris[id];
         let material = &asset.materials[tri.mat];
-        if !matches!(material.alpha, Alpha::Blend) || material.base.w <= 0. {
+        if !matches!(material.alpha, Alpha::Blend)
+            || (material.base.w <= 0. && material.rim_opacity <= 0.)
+        {
             continue;
         }
         let [a, b, c] = tri.pos;
@@ -94,13 +96,23 @@ pub(super) fn fragments<const N: usize>(
                     }
                     let (u, v) = (u as f32, v as f32);
                     let at = interpolate(tri, u, v, inv);
-                    let alpha = (material.base.w
+                    let mut alpha = material.base.w
                         * at.c.w
                         * material
                             .base_map
                             .map(|s| tex(&asset.images[s.image], s, at.uv, false).w)
-                            .unwrap_or(1.))
-                    .clamp(0., 1.);
+                            .unwrap_or(1.);
+                    if material.rim_opacity > 0. {
+                        // Grazing angles see more of the shell's thickness, so the
+                        // rim term is what makes stylized glass read as glass.
+                        let n = at.n.normalize_or_zero();
+                        let eye = view.world.w_axis.truncate();
+                        let v = (eye - at.xyz).normalize_or_zero();
+                        let facing = n.dot(v).abs().clamp(0., 1.);
+                        alpha = alpha * material.face_opacity
+                            + material.rim_opacity * (1. - facing).powf(material.rim_falloff);
+                    }
+                    let alpha = alpha.clamp(0., 1.);
                     if !alpha.is_finite() || alpha <= 0. {
                         continue;
                     }

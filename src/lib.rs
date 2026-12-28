@@ -165,6 +165,15 @@ pub struct Material {
     pub double: bool,
     pub emissive: Vec3,
     pub emissive_map: Option<Sampler>,
+    /// Tramavelo extension `TRAMAVELO_rim_opacity`: multiplies the blended
+    /// face alpha. 1 (the default) leaves the glTF alpha untouched.
+    pub face_opacity: f32,
+    /// Alpha added where the surface turns away from the eye, which is how a
+    /// stylized glass shell stays clear face-on and opaque at its silhouette.
+    /// 0 (the default) is plain glTF blending.
+    pub rim_opacity: f32,
+    /// Exponent of the rim ramp. Larger keeps the rim inside a thinner band.
+    pub rim_falloff: f32,
 }
 #[derive(Debug)]
 pub struct Mip {
@@ -542,6 +551,9 @@ impl Asset {
             double: false,
             emissive: Vec3::ZERO,
             emissive_map: None,
+            face_opacity: 1.,
+            rim_opacity: 0.,
+            rim_falloff: 2.,
         });
         let images = images.into_iter().map(texels).collect::<Result<Vec<_>>>()?;
         Ok(Self {
@@ -968,6 +980,7 @@ fn parse_material(m: gltf::Material<'_>) -> Result<Material> {
         gltf::material::AlphaMode::Mask => Alpha::Mask(m.alpha_cutoff().unwrap_or(0.5)),
         gltf::material::AlphaMode::Blend => Alpha::Blend,
     };
+    let (face_opacity, rim_opacity, rim_falloff) = rim_opacity(m.extensions())?;
     Ok(Material {
         name: m.name().unwrap_or("unnamed").into(),
         base: p.base_color_factor().into(),
@@ -987,7 +1000,38 @@ fn parse_material(m: gltf::Material<'_>) -> Result<Material> {
         double: m.double_sided(),
         emissive: Vec3::from(m.emissive_factor()) * m.emissive_strength().unwrap_or(1.),
         emissive_map: m.emissive_texture().map(info).transpose()?,
+        face_opacity,
+        rim_opacity,
+        rim_falloff,
     })
+}
+fn rim_opacity(e: Option<&serde_json::Map<String, serde_json::Value>>) -> Result<(f32, f32, f32)> {
+    let Some(v) = e.and_then(|e| e.get("TRAMAVELO_rim_opacity")) else {
+        return Ok((1., 0., 2.));
+    };
+    let number = |k: &str, d: f32| -> Result<f32> {
+        match v.get(k) {
+            None => Ok(d),
+            Some(x) => x
+                .as_f64()
+                .map(|x| x as f32)
+                .ok_or_else(|| err(format!("TRAMAVELO_rim_opacity.{k} must be a number"))),
+        }
+    };
+    let (face, rim, falloff) = (
+        number("face", 1.)?,
+        number("rim", 0.)?,
+        number("falloff", 2.)?,
+    );
+    if !(0. ..=1.).contains(&face)
+        || !(0. ..=1.).contains(&rim)
+        || !(0.05 ..=64.).contains(&falloff)
+    {
+        return Err(err(
+            "TRAMAVELO_rim_opacity needs face and rim in 0..1 and falloff in 0.05..64",
+        ));
+    }
+    Ok((face, rim, falloff))
 }
 fn texels(img: image::Data) -> Result<Texels> {
     use gltf::image::Format as F;

@@ -2279,6 +2279,9 @@ mod tests {
             double: false,
             emissive: Vec3::ONE,
             emissive_map: Some(base),
+            face_opacity: 1.,
+            rim_opacity: 0.,
+            rim_falloff: 2.,
         };
         let plan = MaterialLookups::for_material(&images, &m);
         assert!(plan.base_orm_taps && plan.base_emission_value && plan.packed_orm_ao);

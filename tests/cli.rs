@@ -574,3 +574,126 @@ fn first_video_workflow_and_gallery_examples() {
         );
     }
 }
+
+fn decode_png(bytes: &[u8]) -> (usize, usize, Vec<[u8; 4]>) {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes.to_vec()));
+    decoder.set_transformations(png::Transformations::normalize_to_color8());
+    let mut reader = decoder.read_info().unwrap();
+    let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader.next_frame(&mut buf).unwrap();
+    let bpp = match info.color_type {
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        other => panic!("unexpected color type {other:?}"),
+    };
+    let pixels = buf[..info.buffer_size()]
+        .chunks_exact(bpp)
+        .map(|p| [p[0], p[1], p[2], if bpp == 4 { p[3] } else { 255 }])
+        .collect();
+    (info.width as usize, info.height as usize, pixels)
+}
+
+fn max_channel_delta(a: &[[u8; 4]], b: &[[u8; 4]]) -> Vec<i32> {
+    a.iter()
+        .zip(b)
+        .map(|(p, q)| (0..3).map(|k| (i32::from(p[k]) - i32::from(q[k])).abs()).max().unwrap())
+        .collect()
+}
+
+/// #73: view-dependent rim opacity for stylized glass. Face-on the shell stays
+/// clear enough to read the lamp through it; toward the silhouette the rim
+/// term thickens, and it follows the camera when the pose changes.
+#[test]
+fn rim_opacity_thickens_glass_at_grazing_angles() {
+    let t = Temp::new("rim");
+    let scene = fs::read_to_string("examples/procedural/rim-glass.json").unwrap();
+    let flat = scene.replace("\"rim_opacity\": 0.9", "\"rim_opacity\": 0.0");
+    assert_ne!(flat, scene, "the example still carries a rim opacity");
+    let build = |name: &str, text: &str| -> PathBuf {
+        let src = t.0.join(format!("{name}.json"));
+        fs::write(&src, text).unwrap();
+        let glb = t.0.join(format!("{name}.glb"));
+        let r = run(&[
+            "scene",
+            "build",
+            src.to_str().unwrap(),
+            "--output",
+            glb.to_str().unwrap(),
+        ]);
+        assert!(
+            r.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        glb
+    };
+    let glass = build("rim", &scene);
+    let plain = build("flat", &flat);
+    let lights = t.0.join("lights.json");
+    fs::write(
+        &lights,
+        r#"{"formats":[{"camera":{"name":"camera"},"area_lights_and_proxies":[]}]}"#,
+    )
+    .unwrap();
+    let shot = |glb: &Path, camera: &str, name: &str| -> (usize, usize, Vec<[u8; 4]>) {
+        let out = t.0.join(format!("{name}.png"));
+        let r = run(&[
+            "render",
+            glb.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+            "--size",
+            "320x180",
+            "--quality",
+            "balanced",
+            "--camera",
+            camera,
+            "--lighting",
+            lights.to_str().unwrap(),
+            "--overwrite",
+        ]);
+        assert!(
+            r.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        decode_png(&fs::read(out).unwrap())
+    };
+    let center = |(w, h, _): &(usize, usize, Vec<[u8; 4]>), delta: &[i32]| -> f64 {
+        let (cx, cy) = (w / 2, h / 2);
+        let mut sum = 0;
+        let mut n = 0;
+        for y in cy - 5..=cy + 5 {
+            for x in cx - 5..=cx + 5 {
+                sum += delta[y * w + x];
+                n += 1;
+            }
+        }
+        f64::from(sum) / f64::from(n)
+    };
+    for camera in ["front", "oblique"] {
+        let rim = shot(&glass, camera, &format!("rim-{camera}"));
+        let flat = shot(&plain, camera, &format!("flat-{camera}"));
+        let delta = max_channel_delta(&rim.2, &flat.2);
+        let peak = *delta.iter().max().unwrap();
+        let band = delta.iter().filter(|d| **d > 20).count();
+        let (w, h, _) = rim;
+        assert!(
+            peak > 40,
+            "{camera}: the rim never reaches a visible opacity (peak delta {peak})"
+        );
+        assert!(
+            band > 150 && band < w * h / 2,
+            "{camera}: the rim should be a band at the silhouette, not the whole shell ({band} pixels of {})",
+            w * h
+        );
+        let face = center(&rim, &delta);
+        assert!(
+            face < 6.,
+            "{camera}: face-on glass must stay clear (mean delta {face:.1})"
+        );
+    }
+    let a = shot(&glass, "front", "pose-a");
+    let b = shot(&glass, "oblique", "pose-b");
+    assert_ne!(a.2, b.2, "the rim follows the camera");
+}

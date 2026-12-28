@@ -19,7 +19,7 @@ native-media = ["dep:rff-core", "dep:rff-codec", "dep:rff-codec-h264", "dep:rff-
 local-bridge = ["dep:cap-std", "dep:cap-fs-ext", "dep:tempfile", "dep:libc"]
 
 [dependencies]
-gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform"] }
+gltf = { version = "1.4", features = ["KHR_lights_punctual", "KHR_materials_emissive_strength", "KHR_texture_transform", "extensions"] }
 glam = "0.30"
 imgdec = { package = "image", version = "0.25", default-features = false, features = ["png", "jpeg"] }
 cap-std = { version = "=4.0.3", optional = true }
