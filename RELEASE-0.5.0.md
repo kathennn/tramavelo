@@ -39,8 +39,8 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 
 ## Release chores
 
-- [ ] version 0.5.0 in Cargo.toml, Cargo.lock, README, docs, workflows
-- [ ] CHANGELOG entry for v0.5.0 and a release notes page
+- [x] version 0.5.0 in Cargo.toml, Cargo.lock, desktop CMake, README, workflows
+- [~] CHANGELOG entry for v0.5.0 written; release notes page pending
 - [ ] README: badges, features, install, what the engine can produce
 - [ ] docs: motion effects, post 3D, overlay, images with licences
 - [ ] demo videos rendered by this engine, with fonts and their OFL licence
@@ -48,3 +48,13 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [ ] document the two-step publish order with exact commands
 - [ ] merge to main, tag v0.5.0, GitHub release
 - [ ] close the issues that are actually done, each with its commit
+
+## Where the next run starts
+
+1. Finish #71-#74, #77, #80, each with its fixture and measurement.
+2. Close the motion gaps: path morph (#85), path clip and SVG import (#90),
+   and the three reference scenes (#82).
+3. Then the release: release notes page, README images and demo videos with
+   their font licences, `cargo package` check with a temporary patch override,
+   documented two-step publish order, merge to `main`, tag and GitHub release
+   `v0.5.0`, and one closing comment per issue naming its commit.

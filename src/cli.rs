@@ -253,6 +253,10 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "presets" {
         return presets::run(&a[1..]);
     }
+    if cmd == "post" && a.get(1).is_some_and(|x| x == "--help" || x == "-h") {
+        println!("{}", post::HELP);
+        return Ok(());
+    }
     if cmd == "post" {
         let path = Path::new(a.get(1).ok_or("post expects IN.png")?);
         return post::run(path, &Opt::parse(&a[2..], &["output","depth","near","far","focus","aperture","max-radius","dof-scale","bloom-threshold","bloom-radius","bloom-intensity","exposure","contrast","saturation","temperature","vignette","grain","grain-seed","format"], &["no-bloom","no-grade","no-grain"])?);
