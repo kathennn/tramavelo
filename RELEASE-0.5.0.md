@@ -33,7 +33,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [x] #75 report missing tangents and ignored texture transforms in GLB validation
 - [x] #76 FFmpeg MP4 export with explicit SDR conversion and tags
 - [ ] #77 reduce opaque base-color shimmer with linear-light mipmaps
-- [x] #78 opt-in hemispheric ambient look (fixture + measurements; automated test pending)
+- [x] #78 opt-in hemispheric ambient look
 - [x] #79 expose CPU quality settings and effective render options in sequences
 - [ ] #80 CPU-first examples gallery and first-video workflow test
 

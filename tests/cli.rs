@@ -423,3 +423,89 @@ fn default_binary_explains_missing_native_media_feature() {
         assert!(String::from_utf8_lossy(&out.stderr).contains("build with --features native-media"));
     }
 }
+
+/// #78: under ambient light alone the flat term cannot tell a polished metal
+/// from a rough one. The hemispheric look must separate them, lift a matte
+/// control, and leave the default render untouched.
+#[test]
+fn hemispheric_ambient_separates_metals_and_keeps_the_default() {
+    let t = Temp::new("ambient");
+    let glb = t.0.join("amb.glb");
+    let build = run(&[
+        "scene",
+        "build",
+        "examples/procedural/ambient-hemispheric.json",
+        "--output",
+        glb.to_str().unwrap(),
+    ]);
+    assert!(build.status.success(), "{}", String::from_utf8_lossy(&build.stderr));
+    let lights = t.0.join("lights.json");
+    fs::write(
+        &lights,
+        r#"{"formats":[{"camera":{"name":"camera"},"area_lights_and_proxies":[]}]}"#,
+    )
+    .unwrap();
+    let render = |name: &str, extra: &[&str]| -> Vec<u8> {
+        let out = t.0.join(format!("{name}.png"));
+        let mut args = vec![
+            "render",
+            glb.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+            "--size",
+            "320x180",
+            "--quality",
+            "balanced",
+            "--lighting",
+            lights.to_str().unwrap(),
+            "--overwrite",
+        ];
+        args.extend_from_slice(extra);
+        let r = run(&args);
+        assert!(r.status.success(), "{name}: {}", String::from_utf8_lossy(&r.stderr));
+        fs::read(out).unwrap()
+    };
+    let flat = render("flat", &[]);
+    let flat_again = render("flat-again", &[]);
+    assert_eq!(flat, flat_again, "the default render is deterministic");
+    let hemi = render(
+        "hemi",
+        &[
+            "--reference-settings",
+            "examples/ambient-hemispheric.look.json",
+        ],
+    );
+    assert_ne!(flat, hemi, "the look changes the frame");
+    let px = |bytes: &[u8], x: u32, y: u32| -> (i32, i32, i32) {
+        let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes.to_vec()));
+        decoder.set_transformations(png::Transformations::normalize_to_color8());
+        let mut reader = decoder.read_info().unwrap();
+        let mut buf = vec![0; reader.output_buffer_size().unwrap()];
+        let info = reader.next_frame(&mut buf).unwrap();
+        let bpp = match info.color_type {
+            png::ColorType::Rgb => 3,
+            png::ColorType::Rgba => 4,
+            _ => panic!("unexpected colour type"),
+        };
+        let i = (y as usize * info.width as usize + x as usize) * bpp;
+        (buf[i] as i32, buf[i + 1] as i32, buf[i + 2] as i32)
+    };
+    let at = |bytes: &[u8], x: u32| px(bytes, x, 95);
+    let delta = |a: (i32, i32, i32), b: (i32, i32, i32)| {
+        (a.0 - b.0).abs() + (a.1 - b.1).abs() + (a.2 - b.2).abs()
+    };
+    let (flat_polished, flat_brushed) = (at(&flat, 75), at(&flat, 160));
+    assert!(
+        delta(flat_polished, flat_brushed) < 12,
+        "flat ambient cannot separate the metals: {flat_polished:?} vs {flat_brushed:?}"
+    );
+    let (polished, brushed, matte) = (at(&hemi, 75), at(&hemi, 160), at(&hemi, 245));
+    assert!(
+        delta(polished, brushed) > 40,
+        "the look must separate the metals: {polished:?} vs {brushed:?}"
+    );
+    assert!(
+        matte.0 > brushed.0,
+        "the matte control faces the bright sky: {matte:?} vs {brushed:?}"
+    );
+}

@@ -2,9 +2,33 @@
 
 Changes in development and in the published versions. See [usage and compatibility](usage.md) for current commands.
 
-## Unreleased
+## v0.5.0 · in development
 
-No changes listed.
+Motion 2D and 3D finishing work. Every entry below is in `next-version-motion`.
+
+### Motion 2D
+
+- Text and captions take an outline and a shadow, and captions can scale the active word without reflowing its neighbours. [#83](https://github.com/kathennn/tramavelo/issues/83)
+- Overshoot easings (`back`, `elastic`, `bounce`, `cubic_bezier`) and keys that set only the properties they animate. [#84](https://github.com/kathennn/tramavelo/issues/84)
+- Trim-path draw-on and animated dash offsets for stroked paths. [#85](https://github.com/kathennn/tramavelo/issues/85)
+- Deterministic particles and group instancing with a seed, reported in `--check`. [#86](https://github.com/kathennn/tramavelo/issues/86)
+- Path following and a keyframed 2D camera with pivot, parallax and seeded shake. [#87](https://github.com/kathennn/tramavelo/issues/87)
+- Counters with locale grouping, prefixes, suffixes and text templates. [#88](https://github.com/kathennn/tramavelo/issues/88)
+- A Python authoring builder that emits schema-1 scenes and validates them with `motion --check`. [#89](https://github.com/kathennn/tramavelo/issues/89)
+- Ordered per-layer effect stacks: blur, shadow, glow, outline and motion blur, each with a keyframed strength, plus named `effect_presets`. [#90](https://github.com/kathennn/tramavelo/issues/90)
+- `render --motion-overlay SCENE.json` composites a motion scene over each glTF frame, and the scene, its fonts and its images join the manifest fingerprint.
+
+### 3D finishing
+
+- A camera depth buffer (`render --depth-out`) and a `post` command that applies depth of field, bloom, a colour grade and film grain to any rendered PNG.
+- Shadow maps at 1024 with a smooth-normal bias, which removes the blotches that curved surfaces carried at 384.
+- An opt-in hemispheric ambient look with sky and ground radiance and a roughness-dependent specular response. [#78](https://github.com/kathennn/tramavelo/issues/78)
+
+### CLI and validation
+
+- `validate` and `inspect` report normal maps without tangents and `KHR_texture_transform` on normal or occlusion slots. [#75](https://github.com/kathennn/tramavelo/issues/75)
+- The FFmpeg MP4 path converts to limited-range BT.709 and tags the stream. [#76](https://github.com/kathennn/tramavelo/issues/76)
+- `scene sequence preview` and `render` take `--quality preview|balanced|max` and report the effective options. [#79](https://github.com/kathennn/tramavelo/issues/79)
 
 ## v0.4.0 · 26 December 2026
 
