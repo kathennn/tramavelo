@@ -115,6 +115,7 @@ enum Form {
     Cylinder,
     Cone,
     Lathe,
+    Water,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -130,6 +131,97 @@ struct Primitive {
     ends: Option<Ends>,
     #[serde(default = "crease")]
     crease_deg: f32,
+    /// Height of the water surface, as a fraction of the profile's height range.
+    #[serde(default = "half")]
+    fill: f32,
+    #[serde(default = "rings")]
+    rings: u16,
+    #[serde(default = "amplitude")]
+    amplitude: f32,
+    #[serde(default = "period")]
+    period: f32,
+    #[serde(default)]
+    phase: f32,
+    #[serde(default)]
+    seed: f32,
+    #[serde(default)]
+    animation: Option<String>,
+}
+fn half() -> f32 {
+    0.5
+}
+fn rings() -> u16 {
+    14
+}
+fn amplitude() -> f32 {
+    0.008
+}
+fn period() -> f32 {
+    1.6
+}
+/// A bounded ripple over a vessel profile, expanded into concentric rings.
+struct Water {
+    profile: Vec<[f32; 2]>,
+    fill: f32,
+    rings: u16,
+    segments: u16,
+    amplitude: f32,
+    period: f32,
+    phase: f32,
+    seed: f32,
+    animation: String,
+}
+impl Primitive {
+    fn water(&self) -> R<Option<Water>> {
+        if !matches!(self.shape, Form::Water) {
+            return Ok(None);
+        }
+        let Some(profile) = &self.profile else {
+            return Err("a water primitive needs the vessel \"profile\"".into());
+        };
+        expect(
+            (2..=64).contains(&profile.len()),
+            format!("a water profile needs 2..=64 samples, got {}", profile.len()),
+        )?;
+        expect(
+            profile.windows(2).all(|w| w[1][1] > w[0][1]),
+            "water profile heights must strictly increase",
+        )?;
+        expect(
+            profile
+                .iter()
+                .all(|p| p[0].is_finite() && p[1].is_finite() && p[0] >= 0.),
+            "water profile samples need a finite radius and height",
+        )?;
+        expect((0. ..=1.).contains(&self.fill), "water fill must be in 0..=1")?;
+        expect((2..=48).contains(&self.rings), "water rings must be 2..=48")?;
+        expect(
+            (0. ..=0.25).contains(&self.amplitude),
+            "water amplitude must be in 0..=0.25",
+        )?;
+        expect(
+            (0.05 ..=60.).contains(&self.period),
+            "water period must be in 0.05..=60 seconds",
+        )?;
+        let segments = self.segments.unwrap_or(48);
+        expect(
+            (8..=128).contains(&segments),
+            "water segments must be 8..=128",
+        )?;
+        let animation = self.animation.clone().unwrap_or_else(|| "Ripple".into());
+        expect(id(&animation), format!("invalid water animation name {animation:?}"))?;
+        Ok(Some(Water {
+            profile: profile.clone(),
+            fill: self.fill,
+            rings: self.rings,
+            segments,
+            amplitude: self.amplitude,
+            period: self.period,
+            phase: self.phase,
+            seed: self.seed,
+            animation,
+        }))
+    }
 }
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -287,14 +379,14 @@ enum TrackProperty {
     RotationDeg,
     Scale,
 }
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Interpolation {
     #[default]
     Linear,
     Step,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Track {
     target: String,
@@ -303,7 +395,7 @@ struct Track {
     interpolation: Interpolation,
     keys: Vec<Key>,
 }
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Key {
     time: f32,
@@ -451,7 +543,9 @@ fn validate_nodes(
                 scene.materials.contains_key(&p.material),
                 format!("{} references missing material {:?}", n.id, p.material),
             )?;
-            p.shape(&mut Vec::new())?;
+            if p.water()?.is_none() {
+                p.shape(&mut Vec::new())?;
+            }
         }
         if let Some(g) = &n.group {
             expect(
@@ -551,6 +645,7 @@ struct Build {
     mesh_ids: BTreeMap<(String, usize), usize>,
     material_ids: BTreeMap<String, usize>,
     textured: BTreeSet<String>,
+    water_tracks: BTreeMap<String, Vec<Track>>,
     images: Vec<Value>,
     textures: Vec<Value>,
     texture_ids: BTreeMap<String, usize>,
@@ -624,6 +719,21 @@ fn tangents(m: &mesh::Mesh) -> Vec<[f32; 4]> {
         })
         .collect()
 }
+/// Vessel radius at a height, from the profile samples around it.
+fn radius_at(profile: &[[f32; 2]], height: f32) -> f32 {
+    for w in profile.windows(2) {
+        let ([r0, y0], [r1, y1]) = (w[0], w[1]);
+        if height <= y1 {
+            let t = if y1 > y0 {
+                ((height - y0) / (y1 - y0)).clamp(0., 1.)
+            } else {
+                0.
+            };
+            return r0 + (r1 - r0) * t;
+        }
+    }
+    profile[profile.len() - 1][0]
+}
 fn extrema(v: [f32; 3]) -> (f32, f32) {
     let [x, y, z] = v;
     (x.min(y).min(z), x.max(y).max(z))
@@ -639,6 +749,9 @@ impl Build {
                 p.material
             ),
         )?;
+        self.mesh_for(shape, material)
+    }
+    fn mesh_for(&mut self, shape: Shape, material: usize) -> R<usize> {
         let key = shape.key();
         let g = if let Some(&g) = self.geometry.get(&key) {
             g
@@ -714,8 +827,12 @@ impl Build {
         self.scales.push(extrema(n.scale));
         let mut q = rotation(n.rotation_deg);
         let mut value = json!({"name":name,"translation":n.translation,"scale":n.scale});
+        let mut rings = Vec::new();
         if let Some(p) = &n.primitive {
-            value["mesh"] = json!(self.mesh(p)?);
+            match p.water()? {
+                Some(w) => rings = self.water(&w, &name, index, p, depth)?,
+                None => value["mesh"] = json!(self.mesh(p)?),
+            }
         }
         if let Some(c) = &n.camera {
             expect(self.cameras.len() < 16, "scene supports up to 16 cameras")?;
@@ -749,7 +866,7 @@ impl Build {
             self.lights.push(light);
         }
         value["rotation"] = json!(q.to_array());
-        let mut children = Vec::new();
+        let mut children = rings;
         for child in n
             .group
             .iter()
@@ -763,6 +880,95 @@ impl Build {
         }
         self.nodes[index] = value;
         Ok(index)
+    }
+    /// Expands a water surface into one node per concentric ring. Each ring is
+    /// a shallow cone, so a ring's vertical motion tilts its normals and the
+    /// highlight travels; the outermost ring stops at the vessel wall.
+    fn water(
+        &mut self,
+        w: &Water,
+        parent_name: &str,
+        parent: usize,
+        p: &Primitive,
+        depth: usize,
+    ) -> R<Vec<usize>> {
+        let material = self.material_ids[&p.material];
+        let (lo, hi) = (w.profile[0][1], w.profile[w.profile.len() - 1][1]);
+        let height = lo + (hi - lo) * w.fill;
+        let radius = radius_at(&w.profile, height);
+        expect(
+            radius > 1e-3,
+            "water fill sits where the vessel profile has no radius",
+        )?;
+        let rings = usize::from(w.rings);
+        let steps = 16usize;
+        let mut out = Vec::with_capacity(rings);
+        for k in 0..rings {
+            let r0 = radius * k as f32 / rings as f32;
+            let r1 = radius * (k + 1) as f32 / rings as f32;
+            let tilt = if k % 2 == 0 { 1. } else { -1. };
+            let lathe = Lathe {
+                profile: vec![
+                    [r0.max(1e-3), -w.amplitude * tilt],
+                    [r1, w.amplitude * tilt],
+                ],
+                segments: w.segments,
+                cap_start: false,
+                cap_end: false,
+                crease_deg: 20.,
+            };
+            let index = match self.lathes.iter().position(|q| *q == lathe) {
+                Some(i) => i,
+                None => {
+                    self.lathes.push(lathe);
+                    self.lathes.len() - 1
+                }
+            };
+            let mesh = self.mesh_for(Shape::Lathe(index as u16), material)?;
+            let name = format!("{parent_name}/ring{k}");
+            expect(
+                self.nodes.len() < MAX_NODES && depth + 1 <= MAX_DEPTH,
+                "expanded scene exceeds 1,024 nodes or 16 levels",
+            )?;
+            expect(
+                self.node_ids.insert(name.clone(), self.nodes.len()).is_none(),
+                format!("duplicate expanded node path {name:?}"),
+            )?;
+            self.nodes.push(json!({
+                "name": name,
+                "translation": [0., height, 0.],
+                "scale": [1., 1., 1.],
+                "rotation": [0., 0., 0., 1.],
+                "mesh": mesh,
+            }));
+            self.parents.push(Some(parent));
+            self.scales.push((1., 1.));
+            out.push(self.nodes.len() - 1);
+            if w.amplitude > 0. {
+                let phase = w.phase + k as f32 * 0.45 + w.seed;
+                let keys = (0..=steps)
+                    .map(|i| {
+                        let t = w.period * i as f32 / steps as f32;
+                        let y = height
+                            + w.amplitude * (std::f32::consts::TAU * (t / w.period + phase)).sin();
+                        Key {
+                            time: t,
+                            value: [0., y, 0.],
+                        }
+                    })
+                    .collect();
+                self.water_tracks
+                    .entry(w.animation.clone())
+                    .or_default()
+                    .push(Track {
+                        target: name,
+                        property: TrackProperty::Translation,
+                        interpolation: Interpolation::Linear,
+                        keys,
+                    });
+            }
+        }
+        Ok(out)
     }
     fn animation(&mut self, name: &str, tracks: &[Track]) -> R<Value> {
         expect(
@@ -937,9 +1143,21 @@ fn compile(scene: &Scene, dir: &Path) -> R<(Vec<u8>, Value)> {
         !b.meshes.is_empty() && !b.cameras.is_empty(),
         "scene needs at least one primitive and one perspective camera",
     )?;
+    let generated = std::mem::take(&mut b.water_tracks);
     let mut animations = Vec::new();
+    let mut declared = BTreeSet::new();
     for (name, tracks) in &scene.animations {
-        animations.push(b.animation(name, tracks)?);
+        declared.insert(name.clone());
+        let mut all = tracks.clone();
+        if let Some(extra) = generated.get(name) {
+            all.extend(extra.iter().cloned());
+        }
+        animations.push(b.animation(name, &all)?);
+    }
+    for (name, tracks) in &generated {
+        if !declared.contains(name) {
+            animations.push(b.animation(name, tracks)?);
+        }
     }
     b.validate_scales()?;
     let mut report = json!({"schema":1,"nodes":b.nodes.len(),"meshes":b.meshes.len(),"expanded_vertices":b.vertices,"expanded_triangles":b.triangles,"cameras":b.cameras.len(),"lights":b.lights.len(),"images":b.images.len(),"lathe_profiles":b.lathes.len(),"animations":animations.len()});

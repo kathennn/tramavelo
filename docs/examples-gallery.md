@@ -39,6 +39,7 @@ tramavelo video /tmp/signal-frames --fps 30 --size 360x640 --count 60 --output /
 | [`procedural/beacon-keeper.json`](../examples/procedural/beacon-keeper.json) | Native 3D authoring: boxes, spheres, cylinders and cones with materials and animation | `tramavelo scene build examples/procedural/beacon-keeper.json --output /tmp/beacon.glb` |
 | [`procedural/ambient-hemispheric.json`](../examples/procedural/ambient-hemispheric.json) | Polished and brushed metal plus a matte control under the opt-in hemispheric ambient | `tramavelo scene build examples/procedural/ambient-hemispheric.json --output /tmp/amb.glb` |
 | [`procedural/texture-shimmer.json`](../examples/procedural/texture-shimmer.json) | A fine checker on a barrel beside a flat-colour control, with a camera pan for measuring minified shimmer | `python3 examples/procedural/make_textures.py && tramavelo scene build examples/procedural/texture-shimmer.json --output /tmp/shimmer.glb` |
+| [`procedural/water-vessel.json`](../examples/procedural/water-vessel.json) | Water at three fill levels inside glass vessels, with a close camera for the ripple | `tramavelo scene build examples/procedural/water-vessel.json --output /tmp/water.glb` |
 | [`procedural/turned-vessel.json`](../examples/procedural/turned-vessel.json) | A lathe vessel and a capped marked copy, with embedded wood, normal and seam-test textures | `python3 examples/procedural/make_textures.py && tramavelo scene build examples/procedural/turned-vessel.json --output /tmp/vessel.glb` |
 | [`procedural/rim-glass.json`](../examples/procedural/rim-glass.json) | Stylized glass with a view-dependent rim opacity, wide and oblique cameras | `tramavelo scene build examples/procedural/rim-glass.json --output /tmp/rim.glb` |
 
@@ -66,4 +67,5 @@ See [3d-post.md](3d-post.md) for the measured cost of each stage,
 [ambient-hemispheric.md](ambient-hemispheric.md) for the ambient look,
 [stylized-glass.md](stylized-glass.md) for the rim opacity and
 [lathe-profiles.md](lathe-profiles.md) for the turned props and
-[texture-filtering.md](texture-filtering.md) for minified base colour.
+[texture-filtering.md](texture-filtering.md) for minified base colour and
+[water-surfaces.md](water-surfaces.md) for the ripple.

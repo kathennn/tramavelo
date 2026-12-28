@@ -36,7 +36,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 - [ ] #71 matched portrait 3D quality fixture for the sailboat hourglass
 - [x] #72 lathed and profile meshes with UVs in native 3D scenes (78ac8ce)
 - [x] #73 view-dependent rim opacity for stylized glass (7e5d8e8)
-- [ ] #74 deterministic animated water surfaces
+- [x] #74 deterministic animated water surfaces (this commit)
   - design: a `"shape": "water"` primitive that expands into concentric lathe rings, one node per ring, so no new renderer path is needed. Its `profile` is the vessel profile; the builder interpolates the radius at `fill`, so the outermost ring stops at the wall and cannot protrude. Each ring is a shallow cone band (two profile samples) with the sign alternating outward, so ring motion tilts the normals and the specular highlight travels.
   - rings are animated by generated translation keys on Y: `y = amplitude * sin(TAU * (t / period + k * phase + seed))`, keyed at a fixed rate; the keys are merged into the animation named by `"animation"`. Everything is a pure function of time, so re-renders are byte-identical, and a period that divides the clip gives a clean loop.
   - `"amplitude": 0` (or omitting the animation) disables the effect without touching the rest of the shading.

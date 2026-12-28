@@ -1038,3 +1038,111 @@ fn linear_light_mips_reduce_minified_shimmer() {
         "the minified colour stays near the flat control ({offset:.1} levels): {textured_avg:?} against {control_avg:?}"
     );
 }
+
+/// #74: a water surface fits the vessel profile, its waterline follows the fill
+/// level, the ripple moves under a still camera and re-renders identically.
+#[test]
+fn water_surface_fits_the_vessel_and_ripples_deterministically() {
+    let t = Temp::new("water");
+    let build = |name: &str, text: &str| -> PathBuf {
+        let src = t.0.join(format!("{name}.json"));
+        fs::write(&src, text).unwrap();
+        let glb = t.0.join(format!("{name}.glb"));
+        let r = run(&[
+            "scene",
+            "build",
+            src.to_str().unwrap(),
+            "--output",
+            glb.to_str().unwrap(),
+        ]);
+        assert!(
+            r.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        glb
+    };
+    let scene = fs::read_to_string("examples/procedural/water-vessel.json").unwrap();
+    let still = scene.replace("\"amplitude\": 0.012", "\"amplitude\": 0.0");
+    assert_ne!(still, scene);
+    let glb = build("water", &scene);
+    let still_glb = build("water-still", &still);
+    let lights = t.0.join("lights.json");
+    fs::write(
+        &lights,
+        r#"{"formats":[{"camera":{"name":"camera"},"area_lights_and_proxies":[]}]}"#,
+    )
+    .unwrap();
+    let shot = |asset: &Path, frame: u32, name: &str| -> (usize, usize, Vec<[u8; 4]>) {
+        let out = t.0.join(format!("{name}.png"));
+        let r = run(&[
+            "render",
+            asset.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+            "--frame",
+            &frame.to_string(),
+            "--fps",
+            "24",
+            "--size",
+            "640x400",
+            "--quality",
+            "balanced",
+            "--camera",
+            "wide",
+            "--lighting",
+            lights.to_str().unwrap(),
+            "--overwrite",
+        ]);
+        assert!(
+            r.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        decode_png(&fs::read(out).unwrap())
+    };
+    let first = shot(&glb, 0, "frame0");
+    let later = shot(&glb, 6, "frame6");
+    let again = shot(&glb, 0, "frame0-again");
+    assert_eq!(first.2, again.2, "the same frame renders identically");
+    assert_ne!(first.2, later.2, "the surface moves under a still camera");
+    let quiet = shot(&still_glb, 6, "still6");
+    let quiet0 = shot(&still_glb, 0, "still0");
+    assert_eq!(
+        quiet0.2, quiet.2,
+        "amplitude 0 turns the ripple off without changing anything else"
+    );
+    // The water is the dark teal surface. Its widest row is the waterline, and
+    // it has to rise from the low fill to the high one.
+    let water_row =
+        |(w, h, px): &(usize, usize, Vec<[u8; 4]>), x0: usize, x1: usize| -> Option<usize> {
+            let teal = |p: [u8; 4]| {
+                let (r, g, b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+                (40..140).contains(&g) && g > r + 20 && b > r + 10 && r < 100
+            };
+            let (mut best, mut row) = (0, None);
+            for y in 0..*h {
+                let n = (x0..x1).filter(|x| teal(px[y * w + x])).count();
+                if n > best {
+                    best = n;
+                    row = Some(y);
+                }
+            }
+            row
+        };
+    // Three vessels across the frame; the wide camera puts them at these bands.
+    let bands = [(80, 180), (250, 390), (460, 560)];
+    let rows: Vec<Option<usize>> = bands
+        .iter()
+        .map(|(a, b)| water_row(&first, *a, *b))
+        .collect();
+    assert!(
+        rows.iter().all(|r| r.is_some()),
+        "every vessel shows a water surface: {rows:?}"
+    );
+    let (low, mid, high) = (rows[0].unwrap(), rows[1].unwrap(), rows[2].unwrap());
+    assert!(
+        low > mid && mid > high,
+        "the waterline rises with the fill: low {low}, middle {mid}, high {high}"
+    );
+}

@@ -112,3 +112,14 @@ that the seam is duplicated instead of smeared. The close-up shows the wood
 grain and the hard edge where the profile creases. Measured: 121.96 ms and
 156.37 ms, and the GLB is 611 KB with three embedded images. See
 [lathe-profiles.md](../../lathe-profiles.md).
+
+## Water
+
+![Water at three fill levels](water/water-wide.png)
+![The ripple in close-up](water/water-close.png)
+
+`examples/procedural/water-vessel.json` at 640x400, `--quality max`. One vessel
+profile at three fills: the waterline follows the fill and the surface stops at
+the wall. The close-up shows the concentric rings and the highlights travelling
+across them while the camera is still. Measured: 471.90 ms from the wide camera
+and 955.70 ms from the close one. See [water-surfaces.md](../../water-surfaces.md).
