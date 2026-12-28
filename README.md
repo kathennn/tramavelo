@@ -207,6 +207,19 @@ Tramavelo and Mitsuba figures are medians of three runs; Cycles is one run. This
 
 Production showcases, synthetic benchmarks and render test scenes. [Video gallery](docs/media/README.md)
 
+### 0.5.0: what changed, in pictures
+
+Every capture below was rendered by this engine from an example in this
+repository. [All 31 captures, with the command and the measured cost of each](docs/media/v0.5.0/README.md).
+
+<img src="docs/media/v0.5.0/glass/glass-rim-zoom.png" alt="A stylized glass shell: clear in the middle, thickening at the silhouette" width="240"> <img src="docs/media/v0.5.0/lathe/turned-vessel.png" alt="A turned wood vessel and a marked copy beside it" width="330"> <img src="docs/media/v0.5.0/motion/effects-frame.png" alt="A motion 2D frame with text outline, glow and shadow effects" width="240">
+
+Stylized glass with a view-dependent rim, a lathe profile with embedded wood
+textures, and ordered per-layer effects in motion 2D. The pair below shows the
+3D finish: the same Orbital Relay frame before and after depth of field.
+
+<img src="docs/media/v0.5.0/post/dof-before.png" alt="Orbital Relay frame before depth of field" width="330"> <img src="docs/media/v0.5.0/post/dof-after.png" alt="The same frame with depth of field" width="330">
+
 ### AXIOM #24: El tiovivo que cambiaba de sitio los escaparates
 
 <img src="docs/production/axiom-24/view-01.jpg" alt="Opening shot: a carousel beside a pharmacy" width="220"> <img src="docs/production/axiom-24/view-09.jpg" alt="Door 07 appears between the storefronts" width="220"> <img src="docs/production/axiom-24/view-15.jpg" alt="The carousel as seen through the door's peephole" width="220">
