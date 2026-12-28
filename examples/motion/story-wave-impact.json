@@ -21,19 +21,19 @@
    },
    {
     "at_ms": 5967,
-    "zoom": 1.14,
-    "x": -30,
-    "y": -40,
+    "zoom": 1.12,
+    "x": -24,
+    "y": -32,
     "ease": "smooth"
    }
   ],
   "shake": {
    "seed": 7,
-   "amplitude": 26,
+   "amplitude": 24,
    "frequency": 8,
-   "decay_ms": 850,
+   "decay_ms": 800,
    "at_ms": 3000,
-   "rotate_deg": 1.4
+   "rotate_deg": 1.3
   }
  },
  "layers": [
@@ -129,6 +129,125 @@
       }
      ]
     }
+   }
+  },
+  {
+   "parallax": 0.3,
+   "keys": [
+    {
+     "at_ms": 0,
+     "transform": {
+      "x": 980,
+      "y": 1000
+     }
+    },
+    {
+     "at_ms": 5967,
+     "transform": {
+      "x": 700,
+      "y": 1000
+     },
+     "ease": "linear"
+    }
+   ],
+   "content": {
+    "kind": "group",
+    "layers": [
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "path",
+        "ops": [
+         {
+          "op": "move",
+          "p": [
+           -150,
+           -10
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           150,
+           -10
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           110,
+           40
+          ]
+         },
+         {
+          "op": "line",
+          "p": [
+           -110,
+           40
+          ]
+         },
+         {
+          "op": "close"
+         }
+        ]
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         26,
+         44,
+         64,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -40,
+        "y": -70,
+        "w": 90,
+        "h": 60,
+        "radius": 6
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         232,
+         238,
+         244,
+         255
+        ]
+       }
+      }
+     },
+     {
+      "content": {
+       "kind": "shape",
+       "shape": {
+        "kind": "rect",
+        "x": -70,
+        "y": -100,
+        "w": 34,
+        "h": 30,
+        "radius": 4
+       },
+       "fill": {
+        "kind": "solid",
+        "color": [
+         240,
+         140,
+         60,
+         255
+        ]
+       }
+      }
+     }
+    ]
    }
   },
   {
@@ -477,9 +596,9 @@
    "parallax": 0.6,
    "keys": [
     {
-     "at_ms": 2400,
+     "at_ms": 2200,
      "transform": {
-      "x": 1450,
+      "x": 1500,
       "y": 1250,
       "scale_x": 1.1,
       "scale_y": 1.1,
@@ -488,9 +607,9 @@
      }
     },
     {
-     "at_ms": 2700,
+     "at_ms": 2550,
      "transform": {
-      "x": 1080,
+      "x": 1150,
       "y": 1180,
       "scale_x": 1.35,
       "scale_y": 1.35,
@@ -502,8 +621,8 @@
     {
      "at_ms": 3000,
      "transform": {
-      "x": 640,
-      "y": 1120,
+      "x": 700,
+      "y": 1100,
       "scale_x": 1.6,
       "scale_y": 1.6,
       "rotate_deg": 2,
@@ -512,10 +631,10 @@
      "ease": "in"
     },
     {
-     "at_ms": 3400,
+     "at_ms": 3600,
      "transform": {
-      "x": 160,
-      "y": 1160,
+      "x": 260,
+      "y": 1120,
       "scale_x": 1.75,
       "scale_y": 1.75,
       "rotate_deg": 8,
@@ -524,14 +643,25 @@
      "ease": "out"
     },
     {
-     "at_ms": 3900,
+     "at_ms": 4600,
      "transform": {
-      "x": -320,
-      "y": 1240,
+      "x": -120,
+      "y": 1180,
       "scale_x": 1.75,
       "scale_y": 1.75,
       "rotate_deg": 12,
-      "opacity": 0.9
+      "opacity": 1
+     }
+    },
+    {
+     "at_ms": 5967,
+     "transform": {
+      "x": -420,
+      "y": 1240,
+      "scale_x": 1.7,
+      "scale_y": 1.7,
+      "rotate_deg": 14,
+      "opacity": 0.95
      }
     }
    ],
@@ -930,10 +1060,10 @@
    }
   },
   {
-   "start_ms": 2980,
+   "start_ms": 2860,
    "transform": {
     "x": 540,
-    "y": 1360
+    "y": 1300
    },
    "content": {
     "kind": "particles",
@@ -1030,8 +1160,8 @@
          "kind": "solid",
          "color": [
           255,
-          222,
-          110,
+          226,
+          120,
           255
          ]
         }
@@ -1139,33 +1269,41 @@
      ]
     },
     "seed": 11,
-    "count": 150,
-    "lifetime_ms": 9000,
-    "gravity": 1600,
-    "drag": 0.7,
+    "count": 180,
+    "lifetime_ms": 60000,
+    "gravity": 2200,
+    "drag": 0.5,
     "velocity": [
      [
-      -1050,
-      -1750
+      -2000,
+      -3000
      ],
      [
-      1050,
-      -650
+      2000,
+      -1300
      ]
     ],
     "scale": [
-     0.28,
-     0.85
+     0.3,
+     0.95
     ],
     "spin": [
-     -160,
-     160
+     -200,
+     200
     ]
    }
   },
   {
    "camera": false,
    "keys": [
+    {
+     "at_ms": 0,
+     "transform": {
+      "x": 0,
+      "y": 0,
+      "opacity": 0
+     }
+    },
     {
      "at_ms": 2950,
      "transform": {
@@ -1227,10 +1365,18 @@
    "camera": false,
    "keys": [
     {
+     "at_ms": 0,
+     "transform": {
+      "x": 70,
+      "y": 150,
+      "opacity": 0
+     }
+    },
+    {
      "at_ms": 700,
      "transform": {
       "x": 70,
-      "y": 110,
+      "y": 150,
       "opacity": 0
      }
     },
@@ -1258,7 +1404,7 @@
       "dx": 6,
       "dy": 10,
       "blur": 18,
-      "opacity": 0.5
+      "opacity": 0.55
      }
     },
     "layers": [
@@ -1312,15 +1458,23 @@
    "camera": false,
    "keys": [
     {
-     "at_ms": 3260,
+     "at_ms": 0,
      "transform": {
       "x": 90,
-      "y": 1610,
+      "y": 1580,
       "opacity": 0
      }
     },
     {
-     "at_ms": 3500,
+     "at_ms": 3060,
+     "transform": {
+      "x": 90,
+      "y": 1580,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 3240,
      "transform": {
       "x": 90,
       "y": 1580,
@@ -1369,7 +1523,15 @@
    "camera": false,
    "keys": [
     {
-     "at_ms": 3440,
+     "at_ms": 0,
+     "transform": {
+      "x": 90,
+      "y": 1700,
+      "opacity": 0
+     }
+    },
+    {
+     "at_ms": 3180,
      "transform": {
       "x": 90,
       "y": 1700,
@@ -1379,7 +1541,7 @@
      }
     },
     {
-     "at_ms": 3600,
+     "at_ms": 3340,
      "transform": {
       "x": 90,
       "y": 1700,
@@ -1390,7 +1552,7 @@
      "ease": "out"
     },
     {
-     "at_ms": 3720,
+     "at_ms": 3460,
      "transform": {
       "x": 90,
       "y": 1700,
