@@ -920,14 +920,17 @@ impl Build {
         // The wall is inset a fraction of a percent so the liquid sits just
         // inside the vessel instead of fighting it for the same pixels.
         let inset = 0.997;
+        // The wall stops a hair short of the surface edge, so the surface
+        // covers the open top of the volume instead of sharing its rim.
+        let wall_inset = 0.9955;
         let mut wall: Vec<[f32; 2]> = w
             .profile
             .iter()
             .copied()
             .filter(|s| s[1] < height)
-            .map(|[r, y]| [r * inset, y - height])
+            .map(|[r, y]| [r * wall_inset, y - height])
             .collect();
-        wall.push([radius * inset, 0.]);
+        wall.push([radius * wall_inset, 0.]);
         expect(
             wall.len() >= 2 && wall.windows(2).all(|w| w[1][1] > w[0][1]),
             "water needs at least two profile samples below the fill level",
@@ -936,7 +939,7 @@ impl Build {
             profile: wall,
             segments: w.segments,
             cap_start: true,
-            cap_end: false,
+            cap_end: true,
             crease_deg: 20.,
         };
         let body_index = match self.lathes.iter().position(|q| *q == body) {
@@ -947,7 +950,7 @@ impl Build {
             }
         };
         let surface = WaterShape {
-            radius: radius * inset,
+            radius: radius * wall_inset,
             rings: w.rings,
             segments: w.segments,
             amplitude: w.amplitude,

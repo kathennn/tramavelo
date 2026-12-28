@@ -271,18 +271,26 @@ fn lathe(m: &mut Mesh, l: &Lathe) {
 /// Height of the baked ripple at a point, tapering to zero at the wall so the
 /// surface meets the vessel instead of poking through it.
 fn ripple(w: &WaterShape, r: f32, theta: f32) -> f32 {
-    if w.amplitude <= 0. {
-        return 0.;
-    }
     let t = (r / w.radius).clamp(0., 1.);
-    let taper = (1. - t * t).max(0.).powi(2);
+    // A shallow meniscus pulls the outermost ring below the top of the volume
+    // wall, so the wall's rim closes the waterline instead of sharing it with
+    // the surface edge, which left a ring of jagged teeth at the silhouette.
+    let meniscus = -w.radius * 0.008 * t.powi(6);
+    if w.amplitude <= 0. {
+        return meniscus;
+    }
+    // The ripple dies out well before the wall, so the surface meets the rim
+    // as a flat sheet: crests poking past the far rim read as debris on the
+    // waterline rather than as water.
+    let edge = (t / 0.78).clamp(0., 1.);
+    let taper = (1. - edge * edge).max(0.).powi(2);
     // Two crossing waves: a long swell and a shorter chop. One sine alone reads
     // as a machined groove; the pair reads as a disturbed surface.
     let swell = (std::f32::consts::TAU * (w.radial * t) + w.angular * theta).sin();
     let chop = (std::f32::consts::TAU * (w.radial * 2.7 * t - 0.35) - w.angular * 1.6 * theta
         + 1.1)
         .sin();
-    w.amplitude * taper * (swell + 0.55 * chop) / 1.55
+    w.amplitude * taper * (swell + 0.55 * chop) / 1.55 + meniscus
 }
 fn water(m: &mut Mesh, w: &WaterShape) {
     let rings = usize::from(w.rings).max(1);
