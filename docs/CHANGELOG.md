@@ -2,9 +2,9 @@
 
 Changes in development and in the published versions. See [usage and compatibility](usage.md) for current commands.
 
-## v0.5.0 · in development
+## v0.5.0 · 28 December 2026
 
-Motion 2D and 3D finishing work. Every entry below is in `next-version-motion`.
+Motion 2D and 3D finishing work. [GitHub source release](https://github.com/kathennn/tramavelo/releases/tag/v0.5.0) · [crates.io 0.5.0](https://crates.io/crates/tramavelo/0.5.0) · [0.5.0 release notes](release-v0.5.0.md)
 
 ### Motion 2D
 

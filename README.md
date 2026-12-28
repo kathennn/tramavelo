@@ -2,7 +2,7 @@
 
 [![Tramavelo on Instagram](docs/media/instagram-tramavelo.svg)](https://www.instagram.com/tramavelo/) [![Tramavelo on crates.io](https://img.shields.io/crates/v/tramavelo?logo=rust&label=crates.io&cacheSeconds=300)](https://crates.io/crates/tramavelo) [![Render goldens](https://github.com/kathennn/tramavelo/workflows/Render%20goldens/badge.svg)](https://github.com/kathennn/tramavelo/blob/main/.github/workflows/render-goldens.yml)
 
-**Tramavelo 0.5.0 is the current CLI and Rust engine.** [0.5.0 changelog](docs/CHANGELOG.md#v050--in-development) · [0.4.0 release notes](docs/release-v0.4.0.md) · [Cargo installation](#install-the-stable-cli).
+**Tramavelo 0.5.0 is the current CLI and Rust engine.** [0.5.0 release notes](docs/release-v0.5.0.md) · [0.5.0 changelog](docs/CHANGELOG.md#v050--28-december-2026) · [0.4.0 release notes](docs/release-v0.4.0.md) · [Cargo installation](#install-the-stable-cli).
 
 **Only the desktop app is in beta.** [Download Tramavelo Desktop Beta 1](#download-desktop-beta-1).
 
@@ -107,7 +107,7 @@ The `motion` command draws flat vector scenes, animated layers, labels and word-
 
 ### Your first motion video in three commands
 
-After installing Tramavelo 0.4.0, open a fresh directory. The sample files below are pinned to their original public revision. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
+After installing Tramavelo, open a fresh directory. The sample files below are pinned to their original public revision. You'll need `curl`, FFmpeg with `libx264`, and `ffprobe`. No checkout, Blender or GPU required.
 
 ```sh
 curl -fsSL --remote-name-all 'https://raw.githubusercontent.com/kathennn/tramavelo/v0.3.0/examples/motion/{signal.json,NotoSansDisplay-Bold.ttf,OFL.txt}'
@@ -116,6 +116,17 @@ tramavelo video signal-frames --fps 30 --size 360x640 --count 60 --output signal
 ```
 
 This produces a silent, two-second `signal.mp4` (60 frames), with timed captions drawn into the picture. The scene and its OFL-licensed font must stay in the same folder.
+
+### What 0.5.0 adds to motion
+
+- **Ordered effects** per layer and group: blur, shadow, glow, outline and motion blur, with keyframed strength and named presets. `motion --check` reports the count and its cost class.
+- **Blend modes** (`multiply`, `screen`, `overlay`) so a flash or a vignette is a wash, not a stack of translucent rectangles.
+- **Clips** to a rectangle or to any path, with a feathered edge: the circular magnifier in [`examples/motion/magnifier-clip.json`](examples/motion/magnifier-clip.json) is a clip.
+- **SVG artwork** imports as native paths, so illustrations stay crisp under a camera zoom ([`examples/motion/svg-import.json`](examples/motion/svg-import.json)).
+- **Path morph**, trim-path draw-on, animated dashes, counters, seeded particles and instancing.
+- **A 2D camera** with pivot, parallax, seeded shake and layers that opt out of it, so a HUD stays put.
+
+Three scenes built only from those features ship in [`examples/motion/`](examples/motion/): a wave impact, a route across a Pacific-centred map drawn from public-domain Natural Earth coastlines, and a sunset close with a Poppins caption track.
 
 **Why does metal feel colder than wood?** Tramavelo drew all 1,226 frames, from the vector illustrations to the active-word subtitles and progress bars. FFmpeg encoded the result and attached the prepared audio. [Scene, gallery and measured results](docs/benchmarks/motion-2d/README.md).
 
