@@ -1169,3 +1169,86 @@ fn water_surface_fits_the_vessel_and_ripples_deterministically() {
         "the waterline rises with the fill: low {low}, middle {mid}, high {high}"
     );
 }
+
+#[test]
+fn sailboat_hourglass_holds_its_beats() {
+    let t = Temp::new("hourglass");
+    let src = PathBuf::from("examples/procedural/sailboat-hourglass.json");
+    let glb = t.0.join("hourglass.glb");
+    let r = run(&[
+        "scene",
+        "build",
+        src.to_str().unwrap(),
+        "--output",
+        glb.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let lights = t.0.join("lights.json");
+    fs::write(
+        &lights,
+        r#"{"formats":[{"camera":{"name":"camera"},"area_lights_and_proxies":[]}]}"#,
+    )
+    .unwrap();
+    let shot = |frame: u32, camera: &str, name: &str| -> (usize, usize, Vec<[u8; 4]>) {
+        let out = t.0.join(format!("{name}.png"));
+        let r = run(&[
+            "render",
+            glb.to_str().unwrap(),
+            "--output",
+            out.to_str().unwrap(),
+            "--frame",
+            &frame.to_string(),
+            "--fps",
+            "24",
+            "--size",
+            "320x568",
+            "--quality",
+            "max",
+            "--camera",
+            camera,
+            "--lighting",
+            lights.to_str().unwrap(),
+            "--overwrite",
+        ]);
+        assert!(
+            r.status.success(),
+            "{name}: {}",
+            String::from_utf8_lossy(&r.stderr)
+        );
+        decode_png(&fs::read(out).unwrap())
+    };
+    let opening = shot(24, "opening", "opening");
+    let close = shot(78, "close", "close");
+    let turn = shot(144, "opening", "turn");
+    let back = shot(216, "opening", "back");
+    let again = shot(144, "opening", "turn-again");
+    assert_eq!(turn.2, again.2, "the same frame renders identically");
+    assert_ne!(opening.2, turn.2, "the water rises between the opening and the turn");
+    assert_ne!(turn.2, back.2, "the boat turns between the middle and the end");
+    let waterline = |(w, h, px): &(usize, usize, Vec<[u8; 4]>)| -> usize {
+        let teal = |p: [u8; 4]| {
+            let (r, g, b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+            (30..130).contains(&g) && g > r + 15 && b > r + 10 && r < 90
+        };
+        (0..*h)
+            .find(|y| (w / 3..w * 2 / 3).filter(|x| teal(px[y * w + x])).count() > w / 6)
+            .unwrap_or(usize::MAX)
+    };
+    let (low, high) = (waterline(&opening), waterline(&turn));
+    assert!(low != usize::MAX && high != usize::MAX, "both beats show water");
+    assert!(low > high, "the waterline is lower in the opening: {low} vs {high}");
+    let (cw, ch, cpx) = &close;
+    let mut red = 0;
+    for y in 0..*ch {
+        for x in 0..*cw {
+            let p = cpx[y * cw + x];
+            let (r, g, b) = (i32::from(p[0]), i32::from(p[1]), i32::from(p[2]));
+            // The hull reads as dark red through the glass: red well clear of
+            // green and blue, but dimmer than the raw material colour.
+            if r > 45 && r > g + 15 && r > b + 15 {
+                red += 1;
+            }
+        }
+    }
+    assert!(red > 120, "the close-up shows the hull, {red} red pixels");
+}
