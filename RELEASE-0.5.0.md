@@ -38,7 +38,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
   - checkpoints at frames 24, 78, 144 and 216, rendered at 720x1280 with `--quality max`; the command sequence and the clip assembly are in docs/sailboat-hourglass.md.
   - v0.4.0 CPU baseline against a matched primitive-only control, which v0.4.0 can build: 260.64 / 465.30 / 257.57 / 264.84 ms against 272.97 / 474.12 / 275.31 / 270.64 ms on 0.5.0, so the renderer costs 1.9 % to 6.9 % and the fixture itself costs 2.8 to 11.2 s per frame.
   - test `sailboat_hourglass_holds_its_beats`: the same frame renders identically, the waterline is lower in the opening than in the turn, the boat turns between the middle and the end, and the close-up shows the hull.
-  - still worth a pass before the release: the glass reads milky over the bulbs and the boat is four primitives.
+  - polish before the release (owner's note, 7:39 PM; after the 2D gaps): it reads dim and flat. Brighter lighting, a glass that is not milky over the bulbs, a proper hull instead of a scaled box, and a mast that meets the boat with sails that read as sails.
   - done: `examples/procedural/sailboat-hourglass.json` builds (22 nodes, 10 meshes, 5,492 triangles, 279,756 bytes, 2 cameras, 5 lights, one clip) and renders a 720x1280 portrait opening frame that reads as a sailboat hourglass: lathe glass, wooden base and cap, brass rings, water in the lower bulb, boat on the waterline. Two beats are authored as cameras (`opening`, `close`); the 180-degree turn is a `turntable` rotation track in the `Turn` clip, which is why the water ripple keys into the same clip (the renderer refuses a scene with two clips and no `--clip`).
   - open: the water level does not rise yet. `fill` is a build-time field, so a rising level needs either a stack of vessel-radius discs whose Y scale grows in sequence (exact radius, small slope error per disc) or a keyed `fill` that rebuilds geometry; decide and implement. Then the checkpoints (opening, close, high water, mid-turn, return), the v0.4.0 baseline, the render sequence plus MP4, the deterministic checks and the review checklist, and `docs/sailboat-hourglass.md`.
   - open: the glass reads milky grey rather than clear; tune opacity and rim before calling the look done.
@@ -79,7 +79,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
 
 ## Where the next run starts
 
-1. Finish #71-#74, #77, #80, each with its fixture and measurement.
+1. Finish #71-#74, #77, #80, each with its fixture and measurement. #71, #73, #74, #77 and #80 are done; #71 gets its polish pass after the 2D gaps.
 2. Close the motion gaps: path morph (#85), path clip and SVG import (#90),
    and the three reference scenes (#82).
 3. Then the release: release notes page, README images and demo videos with
