@@ -67,7 +67,7 @@
           {
             "content": {
               "kind": "shape",
-              "shape": {"kind": "rect", "x": -300, "y": -110, "w": 600, "h": 220, "radius": 40},
+              "shape": {"kind": "rect", "x": -430, "y": -110, "w": 860, "h": 220, "radius": 40},
               "fill": {"kind": "solid", "color": [255, 255, 255, 235]}
             }
           },
@@ -76,7 +76,7 @@
             "content": {
               "kind": "text",
               "text": "28.800 juguetes",
-              "style": {"font": "display", "size": 84, "color": [14, 28, 46, 255], "align": "center"}
+              "style": {"font": "display", "size": 76, "color": [14, 28, 46, 255], "align": "center"}
             }
           }
         ]

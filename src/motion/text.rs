@@ -236,7 +236,7 @@ impl Compiler {
         }
         Ok(Token { glyphs, width: end })
     }
-    fn layout(&self, s: &TextStyle, lines: Vec<Vec<(Token, u32, u32)>>) -> Layout {
+    fn layout(&self, s: &TextStyle, lines: Vec<Vec<(Token, u32, u32)>>, reserve: f32) -> Layout {
         let space = self.fonts[&s.font]
             .metrics(' ', f32::from(s.size))
             .advance_width;
@@ -266,7 +266,7 @@ impl Compiler {
                 }
             };
             for (token, start, end) in words {
-                let next = if line.is_empty() { x } else { x + space };
+                let next = if line.is_empty() { x } else { x + space + reserve };
                 if !line.is_empty() && s.max_width.is_some_and(|w| next + token.width > w) {
                     flush(&mut line, &mut runs, x, line_no);
                     line_no += 1;
@@ -301,7 +301,7 @@ impl Compiler {
             }
             lines.push(chunks);
         }
-        Ok(self.layout(s, lines))
+        Ok(self.layout(s, lines, 0.))
     }
     pub(super) fn portrait(
         &mut self,
@@ -353,7 +353,8 @@ impl Compiler {
                         Ok((self.token(s, &w.text, hot)?, start, end))
                     })
                     .collect::<MotionResult<_>>()?;
-                self.layout(s, vec![words])
+                let reserve = if highlight[3] > 0 { 2. * pad } else { 0. };
+                self.layout(s, vec![words], reserve)
             };
             phrases.push(Phrase {
                 start: cue.start_ms,
@@ -384,17 +385,6 @@ impl Layout {
             let active = highlight.filter(|(t, _, _, _, _)| {
                 (f64::from(r.start)..f64::from(r.end)).contains(t)
             });
-            if let Some((_, col, pad, sz, _)) = active {
-                if let Some(path) = rounded(
-                    r.x - pad,
-                    r.y - 0.81 * sz - pad,
-                    r.token.width + 2. * pad,
-                    sz + 2. * pad,
-                    pad + 3.,
-                ) {
-                    draw_solid(dst, &path, col, tr, alpha);
-                }
-            }
             let scale = active.map_or(1., |h| h.4);
             let base = if (scale - 1.).abs() > 1e-3 {
                 let cx = r.x + r.token.width * 0.5;
@@ -407,6 +397,20 @@ impl Layout {
             } else {
                 tr
             };
+            if let Some((_, col, pad, sz, _)) = active {
+                // The backing box hugs the word: it scales with the pop and keeps
+                // clear of the neighbouring words.
+                let pad_x = pad * 0.6;
+                if let Some(path) = rounded(
+                    r.x - pad_x,
+                    r.y - 0.81 * sz - pad,
+                    r.token.width + 2. * pad_x,
+                    sz + 2. * pad,
+                    pad + 3.,
+                ) {
+                    draw_solid(dst, &path, col, base, alpha);
+                }
+            }
             for g in &r.token.glyphs {
                 let glyph = if active.is_some() {
                     g.hot.as_ref().unwrap_or(&g.glyph)
