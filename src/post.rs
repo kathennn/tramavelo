@@ -10,6 +10,8 @@
 //! costs about 100 ms per 1080x1920 frame on a two-core sandbox, a quarter
 //! resolution one a few milliseconds.
 
+use rayon::prelude::*;
+
 /// Depth-of-field settings for one frame.
 #[derive(Clone, Copy, Debug)]
 pub struct Dof {
@@ -73,22 +75,27 @@ impl Dof {
         // low-resolution pixel.
         let mut small = vec![0f32; lw * lh * 3];
         let mut blur_weight = vec![0f32; lw * lh];
-        for y in 0..h {
-            let ly = y / scale;
-            for x in 0..w {
-                let lx = x / scale;
-                let i = (y * w + x) * 3;
-                let j = (ly * lw + lx) * 3;
-                for c in 0..3 {
-                    small[j + c] += f32::from(rgb[i + c]);
+        let max_radius = self.max_radius;
+        small
+            .par_chunks_mut(lw * 3)
+            .zip(blur_weight.par_chunks_mut(lw))
+            .enumerate()
+            .for_each(|(ly, (row, weight))| {
+                for y in ly * scale..(ly * scale + scale).min(h) {
+                    for x in 0..w {
+                        let lx = x / scale;
+                        let i = (y * w + x) * 3;
+                        let j = lx * 3;
+                        for c in 0..3 {
+                            row[j + c] += f32::from(rgb[i + c]);
+                        }
+                        let coc = self.coc(depth[y * w + x]).abs() / max_radius;
+                        if coc > weight[lx] {
+                            weight[lx] = coc;
+                        }
+                    }
                 }
-                let coc = self.coc(depth[y * w + x]).abs() / self.max_radius;
-                let cell = ly * lw + lx;
-                if coc > blur_weight[cell] {
-                    blur_weight[cell] = coc;
-                }
-            }
-        }
+            });
         let area = (scale * scale) as f32;
         for v in small.iter_mut() {
             *v /= area;
@@ -97,7 +104,7 @@ impl Dof {
         let blurred = box_blur_rgb(&small, lw, lh, radius);
         // Composite: a sharp pixel keeps the original, a fully defocused one
         // takes the blurred copy.
-        for y in 0..h {
+        rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
             let ly = y / scale;
             for x in 0..w {
                 let lx = x / scale;
@@ -105,16 +112,16 @@ impl Dof {
                 if weight <= 0.01 {
                     continue;
                 }
-                let i = (y * w + x) * 3;
+                let i = x * 3;
                 let j = (ly * lw + lx) * 3;
                 for c in 0..3 {
-                    let a = f32::from(rgb[i + c]);
-                    rgb[i + c] = (a + (blurred[j + c] - a) * weight)
+                    let a = f32::from(row[i + c]);
+                    row[i + c] = (a + (blurred[j + c] - a) * weight)
                         .clamp(0., 255.)
                         .round() as u8;
                 }
             }
-        }
+        });
     }
 }
 
@@ -166,6 +173,258 @@ fn box_blur_rgb(src: &[f32], w: usize, h: usize, radius: usize) -> Vec<f32> {
         }
     }
     a
+}
+
+/// Bloom: bright areas spill a soft glow over their neighbours.
+///
+/// This is the cheapest half of the reference look: a threshold, a blurred copy
+/// at reduced resolution, and an additive composite.
+#[derive(Clone, Copy, Debug)]
+pub struct Bloom {
+    /// Luma in 0..=255 where the glow starts. Below it nothing is added.
+    pub threshold: f32,
+    /// Glow radius in full-resolution pixels.
+    pub radius: f32,
+    /// How much of the glow is added back, 0..=4.
+    pub intensity: f32,
+    /// Downscale factor for the glow pass: 2, 4 or 8.
+    pub scale: u32,
+}
+
+impl Default for Bloom {
+    fn default() -> Self {
+        Self {
+            threshold: 200.,
+            radius: 24.,
+            intensity: 0.8,
+            scale: 4,
+        }
+    }
+}
+
+impl Bloom {
+    pub fn apply(&self, rgb: &mut [u8], w: usize, h: usize) {
+        if w == 0 || h == 0 || rgb.len() < w * h * 3 || self.intensity <= 0. || self.radius <= 0. {
+            return;
+        }
+        let scale = self.scale.clamp(1, 8) as usize;
+        let (lw, lh) = (w.div_ceil(scale), h.div_ceil(scale));
+        if lw == 0 || lh == 0 {
+            return;
+        }
+        let floor = self.threshold.clamp(0., 255.);
+        let span = (255. - floor).max(1.);
+        let mut small = vec![0f32; lw * lh * 3];
+        small
+            .par_chunks_mut(lw * 3)
+            .enumerate()
+            .for_each(|(ly, row)| {
+                let y0 = ly * scale;
+                for y in y0..(y0 + scale).min(h) {
+                    for x in 0..w {
+                        let i = (y * w + x) * 3;
+                        let j = (x / scale) * 3;
+                        let (r, g, b) = (
+                            f32::from(rgb[i]),
+                            f32::from(rgb[i + 1]),
+                            f32::from(rgb[i + 2]),
+                        );
+                        let luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                        let weight = ((luma - floor) / span).clamp(0., 1.);
+                        if weight <= 0. {
+                            continue;
+                        }
+                        row[j] += r * weight;
+                        row[j + 1] += g * weight;
+                        row[j + 2] += b * weight;
+                    }
+                }
+            });
+        let area = (scale * scale) as f32;
+        for v in small.iter_mut() {
+            *v /= area;
+        }
+        let radius = (self.radius / scale as f32).round().max(1.) as usize;
+        let glow = box_blur_rgb(&small, lw, lh, radius);
+        let gain = self.intensity;
+        rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
+            let ly = y / scale;
+            for x in 0..w {
+                let i = x * 3;
+                let j = (ly * lw + x / scale) * 3;
+                for c in 0..3 {
+                    let v = f32::from(row[i + c]) + glow[j + c] * gain;
+                    row[i + c] = v.clamp(0., 255.).round() as u8;
+                }
+            }
+        });
+    }
+}
+
+/// Colour grade: exposure, contrast, saturation, a warm/cool shift and a
+/// vignette, all in one per-pixel pass.
+#[derive(Clone, Copy, Debug)]
+pub struct Grade {
+    /// Stops of exposure, -4..=4. 0 leaves the frame alone.
+    pub exposure: f32,
+    /// Contrast around mid grey, 0..=3. 1 is neutral.
+    pub contrast: f32,
+    /// Saturation, 0..=3. 0 is greyscale, 1 is neutral.
+    pub saturation: f32,
+    /// Warm (positive) or cool (negative) shift, -1..=1.
+    pub temperature: f32,
+    /// Corner darkening, 0..=1.
+    pub vignette: f32,
+}
+
+impl Default for Grade {
+    fn default() -> Self {
+        Self {
+            exposure: 0.,
+            contrast: 1.1,
+            saturation: 1.1,
+            temperature: 0.05,
+            vignette: 0.25,
+        }
+    }
+}
+
+impl Grade {
+    pub fn apply(&self, rgb: &mut [u8], w: usize, h: usize) {
+        if w == 0 || h == 0 || rgb.len() < w * h * 3 {
+            return;
+        }
+        let gain = 2f32.powf(self.exposure.clamp(-4., 4.));
+        let contrast = self.contrast.clamp(0., 3.);
+        let saturation = self.saturation.clamp(0., 3.);
+        let warm = self.temperature.clamp(-1., 1.);
+        let vignette = self.vignette.clamp(0., 1.);
+        // Exposure, contrast and the warm/cool shift act on one channel at a
+        // time, so they collapse into three 256-entry tables and the per-pixel
+        // work is a lookup plus the saturation blend.
+        let mut lut = [[0f32; 256]; 3];
+        let shift = [1. + 0.18 * warm, 1., 1. - 0.18 * warm];
+        for (c, table) in lut.iter_mut().enumerate() {
+            for (v, slot) in table.iter_mut().enumerate() {
+                let x = v as f32 / 255. * gain * shift[c];
+                *slot = ((x - 0.5) * contrast + 0.5).clamp(0., 1.);
+            }
+        }
+        let (cx, cy) = (w as f32 * 0.5, h as f32 * 0.5);
+        let far2 = (cx * cx + cy * cy).max(1.);
+        let dx2: Vec<f32> = (0..w)
+            .map(|x| {
+                let d = x as f32 + 0.5 - cx;
+                d * d / far2
+            })
+            .collect();
+        rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
+            let dy = y as f32 + 0.5 - cy;
+            let dy2 = dy * dy / far2;
+            for (x, px) in row.chunks_mut(3).enumerate() {
+                let mut c = [
+                    lut[0][px[0] as usize],
+                    lut[1][px[1] as usize],
+                    lut[2][px[2] as usize],
+                ];
+                if saturation != 1. {
+                    let luma = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+                    for v in c.iter_mut() {
+                        *v = luma + (*v - luma) * saturation;
+                    }
+                }
+                if vignette > 0. {
+                    let k = 1. - vignette * (dx2[x] + dy2).min(1.);
+                    for v in c.iter_mut() {
+                        *v *= k;
+                    }
+                }
+                for (k, v) in c.iter().enumerate() {
+                    px[k] = (v.clamp(0., 1.) * 255.).round() as u8;
+                }
+            }
+        });
+    }
+}
+
+/// Film grain, deterministic for a given seed so a re-render matches.
+#[derive(Clone, Copy, Debug)]
+pub struct Grain {
+    /// Strength in 0..=64 levels of noise.
+    pub amount: f32,
+    pub seed: u32,
+}
+
+impl Default for Grain {
+    fn default() -> Self {
+        Self {
+            amount: 6.,
+            seed: 1,
+        }
+    }
+}
+
+impl Grain {
+    pub fn apply(&self, rgb: &mut [u8], w: usize, h: usize) {
+        if w == 0 || h == 0 || rgb.len() < w * h * 3 || self.amount <= 0. {
+            return;
+        }
+        let amount = self.amount.clamp(0., 64.);
+        let seed = self.seed;
+        rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
+            for (x, px) in row.chunks_mut(3).enumerate() {
+                let n = noise(x as u32, y as u32, seed) * amount;
+                for slot in px.iter_mut() {
+                    let v = f32::from(*slot) + n;
+                    *slot = v.clamp(0., 255.).round() as u8;
+                }
+            }
+        });
+    }
+}
+
+/// Deterministic noise in -1..=1.
+fn noise(x: u32, y: u32, seed: u32) -> f32 {
+    let mut h = x
+        .wrapping_mul(0x9E37_79B9)
+        .wrapping_add(y.wrapping_mul(0x85EB_CA6B))
+        .wrapping_add(seed.wrapping_mul(0xC2B2_AE35));
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2545_F491);
+    h ^= h >> 13;
+    (h as f32 / u32::MAX as f32) * 2. - 1.
+}
+
+/// A whole post stack in the order a frame should take it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Stack {
+    pub dof: Option<Dof>,
+    pub bloom: Option<Bloom>,
+    pub grade: Option<Grade>,
+    pub grain: Option<Grain>,
+}
+
+impl Stack {
+    /// Run every configured stage. `depth` is only needed when depth of field
+    /// is set; a stack without it works on a plain RGB buffer.
+    pub fn apply(&self, rgb: &mut [u8], depth: Option<&[f32]>, w: usize, h: usize) {
+        if let (Some(dof), Some(depth)) = (self.dof, depth) {
+            dof.apply(rgb, depth, w, h);
+        }
+        if let Some(bloom) = self.bloom {
+            bloom.apply(rgb, w, h);
+        }
+        if let Some(grade) = self.grade {
+            grade.apply(rgb, w, h);
+        }
+        if let Some(grain) = self.grain {
+            grain.apply(rgb, w, h);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.dof.is_none() && self.bloom.is_none() && self.grade.is_none() && self.grain.is_none()
+    }
 }
 
 #[cfg(test)]
@@ -245,4 +504,93 @@ mod tests {
         println!("quarter-resolution depth of field: {ms:.1} ms for {w}x{h}");
         assert!(ms < 400., "depth of field must stay usable, took {ms} ms");
     }
+    fn dark_frame_with_hot_spot(w: usize, h: usize) -> Vec<u8> {
+        let mut rgb = vec![0u8; w * h * 3];
+        for y in h / 2 - 4..h / 2 + 4 {
+            for x in w / 2 - 4..w / 2 + 4 {
+                let i = (y * w + x) * 3;
+                rgb[i..i + 3].fill(255);
+            }
+        }
+        rgb
+    }
+
+    #[test]
+    fn bloom_only_lifts_pixels_near_a_bright_area() {
+        let (w, h) = (160, 90);
+        let mut rgb = dark_frame_with_hot_spot(w, h);
+        let before = rgb.clone();
+        Bloom {
+            threshold: 200.,
+            radius: 16.,
+            intensity: 1.,
+            scale: 4,
+        }
+        .apply(&mut rgb, w, h);
+        let near = (h / 2 * w + w / 2 + 8) * 3;
+        assert!(rgb[near] > before[near], "the glow reaches past the spot");
+        let corner = 0;
+        assert_eq!(rgb[corner], before[corner], "far corners stay black");
+    }
+
+    #[test]
+    fn grade_lifts_exposure_and_desaturates() {
+        let (w, h) = (4, 1);
+        let mut rgb = vec![128u8; w * h * 3];
+        Grade {
+            exposure: 1.,
+            contrast: 1.,
+            saturation: 1.,
+            temperature: 0.,
+            vignette: 0.,
+        }
+        .apply(&mut rgb, w, h);
+        assert!(rgb[0] > 200, "one stop of exposure doubles mid grey");
+        let mut flat = vec![200u8, 60, 60, 200, 60, 60];
+        Grade {
+            exposure: 0.,
+            contrast: 1.,
+            saturation: 0.,
+            temperature: 0.,
+            vignette: 0.,
+        }
+        .apply(&mut flat, 2, 1);
+        assert_eq!(flat[0], flat[1], "saturation 0 gives equal channels");
+        assert!(flat[0] > 60, "and keeps the luma of the original colour");
+    }
+
+    #[test]
+    fn grain_is_deterministic_per_seed() {
+        let mut a = vec![120u8; 32 * 32 * 3];
+        let mut b = a.clone();
+        let mut c = a.clone();
+        let grain = Grain {
+            amount: 20.,
+            seed: 7,
+        };
+        grain.apply(&mut a, 32, 32);
+        grain.apply(&mut b, 32, 32);
+        Grain { amount: 20., seed: 8 }.apply(&mut c, 32, 32);
+        assert_eq!(a, b, "same seed, same grain");
+        assert_ne!(a, c, "a different seed gives different grain");
+        assert_ne!(a, vec![120u8; 32 * 32 * 3], "grain changes the frame");
+    }
+
+    #[test]
+    fn a_full_post_stack_stays_inside_a_frame_budget() {
+        let (w, h) = (1080, 1920);
+        let (mut rgb, depth) = frame(w, h);
+        let stack = Stack {
+            dof: Some(Dof::default()),
+            bloom: Some(Bloom::default()),
+            grade: Some(Grade::default()),
+            grain: Some(Grain::default()),
+        };
+        let start = Instant::now();
+        stack.apply(&mut rgb, Some(&depth), w, h);
+        let ms = start.elapsed().as_secs_f64() * 1000.;
+        println!("full post stack: {ms:.1} ms for {w}x{h}");
+        assert!(ms < 600., "the post stack must stay usable, took {ms} ms");
+    }
+
 }

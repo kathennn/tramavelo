@@ -6,6 +6,7 @@ mod local_bridge;
 mod motion;
 #[cfg(feature = "native-media")]
 mod native_media;
+mod post;
 mod presets;
 mod procedural;
 mod queue;
@@ -31,6 +32,7 @@ const HELP: &str = "Tramavelo, a CPU renderer for GLB scenes and 2D motion graph
 
 Commands:
   about (Instagram, CLI and libraries)
+  post IN.png --output OUT.png [--depth MAP] [--focus N] [--bloom-radius N] (grade, bloom, grain)
   inspect SCENE.glb [--format json]
   render-devices [--format json] (probe the optional Vulkan render device)
   validate SCENE.glb [--asset-only] [--camera NAME] [--clip NAME] [--rest]
@@ -105,6 +107,7 @@ pub fn is_command(a: &[String]) -> bool {
                 | "-h"
                 | "--version"
                 | "about"
+                | "post"
                 | "help"
         ) || (x == "render" && !a.get(4).is_some_and(|x| x.parse::<usize>().is_ok()))
     })
@@ -249,6 +252,10 @@ pub fn run(a: &[String]) -> R<()> {
     if cmd == "presets" {
         return presets::run(&a[1..]);
     }
+    if cmd == "post" {
+        let path = Path::new(a.get(1).ok_or("post expects IN.png")?);
+        return post::run(path, &Opt::parse(&a[2..], &["output","depth","near","far","focus","aperture","max-radius","dof-scale","bloom-threshold","bloom-radius","bloom-intensity","exposure","contrast","saturation","temperature","vignette","grain","grain-seed","format"], &["no-bloom","no-grade","no-grain"])?);
+    }
     if cmd == "queue" {
         return queue::run(&a[1..]);
     }
@@ -323,6 +330,7 @@ pub fn run(a: &[String]) -> R<()> {
             "size",
             "quality",
             "coverage-samples",
+            "depth-out",
             "lighting",
             "reference-settings",
             "lut",
@@ -711,8 +719,9 @@ pub fn run(a: &[String]) -> R<()> {
         pose.cameras.swap(0, cam);
         let pose_ms = ms(initial);
         let rt = Instant::now();
-        let (rgb, paths) = if let Some(gpu) = &gpu {
-            render::frame_with_gpu(
+        let depth_wanted = o.has("depth-out");
+        let (rgb, paths, depth) = if let Some(gpu) = &gpu {
+            let (rgb, paths) = render::frame_with_gpu(
                 gpu,
                 &asset,
                 &pose,
@@ -724,8 +733,10 @@ pub fn run(a: &[String]) -> R<()> {
                 look.as_ref(),
                 spp,
             )
-        } else {
-            render::frame_with_paths(
+            .map_err(|e| e.to_string())?;
+            (rgb, paths, None)
+        } else if depth_wanted {
+            let (rgb, depth) = render::frame_with_depth(
                 &asset,
                 &pose,
                 &areas,
@@ -735,9 +746,33 @@ pub fn run(a: &[String]) -> R<()> {
                 exposure,
                 look.as_ref(),
             )
-        }
-        .map_err(|e| e.to_string())?;
-        Ok((rgb, paths, pose_ms, ms(rt)))
+            .map_err(|e| e.to_string())?;
+            (
+                rgb,
+                render::RenderPaths {
+                    visibility: "cpu",
+                    shading: "cpu",
+                    transparency: None,
+                    gpu_tiles: 0,
+                    mask_cpu_tiles: 0,
+                },
+                Some(depth),
+            )
+        } else {
+            let (rgb, paths) = render::frame_with_paths(
+                &asset,
+                &pose,
+                &areas,
+                w,
+                h,
+                shadows,
+                exposure,
+                look.as_ref(),
+            )
+            .map_err(|e| e.to_string())?;
+            (rgb, paths, None)
+        };
+        Ok((rgb, paths, pose_ms, ms(rt), depth))
     };
     if let Some((plan, _, _)) = draft_plan {
         let source = |i: usize| -> R<Vec<u8>> {
@@ -758,7 +793,7 @@ pub fn run(a: &[String]) -> R<()> {
             return Ok(row);
         }
         let initial = Instant::now();
-        let (rgb, paths, pose_ms, render_ms) = render_pixels(t, initial)?;
+        let (rgb, paths, pose_ms, render_ms, depth) = render_pixels(t, initial)?;
         let save_time = Instant::now();
         if write {
             if let Some(s) = &sequence {
@@ -770,8 +805,16 @@ pub fn run(a: &[String]) -> R<()> {
                 .map_err(|e| e.to_string())?;
             }
         }
+        let mut depth_range = None;
+        if let (Some(path), Some(d)) = (o.get("depth-out"), depth.as_deref()) {
+            if write {
+                let (near, far) = save_depth(Path::new(path), w, h, d).map_err(|e| e.to_string())?;
+                depth_range = Some((near, far));
+            }
+        }
         let png_ms = ms(save_time);
         let row = json!({"frame":i,"sample_time":t,"pose_ms":pose_ms,"render_ms":render_ms,"png_ms":png_ms,"frame_ms":ms(initial),"status":if write { "rendered" } else { "measured" },
+                         "depth_out":o.get("depth-out"),"depth_near":depth_range.map(|r| r.0),"depth_far":depth_range.map(|r| r.1),
                          "visibility_backend":paths.visibility,"shading_backend":paths.shading,"transparency_backend":paths.transparency,
                          "gpu_tiles":paths.gpu_tiles,"mask_cpu_tiles":paths.mask_cpu_tiles});
         if prog.is_some() && write {
@@ -1242,6 +1285,50 @@ impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// Write a linear depth buffer as an 8-bit grey PNG: 0 is the nearest surface,
+/// 255 the farthest or the background. Returns the range that was encoded, so a
+/// post pass can be told the same numbers with --near and --far.
+fn save_depth(path: &Path, w: usize, h: usize, depth: &[f32]) -> R<(f32, f32)> {
+    let near = depth
+        .iter()
+        .copied()
+        .filter(|d| d.is_finite())
+        .fold(f32::INFINITY, f32::min);
+    let far = depth
+        .iter()
+        .copied()
+        .filter(|d| d.is_finite())
+        .fold(f32::NEG_INFINITY, f32::max);
+    let (near, far) = if near.is_finite() && far > near {
+        (near, far)
+    } else {
+        (0., 1.)
+    };
+    let span = far - near;
+    let grey: Vec<u8> = depth
+        .iter()
+        .map(|d| {
+            if !d.is_finite() {
+                255
+            } else {
+                (((d - near) / span).clamp(0., 1.) * 255.).round() as u8
+            }
+        })
+        .collect();
+    let mut enc = png::Encoder::new(
+        std::io::BufWriter::new(fs::File::create(path)?),
+        w as u32,
+        h as u32,
+    );
+    enc.set_color(png::ColorType::Grayscale);
+    enc.set_depth(png::BitDepth::Eight);
+    enc.set_compression(png::Compression::Fast);
+    let mut out = enc.write_header()?;
+    out.write_image_data(&grey)?;
+    out.finish()?;
+    Ok((near, far))
 }
 
 fn atomic(dst: &Path, overwrite: bool, make: impl FnOnce(&Path) -> R<()>) -> R<()> {

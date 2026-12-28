@@ -1493,7 +1493,7 @@ pub fn frame_balanced(
     exposure: f32,
 ) -> R<Vec<u8>> {
     frame_variant::<9, false>(asset, pose, &[], width, height, 2, exposure, None, None)
-        .map(|(pixels, _)| pixels)
+        .map(|(pixels, _, _)| pixels)
 }
 
 pub fn frame_with_look(
@@ -1543,6 +1543,56 @@ pub fn frame_with_paths(
     exposure: f32,
     reference: Option<&ReferenceLook>,
 ) -> R<(Vec<u8>, RenderPaths)> {
+    let (rgb, paths, _) = frame_dispatch(
+        asset,
+        pose,
+        areas,
+        w,
+        h,
+        shadow_samples,
+        exposure,
+        reference,
+    )?;
+    Ok((rgb, paths))
+}
+
+/// Render a frame and keep the linear depth of every pixel.
+///
+/// Depth is what a post pass needs: depth of field, fog, or anything that has
+/// to know how far a pixel is. The background comes back as infinity.
+pub fn frame_with_depth(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+) -> R<(Vec<u8>, Vec<f32>)> {
+    let (rgb, _, depth) = frame_dispatch(
+        asset,
+        pose,
+        areas,
+        w,
+        h,
+        shadow_samples,
+        exposure,
+        reference,
+    )?;
+    Ok((rgb, depth))
+}
+
+fn frame_dispatch(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+) -> R<(Vec<u8>, RenderPaths, Vec<f32>)> {
     let spp = std::env::var("AXIOM_SPP")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
@@ -1646,7 +1696,8 @@ pub fn frame_with_gpu(
             exposure,
             reference,
             Some(gpu),
-        ),
+        )
+        .map(|(rgb, paths, _)| (rgb, paths)),
         9 => frame_variant::<9, false>(
             asset,
             pose,
@@ -1657,7 +1708,8 @@ pub fn frame_with_gpu(
             exposure,
             reference,
             Some(gpu),
-        ),
+        )
+        .map(|(rgb, paths, _)| (rgb, paths)),
         25 => frame_variant::<25, false>(
             asset,
             pose,
@@ -1668,7 +1720,8 @@ pub fn frame_with_gpu(
             exposure,
             reference,
             Some(gpu),
-        ),
+        )
+        .map(|(rgb, paths, _)| (rgb, paths)),
         _ => Err("supported coverage counts: 4, 9 or 25".into()),
     }
 }
@@ -1682,7 +1735,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     exposure: f32,
     reference: Option<&ReferenceLook>,
     gpu: Option<&GpuRenderer>,
-) -> R<(Vec<u8>, RenderPaths)> {
+) -> R<(Vec<u8>, RenderPaths, Vec<f32>)> {
     let has_blend = asset
         .materials
         .iter()
@@ -1809,6 +1862,10 @@ fn frame_variant<const N: usize, const FAST: bool>(
         let mut next_fragment = 0;
         let sh = profile.then(Instant::now);
         let mut rgb = Vec::with_capacity(hits.len() / N * 3);
+        // One linear depth per pixel: the mean of the covered samples, so a
+        // silhouette edge reads at the surface it belongs to. No coverage is
+        // the background, which is infinitely far for a post pass.
+        let mut dep: Vec<f32> = Vec::with_capacity(hits.len() / N);
         let mut counts = [0usize; 6];
         #[cfg(target_arch = "x86_64")]
         let batched = if tile_batch16 {
@@ -1961,6 +2018,19 @@ fn frame_variant<const N: usize, const FAST: bool>(
                 }
                 c * (1. / N as f32)
             };
+            let mut inv_sum = 0.;
+            let mut covered = 0u32;
+            for q in s {
+                if q.inv > 0. {
+                    inv_sum += q.inv;
+                    covered += 1;
+                }
+            }
+            dep.push(if covered == 0 || inv_sum <= 0. {
+                f32::INFINITY
+            } else {
+                covered as f32 / inv_sum
+            });
             let display = if let Some(lut) = lut {
                 lut.map(color)
             } else {
@@ -1983,7 +2053,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
         } else {
             (0., 0.)
         };
-        Ok((rgb, v, s, counts))
+        Ok((rgb, dep, v, s, counts))
     };
     let cpu_tiles = || {
         b.list
@@ -2035,19 +2105,21 @@ fn frame_variant<const N: usize, const FAST: bool>(
         cpu_tiles()?
     };
     let mut out = vec![0; w * h * 3];
-    for (i, (t, _, _, _)) in tiles.iter().enumerate() {
+    let mut depth = vec![f32::INFINITY; w * h];
+    for (i, (t, d, _, _, _)) in tiles.iter().enumerate() {
         blit(i, w, h, 3, t, &mut out);
+        blit(i, w, h, 1, d, &mut depth);
     }
     if profile {
         let (v, s) = tiles
             .iter()
-            .fold((0., 0.), |(a, b), (_, v, s, _)| (a + v, b + s));
+            .fold((0., 0.), |(a, b), (_, _, v, s, _)| (a + v, b + s));
         eprintln!("profile_tile_worker_sum_ms triangle_visibility={v:.2} surface_and_srgb={s:.2}");
     }
     if histogram {
         let sums = tiles
             .iter()
-            .fold([0usize; 6], |mut totals, (_, _, _, add)| {
+            .fold([0usize; 6], |mut totals, (_, _, _, _, add)| {
                 for i in 0..6 {
                     totals[i] += add[i];
                 }
@@ -2058,7 +2130,7 @@ fn frame_variant<const N: usize, const FAST: bool>(
     if profile {
         eprintln!("camera_visible_triangles={} geometry_ms={:.2} lighting_prep_ms={:.2} visibility_and_surface_ms={:.2} render_ms={:.2}",tris.len(),geometry_done.duration_since(begin).as_secs_f64()*1000.,lights_done.duration_since(geometry_done).as_secs_f64()*1000.,lights_done.elapsed().as_secs_f64()*1000.,begin.elapsed().as_secs_f64()*1000.);
     }
-    Ok((out, paths))
+    Ok((out, paths, depth))
 }
 pub fn save(path: &Path, w: usize, h: usize, rgb: &[u8]) -> R<()> {
     let mut enc = png::Encoder::new(BufWriter::new(File::create(path)?), w as u32, h as u32);
