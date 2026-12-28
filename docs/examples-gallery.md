@@ -21,7 +21,7 @@ cargo build --release --locked
 | [`effect-stack.json`](../examples/motion/effect-stack.json) | 640x360, 48 frames | An ordered effect stack per layer: blur, shadow, glow, outline and motion blur, with keyframed strength and named presets | `tramavelo motion examples/motion/effect-stack.json --frame 24 --output stack.png` |
 | [`orbital-anchors.json`](../examples/motion/orbital-anchors.json) | 640x360, 96 frames | A 2D card anchored to a glTF node, with a per-pixel depth test, plus a marker that ignores depth | see below |
 | [`metal-wood.json`](../examples/motion/metal-wood.json) | 720x1280, 1226 frames | A long scene: 40 seconds of composed 2D animation | `tramavelo motion examples/motion/metal-wood.json --frame 600 --output long.png` |
-| [`built-demo.json`](../examples/motion/built-demo.json) | 1080x1920, 150 frames | The output of the Python builder in `examples/motion/build-demo.py` | `python3 examples/motion/build-demo.py > /tmp/built.json && tramavelo motion /tmp/built.json --check` |
+| [`built-demo.json`](../examples/motion/built-demo.json) | 1080x1920, 150 frames | The output of the Python builder in `examples/motion/build-demo.py` | `python3 examples/motion/build-demo.py /tmp/built.json && tramavelo motion /tmp/built.json --check` |
 
 A full sequence to video, with FFmpeg installed:
 
