@@ -276,9 +276,13 @@ fn ripple(w: &WaterShape, r: f32, theta: f32) -> f32 {
     }
     let t = (r / w.radius).clamp(0., 1.);
     let taper = (1. - t * t).max(0.).powi(2);
-    w.amplitude
-        * taper
-        * (std::f32::consts::TAU * (w.radial * t) + w.angular * theta).sin()
+    // Two crossing waves: a long swell and a shorter chop. One sine alone reads
+    // as a machined groove; the pair reads as a disturbed surface.
+    let swell = (std::f32::consts::TAU * (w.radial * t) + w.angular * theta).sin();
+    let chop = (std::f32::consts::TAU * (w.radial * 2.7 * t - 0.35) - w.angular * 1.6 * theta
+        + 1.1)
+        .sin();
+    w.amplitude * taper * (swell + 0.55 * chop) / 1.55
 }
 fn water(m: &mut Mesh, w: &WaterShape) {
     let rings = usize::from(w.rings).max(1);
@@ -303,29 +307,36 @@ fn water(m: &mut Mesh, w: &WaterShape) {
         Vec3::new(-dr * cos + dt * sin / r.max(1e-3), 1., -dr * sin - dt * cos / r.max(1e-3))
             .normalize_or_zero()
     };
-    let mut grid = Vec::with_capacity((rings + 1) * (segments + 1));
-    for k in 0..=rings {
+    // One vertex on the axis, then a grid of rings. A duplicated centre row
+    // would leave zero-area triangles that shade as a dark dot.
+    let mut grid = Vec::with_capacity(rings * (segments + 1));
+    for k in 1..=rings {
         let r = w.radius * k as f32 / rings as f32;
         let mut row = Vec::with_capacity(segments + 1);
         for j in 0..=segments {
             let theta = TAU * j as f32 / segments as f32;
-            let p = height(r, theta);
-            let n = if k == 0 { Vec3::Y } else { normal(r, theta) };
-            row.push(m.vertex_uv(p, n, [j as f32 / segments as f32, k as f32 / rings as f32]));
+            row.push(m.vertex_uv(
+                height(r, theta),
+                normal(r, theta),
+                [j as f32 / segments as f32, k as f32 / rings as f32],
+            ));
         }
         grid.push(row);
     }
-    for k in 0..rings {
+    let center = m.vertex_uv(Vec3::ZERO, Vec3::Y, [0.5, 0.5]);
+    for j in 0..segments {
+        // Seen from above the fan turns the same way as the quads, but its
+        // first edge starts at the axis rather than at an inner ring.
+        m.face(center, grid[0][j + 1], grid[0][j]);
+    }
+    for k in 0..rings - 1 {
         for j in 0..segments {
             let (a, b) = (grid[k][j], grid[k][j + 1]);
             let (c, d) = (grid[k + 1][j + 1], grid[k + 1][j]);
-            // Counter-clockwise seen from above: decreasing theta, then outward.
-            if k == 0 {
-                m.face(a, d, c);
-            } else {
-                m.face(a, d, c);
-                m.face(a, b, d);
-            }
+            // One consistent direction around the quad, so both triangles face
+            // the same way; mixing the two diagonals left a checkerboard.
+            m.face(a, b, c);
+            m.face(a, c, d);
         }
     }
 }
