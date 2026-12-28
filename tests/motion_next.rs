@@ -406,3 +406,30 @@ fn group_shadow_and_blend_change_the_composite() {
     );
     assert_ne!(a, b);
 }
+
+#[test]
+fn svg_artwork_imports_into_native_paths() {
+    let work = Scratch::new();
+    let art = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 100">
+        <rect x="0" y="0" width="200" height="100" fill="#ff0000"/>
+        <circle cx="100" cy="50" r="20" fill="#00ff00"/>
+    </svg>"##;
+    fs::write(work.0.join("art.svg"), art).unwrap();
+    let layer = json!({"content": {"kind": "svg", "file": "art.svg", "fit": [0, 0, 100, 100]}});
+    let frame = Project::open(&work.write("svg.json", &scene(100, 100, 10, 1, vec![layer])))
+        .unwrap()
+        .frame(0)
+        .unwrap();
+    // A 2:1 artwork keeps its aspect: it is scaled to 100 wide and centred.
+    assert_eq!(at(&frame, 100, 50, 50), [0, 255, 0], "the circle sits in the middle");
+    assert_eq!(at(&frame, 100, 10, 50), [255, 0, 0], "the rect fills the fit box");
+    assert_eq!(at(&frame, 100, 50, 5), [0, 0, 0], "the letterbox stays empty");
+
+    // Scaling up stays crisp: the edge is a path, not a bitmap.
+    let big = json!({"content": {"kind": "svg", "file": "art.svg", "fit": [0, 0, 200, 200]}});
+    let frame = Project::open(&work.write("big.json", &scene(100, 100, 10, 1, vec![big])))
+        .unwrap()
+        .frame(0)
+        .unwrap();
+    assert_eq!(at(&frame, 100, 5, 50), [255, 0, 0], "still filled past the canvas edge");
+}

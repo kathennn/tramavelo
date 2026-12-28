@@ -5,6 +5,7 @@ mod effects;
 mod format;
 mod geom;
 mod preset;
+mod svg;
 pub use preset::expand as expand_presets;
 mod text;
 
@@ -515,6 +516,7 @@ struct Builder {
     bytes: u64,
     decoded: u64,
     images: BTreeMap<PathBuf, Arc<sk::Pixmap>>,
+    artworks: BTreeMap<PathBuf, Arc<svg::Artwork>>,
     text: text::Compiler,
     samples_only: bool,
     project_end_ms: u32,
@@ -839,6 +841,7 @@ impl Builder {
             bytes: 0,
             decoded: 0,
             images: BTreeMap::new(),
+            artworks: BTreeMap::new(),
             text: text::Compiler::default(),
             samples_only,
             project_end_ms: MAX_MS,
@@ -981,6 +984,18 @@ impl Builder {
         let bytes = read_limited(path, per_asset.min(MAX_ASSET_BYTES - self.bytes))?;
         self.bytes += bytes.len() as u64;
         Ok(bytes)
+    }
+    fn artwork(&mut self, name: &str) -> MotionResult<Arc<svg::Artwork>> {
+        let path = self.asset(name)?;
+        if let Some(art) = self.artworks.get(&path) {
+            return Ok(Arc::clone(art));
+        }
+        valid(self.artworks.len() < 256, "motion has too many SVG files")?;
+        let data = self.read(&path, 8 << 20)?;
+        let text = String::from_utf8(data)?;
+        let art = Arc::new(svg::parse(&text)?);
+        self.artworks.insert(path, Arc::clone(&art));
+        Ok(art)
     }
     fn image(&mut self, name: &str) -> MotionResult<Arc<sk::Pixmap>> {
         let path = self.asset(name)?;
@@ -1196,6 +1211,48 @@ impl Builder {
                 })
             }
             Content::Image { file } => Draw::Image(self.image(&file)?),
+            Content::Svg { file, fit } => {
+                valid(
+                    depth < 8,
+                    "SVG artwork nests too deep",
+                )?;
+                let art = self.artwork(&file)?;
+                let transform = svg::fit_transform(art.width, art.height, fit);
+                let stroke_scale = transform.scale();
+                let mut layers = Vec::with_capacity(art.items.len());
+                for mut item in art.items.iter().map(|item| svg::Item {
+                    ops: item.ops.clone(),
+                    fill: item.fill,
+                    stroke: item.stroke,
+                }) {
+                    svg::transform_item(&mut item, transform);
+                    if let Some((_, width)) = item.stroke.as_mut() {
+                        *width = (*width * stroke_scale).max(0.01);
+                    }
+                    let content = Content::Shape {
+                        shape: Shape::Path {
+                            ops: item.ops,
+                            morph: None,
+                            trim: None,
+                        },
+                        fill: item.fill.map(|color| Fill::Solid { color }),
+                        stroke: item.stroke.map(|(color, width)| Stroke {
+                            color,
+                            width,
+                            dash: None,
+                            dash_offset: None,
+                        }),
+                    };
+                    layers.push(self.child(content, depth + 1)?);
+                }
+                valid(!layers.is_empty(), "SVG has nothing to draw")?;
+                Draw::Group {
+                    layers,
+                    clip: None,
+                    isolated: false,
+                    effects: None,
+                }
+            }
             Content::Text { text, style } => {
                 if style.stroke.is_some() || style.shadow.is_some() {
                     self.outlined_text += 1;

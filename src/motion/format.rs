@@ -349,6 +349,13 @@ pub(super) enum Content {
     Image {
         file: String,
     },
+    /// Static SVG artwork, converted to native paths at load. Local files only,
+    /// resolved inside the scene folder like every other asset.
+    Svg {
+        file: String,
+        /// `[x, y, w, h]` to scale the artwork into, keeping its aspect ratio.
+        fit: Option<[f32; 4]>,
+    },
     Text {
         text: String,
         style: TextStyle,

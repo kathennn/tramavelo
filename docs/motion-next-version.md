@@ -112,6 +112,34 @@ Morphing and `trim` can be combined: the morphed path is flattened per frame
 and then trimmed. See `examples/motion/path-morph.json`, which morphs a circle
 into a blob and back over two seconds.
 
+## SVG artwork
+
+Static SVG artwork imports as native paths, so it stays crisp when a camera or
+a keyframe scales it up:
+
+```json
+{"content": {"kind": "svg", "file": "character.svg", "fit": [40, 40, 400, 400]}}
+```
+
+`fit` is `[x, y, width, height]`: the artwork is scaled uniformly into that box
+and centred in it, keeping its aspect ratio. Without `fit` it keeps its own
+user units at the origin. `viewBox`, `width` and `height` give the artwork its
+size.
+
+What the reader understands: `path` (with `M L H V C S Q T A Z`, absolute and
+relative; arcs become cubics), `rect` with `rx`/`ry`, `circle`, `ellipse`,
+`line`, `polyline`, `polygon`, nested `g` elements, `transform` with
+`translate`, `scale`, `rotate`, `matrix`, `skewX`, `skewY`, and `fill`,
+`stroke`, `stroke-width`, `opacity`, `fill-opacity`, `stroke-opacity` with
+inheritance from the enclosing group (`fill="none"` and `stroke="none"` clear an
+inherited paint). Colours: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`,
+`rgb(r,g,b[,a])`, and the usual named ones.
+
+What it skips instead of guessing: `text`, `image`, gradients, patterns, masks,
+filters and `<use>`. Files are local and must sit inside the scene folder, the
+same rule as images. See `examples/motion/character.svg` and
+[`examples/motion/svg-import.json`](../examples/motion/svg-import.json).
+
 ## Clip to a shape
 
 A group clips its children to a rectangle or to any path, with an optional soft edge:
