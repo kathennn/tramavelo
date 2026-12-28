@@ -92,6 +92,27 @@ same seed gives the same frames on every render.
 
 The path is flattened once at load, then trimmed by arc length per frame.
 
+## Instancing and particle bursts
+
+One authored group, drawn many times, either from an explicit list or from a
+seeded scatter:
+
+```json
+{"kind": "instance", "of": {"kind": "group", "layers": [...]},
+ "scatter": {"seed": 21, "area": [80, 500, 920, 900], "count": 120,
+             "scale": [0.5, 1.6], "rotate": [-25, 25], "opacity": [0.5, 1]}}
+```
+
+```json
+{"kind": "particles", "of": {...}, "seed": 5, "count": 180,
+ "lifetime_ms": 1800, "gravity": 900, "drag": 1.2,
+ "velocity": [[-620, -780], [620, -180]], "scale": [0.4, 1.4], "spin": [-360, 360]}
+```
+
+Both are deterministic: the same seed renders the same frames on any machine.
+`--check` reports `instances` and `particles`. The reference scene is
+[`examples/motion/particles-demo.json`](../examples/motion/particles-demo.json).
+
 ## Measured here
 
 Sandbox: Xeon, 2 vCPU, ~2 GB RAM, no GPU. Not a desktop machine.
@@ -103,6 +124,6 @@ Sandbox: Xeon, 2 vCPU, ~2 GB RAM, no GPU. Not a desktop machine.
 
 ## Not in this branch yet
 
-Particles and group instancing, drop shadow/glow/blur and blend modes on layers,
-path masks and SVG import, the Python authoring builder, and the templates that
-make a long video fast to assemble. The tracking issue is #82.
+Drop shadow/glow/blur and blend modes on layers, path clip masks and SVG import,
+and the reusable template gallery that makes a long video fast to assemble.
+The tracking issue is #82.
