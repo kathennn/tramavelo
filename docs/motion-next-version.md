@@ -18,7 +18,7 @@ frame summary only when the scene has effects.
 
 ## Easings
 
-The curves live in the sibling crate [`tramavelo-ease`](../../tramavelo-libs/tramavelo-ease),
+The curves live in the separate crate [`tramavelo-ease`](https://github.com/kathennn/tramavelo-ease),
 so the engine, the desktop app and any authoring tool share one definition.
 
 | Value | Meaning |

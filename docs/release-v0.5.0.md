@@ -76,25 +76,26 @@ from 0.4.0; see [release-v0.4.0.md](release-v0.4.0.md).
 
 ## Crates
 
-The engine depends on the sibling crate `tramavelo-ease`, so the two publish in
-order:
+The engine depends on `tramavelo-ease`, so the two publish in order:
 
 ```sh
 # 1. the easing crate first, because the engine depends on it by version
-cd tramavelo-libs/tramavelo-ease
-cargo package --allow-dirty      # builds the packaged crate before publishing
+git clone https://github.com/kathennn/tramavelo-ease
+cd tramavelo-ease
+cargo package                    # builds the packaged crate before publishing
 cargo publish                    # needs a crates.io token
 
 # 2. then the engine
-cd ../../tramavelo
-cargo package --allow-dirty
+cd ../tramavelo
+cargo package
 cargo publish
 ```
 
-Both crates are prepared and checked locally but **not published**. The engine's
-`cargo package` cannot resolve `tramavelo-ease 0.1.0` from the registry until
-step 1 runs, which is exactly why the order matters; the engine itself builds
-against the local path dependency in this repository.
+Both crates are published: `tramavelo-ease` 0.1.0 and `tramavelo` 0.5.0. The
+engine takes the easing crate by version from crates.io, so a clean clone builds
+without a sibling checkout; the engine's `cargo package` cannot resolve
+`tramavelo-ease 0.1.0` from the registry until step 1 has run, which is exactly
+why the order matters.
 
 The engine package carries `src`, `tests`, `examples`, `vendor/pico`, the
 licence and the README: 275 files, 10.2 MiB uncompressed and about 4.6 MiB
