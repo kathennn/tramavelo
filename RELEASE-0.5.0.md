@@ -115,7 +115,7 @@ against the plan below.
 | #86 particles and instancing | done | `particle_burst_moves_and_expires`, `scatter_instances_are_deterministic_and_counted` |
 | #87 path following and 2D camera | done | `camera_moves_world_layers_and_leaves_hud_layers_fixed`, map-route duck |
 | #88 counters with locale grouping | done | `Counter`/`Grouping` in `src/motion/format.rs`, `counter_is_reported_and_its_value_holds_after_the_end` |
-| #89 Python authoring builder | not started | no builder in the tree |
+| #89 Python authoring builder | built, two criteria open | `examples/motion/build.py` (255 lines) and `build-demo.py` (122) emit `built-demo.json`, and `motion --check` passes on it; still missing an example with a component instanced at a different scale and flipped, and a test for it |
 | #90 motion effects, blend, clip, SVG | done | effects + `flash-vignette.json`, `magnifier-clip.json`, `svg-import.json` |
 
-Open work before the merge: #81 and #89.
+Open work before the merge: #81, and #89's component instance at a different scale and flipped, with its test.
