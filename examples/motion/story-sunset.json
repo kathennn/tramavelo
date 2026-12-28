@@ -766,9 +766,9 @@
     "kind": "captions",
     "style": {
      "font": "poppins",
-     "size": 58,
+     "size": 50,
      "align": "center",
-     "max_width": 880,
+     "max_width": 980,
      "color": [
       255,
       255,
