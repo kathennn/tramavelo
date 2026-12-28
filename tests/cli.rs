@@ -1252,3 +1252,64 @@ fn sailboat_hourglass_holds_its_beats() {
     }
     assert!(red > 120, "the close-up shows the hull, {red} red pixels");
 }
+
+#[test]
+fn an_extruded_outline_builds_a_flat_sail() {
+    let t = Temp::new("extrude");
+    let project = |profile: &str, name: &str| -> PathBuf {
+        let path = t.0.join(name);
+        fs::write(
+            &path,
+            format!(
+                r#"{{"schema":1,
+                    "materials":{{"sail":{{"base_color":[0.9,0.9,0.88],"roughness":0.8}}}},
+                    "nodes":[
+                        {{"id":"sail","primitive":{{"shape":"extrude","material":"sail","depth":0.01,"profile":{profile}}}}},
+                        {{"id":"camera","translation":[0,0.4,2.4],"camera":{{"look_at":[0,0.4,0],"vertical_fov_deg":34}}}}
+                    ]}}"#
+            ),
+        )
+        .unwrap();
+        path
+    };
+    let glb = t.0.join("sail.glb");
+    let good = project("[[0,0],[1,0],[0,1]]", "sail.json");
+    let r = run(&[
+        "scene",
+        "build",
+        good.to_str().unwrap(),
+        "--output",
+        glb.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    assert!(glb.exists(), "the extruded sail produced a GLB");
+
+    let clockwise = project("[[0,0],[0,1],[1,0]]", "clockwise.json");
+    let r = run(&[
+        "scene",
+        "build",
+        clockwise.to_str().unwrap(),
+        "--output",
+        t.0.join("clockwise.glb").to_str().unwrap(),
+    ]);
+    assert!(!r.status.success(), "a clockwise outline is rejected");
+    let stderr = String::from_utf8_lossy(&r.stderr);
+    assert!(
+        stderr.contains("counter-clockwise"),
+        "the error names the winding: {stderr}"
+    );
+
+    let concave = project("[[0,0],[1,0],[0.5,0.3],[1,1],[0,1]]", "concave.json");
+    let r = run(&[
+        "scene",
+        "build",
+        concave.to_str().unwrap(),
+        "--output",
+        t.0.join("concave.glb").to_str().unwrap(),
+    ]);
+    assert!(!r.status.success(), "a concave outline is rejected");
+    assert!(
+        String::from_utf8_lossy(&r.stderr).contains("convex"),
+        "the error asks for a convex outline"
+    );
+}

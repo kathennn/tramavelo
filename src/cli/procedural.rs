@@ -6,7 +6,7 @@ mod mesh;
 
 use super::{atomic, sequence, Opt, R};
 use glam::{EulerRot, Mat4, Quat, Vec3};
-use mesh::{Lathe, Shape, WaterShape};
+use mesh::{Extrusion, Lathe, Shape, WaterShape};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -115,6 +115,7 @@ enum Form {
     Cylinder,
     Cone,
     Lathe,
+    Extrude,
     Water,
 }
 #[derive(Deserialize)]
@@ -129,6 +130,9 @@ struct Primitive {
     profile: Option<Vec<[f32; 2]>>,
     #[serde(default)]
     ends: Option<Ends>,
+    /// Thickness of an `"shape": "extrude"` outline along Z.
+    #[serde(default)]
+    depth: Option<f32>,
     #[serde(default = "crease")]
     crease_deg: f32,
     /// Height of the water surface, as a fraction of the profile's height range.
@@ -249,7 +253,7 @@ fn crease() -> f32 {
     35.
 }
 impl Primitive {
-    fn shape(&self, lathes: &mut Vec<Lathe>) -> R<Shape> {
+    fn shape(&self, lathes: &mut Vec<Lathe>, extrudes: &mut Vec<Extrusion>) -> R<Shape> {
         let n = self.segments.unwrap_or_else(segments);
         match self.shape {
             Form::Box => {
@@ -282,6 +286,28 @@ impl Primitive {
                 )?;
                 Ok(Shape::Lathe(index as u16))
             }
+            Form::Extrude => {
+                let Some(profile) = &self.profile else {
+                    return Err("an extrude primitive needs a \"profile\" of [x, y] outline points".into());
+                };
+                let extrusion = extrude_profile(
+                    profile,
+                    self.depth,
+                    self.ends.unwrap_or(Ends::Capped),
+                )?;
+                let index = match extrudes.iter().position(|q| *q == extrusion) {
+                    Some(i) => i,
+                    None => {
+                        extrudes.push(extrusion);
+                        extrudes.len() - 1
+                    }
+                };
+                expect(
+                    index < usize::from(u16::MAX),
+                    "too many distinct extrude outlines",
+                )?;
+                Ok(Shape::Extrude(index as u16))
+            }
             _ => {
                 expect(
                     self.profile.is_none() && self.ends.is_none(),
@@ -300,6 +326,59 @@ impl Primitive {
             }
         }
     }
+}
+fn extrude_profile(points: &[[f32; 2]], depth: Option<f32>, ends: Ends) -> R<Extrusion> {
+    expect(
+        (3..=64).contains(&points.len()),
+        format!(
+            "an extrude outline needs 3..=64 points, got {}",
+            points.len()
+        ),
+    )?;
+    let depth = depth.ok_or("an extrude primitive needs a \"depth\"")?;
+    expect(
+        depth.is_finite() && (0.001..=16.).contains(&depth),
+        "extrude depth must be in 0.001..=16",
+    )?;
+    for (i, [x, y]) in points.iter().enumerate() {
+        expect(
+            x.is_finite()
+                && (-16. ..=16.).contains(x)
+                && y.is_finite()
+                && (-16. ..=16.).contains(y),
+            format!("extrude point {i} needs coordinates in -16..=16"),
+        )?;
+    }
+    // The caps are fanned from the first point, so the outline has to stay
+    // convex, and the winding has to stay counter-clockwise so the side
+    // normals point outwards.
+    let n = points.len();
+    let mut turn = 0f32;
+    for k in 0..n {
+        let a = points[k];
+        let b = points[(k + 1) % n];
+        let c = points[(k + 2) % n];
+        let cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        if cross.abs() <= 1e-7 {
+            continue;
+        }
+        expect(
+            turn == 0. || turn == cross.signum(),
+            format!("extrude outline must stay convex (point {k} turns the wrong way)"),
+        )?;
+        turn = cross.signum();
+    }
+    expect(turn > 0., "extrude outline must run counter-clockwise")?;
+    let triangles = (n - 2) * 2 + n * 2;
+    expect(
+        triangles <= 200_000,
+        format!("extrude would emit {triangles} triangles; the per-primitive limit is 200,000"),
+    )?;
+    Ok(Extrusion {
+        points: points.to_vec(),
+        depth,
+        caps: !matches!(ends, Ends::Open),
+    })
 }
 fn lathe_profile(profile: &[[f32; 2]], segments: u16, ends: Ends, crease_deg: f32) -> R<Lathe> {
     expect(
@@ -558,7 +637,7 @@ fn validate_nodes(
                 format!("{} references missing material {:?}", n.id, p.material),
             )?;
             if p.water()?.is_none() {
-                p.shape(&mut Vec::new())?;
+                p.shape(&mut Vec::new(), &mut Vec::new())?;
             }
         }
         if let Some(g) = &n.group {
@@ -655,6 +734,7 @@ struct Geometry {
 struct Build {
     buffer: gltf::Buffer,
     lathes: Vec<Lathe>,
+    extrudes: Vec<Extrusion>,
     waters: Vec<WaterShape>,
     geometry: BTreeMap<String, Geometry>,
     mesh_ids: BTreeMap<(String, usize), usize>,
@@ -755,7 +835,7 @@ fn extrema(v: [f32; 3]) -> (f32, f32) {
 }
 impl Build {
     fn mesh(&mut self, p: &Primitive) -> R<usize> {
-        let shape = p.shape(&mut self.lathes)?;
+        let shape = p.shape(&mut self.lathes, &mut self.extrudes)?;
         let material = self.material_ids[&p.material];
         expect(
             !self.textured.contains(&p.material) || matches!(shape, Shape::Lathe(_)),
@@ -771,7 +851,7 @@ impl Build {
         let g = if let Some(&g) = self.geometry.get(&key) {
             g
         } else {
-            let m = mesh::build(shape, &self.lathes, &self.waters);
+            let m = mesh::build(shape, &self.lathes, &self.extrudes, &self.waters);
             let uv = if m.has_uv {
                 Some(self.buffer.vectors(&m.uvs, Some(34962), false)?)
             } else {
@@ -1226,7 +1306,7 @@ fn compile(scene: &Scene, dir: &Path) -> R<(Vec<u8>, Value)> {
         }
     }
     b.validate_scales()?;
-    let mut report = json!({"schema":1,"nodes":b.nodes.len(),"meshes":b.meshes.len(),"expanded_vertices":b.vertices,"expanded_triangles":b.triangles,"cameras":b.cameras.len(),"lights":b.lights.len(),"images":b.images.len(),"lathe_profiles":b.lathes.len(),"animations":animations.len()});
+    let mut report = json!({"schema":1,"nodes":b.nodes.len(),"meshes":b.meshes.len(),"expanded_vertices":b.vertices,"expanded_triangles":b.triangles,"cameras":b.cameras.len(),"lights":b.lights.len(),"images":b.images.len(),"lathe_profiles":b.lathes.len(),"extrude_outlines":b.extrudes.len(),"animations":animations.len()});
     let mut gltf = json!({"asset":{"version":"2.0","generator":"Tramavelo procedural scene schema 1"},"scene":0,"scenes":[{"nodes":roots}],"nodes":b.nodes,"meshes":b.meshes,"materials":materials,"cameras":b.cameras});
     if !b.images.is_empty() {
         gltf["images"] = json!(b.images);

@@ -8,6 +8,7 @@ pub(super) enum Shape {
     Cylinder(u16),
     Cone(u16),
     Lathe(u16),
+    Extrude(u16),
     Water(u16),
 }
 impl Shape {
@@ -19,6 +20,7 @@ impl Shape {
             Shape::Cylinder(n) => format!("cylinder:{n}"),
             Shape::Cone(n) => format!("cone:{n}"),
             Shape::Lathe(i) => format!("lathe:{i}"),
+            Shape::Extrude(i) => format!("extrude:{i}"),
             Shape::Water(i) => format!("water:{i}"),
         }
     }
@@ -33,6 +35,15 @@ pub(super) struct Lathe {
     pub cap_start: bool,
     pub cap_end: bool,
     pub crease_deg: f32,
+}
+/// A 2D outline in the XY plane, extruded along Z. The outline is fanned from
+/// its first point, so it has to stay convex; a concave shape needs a real
+/// triangulation, which the format does not offer yet.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Extrusion {
+    pub points: Vec<[f32; 2]>,
+    pub depth: f32,
+    pub caps: bool,
 }
 /// A single connected water surface: a height field over a disc, baked so the
 /// mesh has no gaps. Motion comes from rotating or lifting the whole node.
@@ -96,7 +107,12 @@ impl Mesh {
         });
     }
 }
-pub(super) fn build(shape: Shape, lathes: &[Lathe], waters: &[WaterShape]) -> Mesh {
+pub(super) fn build(
+    shape: Shape,
+    lathes: &[Lathe],
+    extrudes: &[Extrusion],
+    waters: &[WaterShape],
+) -> Mesh {
     let mut m = Mesh::default();
     match shape {
         Shape::Box => {
@@ -172,9 +188,49 @@ pub(super) fn build(shape: Shape, lathes: &[Lathe], waters: &[WaterShape]) -> Me
             }
         }
         Shape::Lathe(index) => lathe(&mut m, &lathes[index as usize]),
+        Shape::Extrude(index) => extrude(&mut m, &extrudes[index as usize]),
         Shape::Water(index) => water(&mut m, &waters[index as usize]),
     }
     m
+}
+/// Extrudes a convex outline from -depth/2 to +depth/2 along Z: two fanned
+/// caps and one quad per edge, each edge carrying its own outward normal so the
+/// silhouette stays crisp.
+fn extrude(m: &mut Mesh, e: &Extrusion) {
+    let half = e.depth * 0.5;
+    let p = &e.points;
+    let n = p.len();
+    let front: Vec<u32> = p
+        .iter()
+        .map(|[x, y]| m.vertex(Vec3::new(*x, *y, half), Vec3::Z))
+        .collect();
+    let back: Vec<u32> = p
+        .iter()
+        .map(|[x, y]| m.vertex(Vec3::new(*x, *y, -half), -Vec3::Z))
+        .collect();
+    if e.caps {
+        for k in 1..n - 1 {
+            m.triangle(front[0], front[k], front[k + 1]);
+            m.triangle(back[0], back[k + 1], back[k]);
+        }
+    }
+    for k in 0..n {
+        let j = (k + 1) % n;
+        let (a, b) = (p[k], p[j]);
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let len = (dx * dx + dy * dy).sqrt();
+        let normal = if len > 1e-9 {
+            Vec3::new(dy / len, -dx / len, 0.)
+        } else {
+            Vec3::Z
+        };
+        let i0 = m.vertex(Vec3::new(a[0], a[1], -half), normal);
+        let i1 = m.vertex(Vec3::new(b[0], b[1], -half), normal);
+        let i2 = m.vertex(Vec3::new(b[0], b[1], half), normal);
+        let i3 = m.vertex(Vec3::new(a[0], a[1], half), normal);
+        m.triangle(i0, i1, i2);
+        m.triangle(i0, i2, i3);
+    }
 }
 fn ring(k: u16, n: u16) -> Vec3 {
     let (z, x) = (TAU * f32::from(k) / f32::from(n)).sin_cos();
