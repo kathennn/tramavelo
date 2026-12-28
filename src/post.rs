@@ -488,9 +488,13 @@ mod tests {
         );
         let far = (h / 2 * w + w - 2) * 3;
         assert_eq!(rgb[far], original[far], "a flat far region keeps its value");
-        // The boundary between the two depths must bleed.
-        let edge = (h / 2 * w + w / 2) * 3;
-        assert_ne!(rgb[edge], original[edge], "the depth edge is blurred");
+        // Only out-of-focus pixels feed the blur, so the bright foreground must
+        // not leak across the depth edge into the background.
+        let edge = (h / 2 * w + w / 2 + 1) * 3;
+        assert_eq!(
+            rgb[edge], original[edge],
+            "the sharp foreground does not bleed into the background"
+        );
     }
 
     #[test]
@@ -574,6 +578,53 @@ mod tests {
         assert_eq!(a, b, "same seed, same grain");
         assert_ne!(a, c, "a different seed gives different grain");
         assert_ne!(a, vec![120u8; 32 * 32 * 3], "grain changes the frame");
+    }
+
+    #[test]
+    fn defocus_smooths_detail_on_the_far_side_only() {
+        let (w, h) = (160, 90);
+        let mut rgb = vec![0u8; w * h * 3];
+        let mut depth = vec![0f32; w * h];
+        // Left half sharp with a checkerboard, right half far with the same
+        // checkerboard: the far one should lose its contrast, the near one not.
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) * 3;
+                let on = (x / 2 + y / 2) % 2 == 0;
+                let v = if on { 220 } else { 30 };
+                rgb[i] = v;
+                rgb[i + 1] = v;
+                rgb[i + 2] = v;
+                depth[y * w + x] = if x < w / 2 { 6. } else { 60. };
+            }
+        }
+        let dof = Dof {
+            focus: 6.,
+            aperture: 2.,
+            max_radius: 12.,
+            scale: 4,
+        };
+        dof.apply(&mut rgb, &depth, w, h);
+        let spread = |x0: usize, x1: usize| {
+            let mut lo = 255u8;
+            let mut hi = 0u8;
+            for y in 0..h {
+                for x in x0..x1 {
+                    let v = rgb[(y * w + x) * 3];
+                    lo = lo.min(v);
+                    hi = hi.max(v);
+                }
+            }
+            hi - lo
+        };
+        assert!(
+            spread(4, w / 2 - 8) > 150,
+            "the in-focus checkerboard keeps its contrast"
+        );
+        assert!(
+            spread(w / 2 + 8, w - 4) < 60,
+            "the far checkerboard is smoothed away"
+        );
     }
 
     #[test]
