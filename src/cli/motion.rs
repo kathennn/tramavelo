@@ -32,9 +32,19 @@ pub(super) fn run(scene: &Path, o: &Opt<'_>) -> R<()> {
                 json!({"command":"motion","experimental":false,"info":info,"load_ms":load_ms,"total_ms":ms(start)})
             );
         } else {
+            let effects = if info.effects == 0 {
+                String::new()
+            } else {
+                format!(
+                    ", {} layer effect{} ({} cost)",
+                    info.effects,
+                    if info.effects == 1 { "" } else { "s" },
+                    info.effects_cost
+                )
+            };
             println!(
-                "Motion scene valid: {}x{}, {} frames at {} fps",
-                info.width, info.height, info.frames, info.fps
+                "Motion scene valid: {}x{}, {} frames at {} fps{}",
+                info.width, info.height, info.frames, info.fps, effects
             );
         }
         return Ok(());

@@ -10,7 +10,11 @@ tramavelo motion examples/motion/next-version-demo.json --output demo-frames
 ```
 
 `--check` now reports what the scene uses: `camera`, `counters`,
-`outlined_text` and `animated_paths`.
+`outlined_text`, `animated_paths`, and the layer effects with their cost class
+(`effects`, `effects_cost`). Every effect runs on its own full-canvas pass, so
+the class is `none` for a scene without effects, `light` up to two, `moderate`
+up to six and `heavy` above that; the text report adds the same count after the
+frame summary only when the scene has effects.
 
 ## Easings
 

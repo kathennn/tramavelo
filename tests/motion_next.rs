@@ -517,3 +517,22 @@ fn a_keyed_layer_keeps_its_keys_when_its_group_carries_effects() {
     assert_eq!(at(&frame, 400, 300, 200), [255, 0, 0], "the group lands where its keys put it");
     assert_eq!(at(&frame, 400, 100, 200), [0, 0, 0], "and not at its first key");
 }
+
+#[test]
+fn check_reports_the_effect_cost_class() {
+    let work = Scratch::new();
+    let light = json!({"effects": [{"kind": "glow", "radius": 6, "color": [255, 255, 0, 200], "strength": 0.8}],
+        "content": {"kind": "shape", "shape": {"kind": "rect", "x": 10, "y": 10, "w": 20, "h": 20},
+        "fill": {"kind": "solid", "color": [255, 0, 0, 255]}}});
+    let info = Project::open(&work.write("cost.json", &scene(200, 200, 10, 2, vec![light])))
+        .unwrap()
+        .info();
+    assert_eq!(info.effects, 1);
+    assert_eq!(info.effects_cost, "light");
+
+    let plain = Project::open(&work.write("plain.json", &scene(200, 200, 10, 2, vec![red_rect(10., 10.)])))
+        .unwrap()
+        .info();
+    assert_eq!(plain.effects, 0);
+    assert_eq!(plain.effects_cost, "none");
+}

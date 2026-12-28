@@ -120,6 +120,21 @@ pub struct Info {
     pub instances: usize,
     /// Particles per frame drawn by particle emitters.
     pub particles: usize,
+    /// Compiled layer effects in the scene.
+    pub effects: usize,
+    /// What those effects cost per frame: `none`, `light`, `moderate` or `heavy`.
+    pub effects_cost: &'static str,
+}
+
+/// Effects run on their own full-canvas pass, so a handful of them already
+/// changes what a scene costs to render.
+fn effects_cost_class(effects: usize) -> &'static str {
+    match effects {
+        0 => "none",
+        1..=2 => "light",
+        3..=6 => "moderate",
+        _ => "heavy",
+    }
 }
 
 pub struct Project {
@@ -703,6 +718,8 @@ impl Project {
                 animated_paths: build.animated_paths,
                 instances: build.instances,
                 particles: build.particles,
+                effects: build.effect_count,
+                effects_cost: effects_cost_class(build.effect_count),
             },
             background: scene.background,
             camera,
@@ -1142,6 +1159,12 @@ impl Builder {
                     })
                     .transpose()?;
                 let effects = effects.map(compile_fx).transpose()?;
+                if let Some(fx) = &effects {
+                    // A group's effect map is one pass per effect it names.
+                    self.effect_count += usize::from(fx.blur > 0.)
+                        + usize::from(fx.shadow.is_some())
+                        + usize::from(fx.glow.is_some());
+                }
                 if effects.is_some() {
                     valid(
                         depth < 2,
