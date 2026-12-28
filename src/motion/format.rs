@@ -253,6 +253,19 @@ pub(super) enum Shape {
     },
 }
 
+/// What a group clips its children to: a rectangle, as before, or any shape
+/// with an optional feathered edge.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum Clip {
+    Rect([f32; 4]),
+    Shape {
+        shape: Shape,
+        #[serde(default)]
+        feather: f32,
+    },
+}
+
 /// A trim range: `from`/`to` are fractions of the path length, 0..=1.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -323,7 +336,7 @@ pub(super) struct DashKey {
 pub(super) enum Content {
     Group {
         layers: Vec<Layer>,
-        clip: Option<[f32; 4]>,
+        clip: Option<Clip>,
         #[serde(default)]
         isolated: bool,
         effects: Option<Effects>,

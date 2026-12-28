@@ -112,6 +112,28 @@ Morphing and `trim` can be combined: the morphed path is flattened per frame
 and then trimmed. See `examples/motion/path-morph.json`, which morphs a circle
 into a blob and back over two seconds.
 
+## Clip to a shape
+
+A group clips its children to a rectangle or to any path, with an optional soft edge:
+
+```json
+{"kind": "group",
+ "clip": {"shape": {"kind": "ellipse", "x": 60, "y": 60, "w": 170, "h": 170}, "feather": 1.5},
+ "layers": [...]}
+```
+
+The short form `"clip": [x, y, w, h]` is still a rectangle. The long form takes
+`shape` (rect, ellipse, or path with `trim` and `morph`) and `feather`, in pixels
+from 0 to 64. The group renders into its own buffer, the mask is filled with the
+same transform the layer carries, and for a feather above zero the mask is
+blurred once and multiplied into the group's alpha, so the edge fades instead of
+stepping. The clip path follows the layer's keys, so a clipped group can move
+while it stays cut to its own shape.
+
+Reference: [`examples/motion/magnifier-clip.json`](../examples/motion/magnifier-clip.json),
+48 frames, a map with a lens over it: the lens is a group holding a magnified
+copy of the map, clipped to an ellipse, with a ring drawn on the same keys.
+
 ## Instancing and particle bursts
 
 One authored group, drawn many times, either from an explicit list or from a

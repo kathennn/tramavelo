@@ -270,6 +270,56 @@ fn path_morph_interpolates_between_its_keys() {
 }
 
 #[test]
+fn a_group_clips_to_a_shape_and_feathers_its_edge() {
+    let work = Scratch::new();
+    let fill = json!({"content": {"kind": "shape",
+        "shape": {"kind": "rect", "x": 0, "y": 0, "w": 100, "h": 100},
+        "fill": {"kind": "solid", "color": [255, 0, 0, 255]}}});
+    let group =
+        |clip: Value| json!({"content": {"kind": "group", "clip": clip, "layers": [fill.clone()]}});
+    let circle = json!({"shape": {"kind": "ellipse", "x": 30, "y": 30, "w": 40, "h": 40}});
+    let hard = Project::open(&work.write(
+        "clip.json",
+        &scene(100, 100, 10, 1, vec![group(circle.clone())]),
+    ))
+    .unwrap()
+    .frame(0)
+    .unwrap();
+    assert_eq!(at(&hard, 100, 50, 50), [255, 0, 0], "the middle is inside");
+    assert_eq!(at(&hard, 100, 36, 50), [255, 0, 0], "the rim is inside");
+    assert_eq!(at(&hard, 100, 20, 50), [0, 0, 0], "outside the circle is cut");
+    assert_eq!(at(&hard, 100, 50, 20), [0, 0, 0], "above the circle is cut");
+    let rect = Project::open(&work.write(
+        "rect.json",
+        &scene(100, 100, 10, 1, vec![group(json!([30.0, 30.0, 40.0, 40.0]))]),
+    ))
+    .unwrap()
+    .frame(0)
+    .unwrap();
+    assert_eq!(at(&rect, 100, 32, 32), [255, 0, 0], "the rectangle clip still works");
+    assert_eq!(at(&rect, 100, 20, 20), [0, 0, 0]);
+    let mut soft = circle.clone();
+    soft["feather"] = json!(6.0);
+    let feathered = Project::open(&work.write(
+        "feather.json",
+        &scene(100, 100, 10, 1, vec![group(soft)]),
+    ))
+    .unwrap()
+    .frame(0)
+    .unwrap();
+    let edge = at(&feathered, 100, 28, 50);
+    assert!(
+        edge[0] > 10 && edge[0] < 245,
+        "the feathered edge is a ramp, got {edge:?}"
+    );
+    let middle = at(&feathered, 100, 50, 50);
+    assert!(
+        middle[0] >= 250 && middle[1] == 0,
+        "the middle keeps its colour, got {middle:?}"
+    );
+}
+
+#[test]
 fn invalid_next_version_scenes_fail_with_a_clear_message() {
     let work = Scratch::new();
     let mut bad = red_rect(0., 0.);

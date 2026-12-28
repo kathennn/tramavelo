@@ -155,7 +155,7 @@ struct PoseKey {
 enum Draw {
     Group {
         layers: Vec<Node>,
-        clip: Option<sk::Path>,
+        clip: Option<(sk::Path, f32)>,
         isolated: bool,
         effects: Option<Fx>,
     },
@@ -391,6 +391,23 @@ fn compile_fx(effects: Effects) -> MotionResult<Fx> {
 ///
 /// Each pass is a sliding window over a running sum, so the cost is linear in
 /// the pixel count instead of scaling with the radius.
+/// Scales a premultiplied pixmap by the coverage in `mask`, channel by channel.
+fn multiply_alpha(dst: &mut sk::Pixmap, mask: &sk::Pixmap) {
+    if dst.width() != mask.width() || dst.height() != mask.height() {
+        return;
+    }
+    let out = dst.data_mut();
+    for (px, m) in out.chunks_exact_mut(4).zip(mask.data().chunks_exact(4)) {
+        let a = u16::from(m[3]);
+        if a == 255 {
+            continue;
+        }
+        for c in px.iter_mut() {
+            *c = ((u16::from(*c) * a + 127) / 255) as u8;
+        }
+    }
+}
+
 fn blur_pixmap(src: &sk::Pixmap, radius: f32) -> sk::Pixmap {
     let (w, h) = (src.width() as usize, src.height() as usize);
     let r = radius.round() as usize;
@@ -1092,10 +1109,19 @@ impl Builder {
                     "isolated/clipped groups are allowed only at the first two levels",
                 )?;
                 let clip = clip
-                    .map(|[x, y, w, h]| {
-                        rect_check(x, y, w, h, 0.)?;
-                        rounded(x, y, w, h, 0.).ok_or_else(|| {
-                            Box::<dyn std::error::Error + Send + Sync>::from("invalid group clip")
+                    .map(|c| {
+                        Ok::<_, Box<dyn std::error::Error + Send + Sync>>(match c {
+                            Clip::Rect([x, y, w, h]) => {
+                                rect_check(x, y, w, h, 0.)?;
+                                (rounded(x, y, w, h, 0.).ok_or("invalid group clip")?, 0.)
+                            }
+                            Clip::Shape { shape, feather } => {
+                                valid(
+                                    (0. ..=64.).contains(&feather) && feather.is_finite(),
+                                    "clip feather must be 0..=64 pixels",
+                                )?;
+                                (shape_path(shape)?, feather)
+                            }
                         })
                     })
                     .transpose()?;
@@ -1610,11 +1636,23 @@ impl Node {
                         )?;
                     }
                     let mut mask = None;
-                    if let Some(p) = clip {
-                        let mut m = sk::Mask::new(dst.width(), dst.height())
-                            .ok_or("cannot allocate motion clip mask")?;
-                        m.fill_path(p, sk::FillRule::Winding, true, tr);
-                        mask = Some(m);
+                    if let Some((p, feather)) = clip {
+                        if *feather > 0. {
+                            // A feathered edge is a blurred mask, so the group is
+                            // scaled by it before it lands on the canvas.
+                            let mut shape = sk::Pixmap::new(dst.width(), dst.height())
+                                .ok_or("cannot allocate motion clip mask")?;
+                            let mut paint = sk::Paint::default();
+                            paint.set_color(sk::Color::WHITE);
+                            shape.fill_path(p, &paint, sk::FillRule::Winding, tr, None);
+                            let soft = blur_pixmap(&shape, *feather);
+                            multiply_alpha(&mut off, &soft);
+                        } else {
+                            let mut m = sk::Mask::new(dst.width(), dst.height())
+                                .ok_or("cannot allocate motion clip mask")?;
+                            m.fill_path(p, sk::FillRule::Winding, true, tr);
+                            mask = Some(m);
+                        }
                     }
                     if let Some(fx) = effects {
                         if let Some((color, dx, dy, blur, opacity)) = fx.shadow {
