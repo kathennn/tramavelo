@@ -433,3 +433,21 @@ fn svg_artwork_imports_into_native_paths() {
         .unwrap();
     assert_eq!(at(&frame, 100, 5, 50), [255, 0, 0], "still filled past the canvas edge");
 }
+
+#[test]
+fn a_particle_burst_starts_when_its_layer_does() {
+    let work = Scratch::new();
+    let dot = json!({"kind": "shape",
+        "shape": {"kind": "rect", "x": -4, "y": -4, "w": 8, "h": 8},
+        "fill": {"kind": "solid", "color": [255, 0, 0, 255]}});
+    let layer = json!({"start_ms": 1000, "transform": {"x": 50, "y": 50},
+        "content": {"kind": "particles", "of": dot, "seed": 1, "count": 1,
+                    "lifetime_ms": 800, "gravity": 0, "drag": 0,
+                    "velocity": [[0, 0], [0, 0]], "scale": [1, 1], "spin": [0, 0]}});
+    let project = Project::open(&work.write("burst.json", &scene(100, 100, 10, 20, vec![layer])))
+        .unwrap();
+    assert_eq!(at(&project.frame(5).unwrap(), 100, 50, 50), [0, 0, 0], "not yet");
+    let mid = at(&project.frame(15).unwrap(), 100, 50, 50);
+    assert!(mid[0] > 50, "burst at 1.5 s, faded but there: {mid:?}");
+    assert_eq!(at(&project.frame(19).unwrap(), 100, 50, 50), [0, 0, 0], "spent by 1.9 s");
+}

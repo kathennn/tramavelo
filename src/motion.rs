@@ -1052,6 +1052,7 @@ impl Builder {
     }
     fn compile_node(&mut self, mut layer: Layer, depth: usize) -> MotionResult<Node> {
         valid(self.nodes <= 4096, "motion has more than 4096 layers")?;
+        let layer_start = layer.start_ms;
         let end = layer.end_ms.unwrap_or(MAX_MS);
         valid(
             layer.start_ms < end && valid_time(end),
@@ -1428,7 +1429,9 @@ impl Builder {
                     spec: ParticleSpec {
                         seed,
                         count,
-                        start_ms,
+                        // Frames carry absolute project time, so a burst on a
+                        // layer that starts later must add that start.
+                        start_ms: start_ms.saturating_add(layer_start),
                         gravity,
                         drag,
                         lifetime_ms,
