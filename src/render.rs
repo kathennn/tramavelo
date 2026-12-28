@@ -1567,6 +1567,28 @@ pub fn frame_with_paths(
 ///
 /// Depth is what a post pass needs: depth of field, fog, or anything that has
 /// to know how far a pixel is. The background comes back as infinity.
+/// Render one frame at an explicit coverage-sample count, so a caller can offer
+/// a quality selector without the environment variable the CLI uses.
+pub fn frame_with_quality(
+    asset: &Asset,
+    pose: &Pose,
+    areas: &[Area],
+    w: usize,
+    h: usize,
+    shadow_samples: usize,
+    exposure: f32,
+    reference: Option<&ReferenceLook>,
+    coverage_samples: usize,
+) -> R<(Vec<u8>, RenderPaths)> {
+    let (rgb, paths, _) = match coverage_samples {
+        4 => frame_variant::<4, false>(asset, pose, areas, w, h, shadow_samples, exposure, reference, None),
+        9 => frame_variant::<9, false>(asset, pose, areas, w, h, shadow_samples, exposure, reference, None),
+        25 => frame_variant::<25, false>(asset, pose, areas, w, h, shadow_samples, exposure, reference, None),
+        _ => return Err("supported coverage counts: 4, 9 or 25".into()),
+    }?;
+    Ok((rgb, paths))
+}
+
 pub fn frame_with_depth(
     asset: &Asset,
     pose: &Pose,

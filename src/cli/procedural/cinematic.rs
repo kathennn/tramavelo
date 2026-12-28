@@ -363,15 +363,25 @@ impl<'a> Sequence<'a> {
                         "light_overrides":lights});
         Ok((pose, meta, multiplier))
     }
-    fn save(&self, dst: &Path, frame: usize, pool: &rayon::ThreadPool) -> R<Value> {
+    fn save(
+        &self,
+        dst: &Path,
+        frame: usize,
+        pool: &rayon::ThreadPool,
+        samples: usize,
+    ) -> R<Value> {
         let (pose, meta, exposure) = self.sample(frame)?;
-        let pixels = pool.install(|| {
-            render::frame_balanced(
+        let (pixels, paths) = pool.install(|| {
+            render::frame_with_quality(
                 &self.asset,
                 &pose,
+                &[],
                 self.spec.width,
                 self.spec.height,
+                2,
                 exposure,
+                None,
+                samples,
             )
             .map_err(|err| err.to_string())
         })?;
@@ -383,6 +393,10 @@ impl<'a> Sequence<'a> {
                 &pixels,
             )?)
         })?;
+        let mut meta = meta;
+        meta["coverage_samples"] = json!(samples);
+        meta["visibility_backend"] = json!(paths.visibility);
+        meta["shading_backend"] = json!(paths.shading);
         Ok(meta)
     }
     fn summary(&self) -> Value {
@@ -402,8 +416,8 @@ pub(super) fn run(args: &[String]) -> R<()> {
     let allowed: &[&str] = match verb {
         "inspect" => &["format", "frame"],
         "expand" => &["format"],
-        "preview" => &["format", "frame", "output", "threads"],
-        "render" => &["format", "output", "threads"],
+        "preview" => &["format", "frame", "output", "threads", "quality"],
+        "render" => &["format", "output", "threads", "quality"],
         _ => return Err("expected scene sequence inspect, expand, preview or render".into()),
     };
     let path =
@@ -432,6 +446,25 @@ pub(super) fn run(args: &[String]) -> R<()> {
             (1..=8).contains(&threads),
             "scene sequence --threads must be 1..8",
         )?;
+        // The default keeps the historical nine-sample balanced path, so an
+        // existing project renders the same pixels it always did.
+        let (quality, samples) = match opt.get("quality").unwrap_or("balanced") {
+            "preview" => ("preview", 4usize),
+            "balanced" => ("balanced", 9),
+            "max" => ("max", 25),
+            other => {
+                return Err(
+                    format!("scene sequence --quality must be preview, balanced or max, not {other}")
+                        .into(),
+                )
+            }
+        };
+        result["render_options"] = json!({
+            "quality": quality,
+            "coverage_samples": samples,
+            "threads": threads,
+            "backend_requested": "reference",
+        });
         let dst = Path::new(
             opt.get("output")
                 .ok_or("scene sequence preview/render requires --output")?,
@@ -452,11 +485,11 @@ pub(super) fn run(args: &[String]) -> R<()> {
                 .get("frame")
                 .ok_or("sequence preview requires --frame")?
                 .parse()?;
-            result["sample"] = seq.save(dst, frame, &pool)?;
+            result["sample"] = seq.save(dst, frame, &pool, samples)?;
         } else {
             fs::create_dir(dst)?;
             for frame in 0..seq.total {
-                seq.save(&sequence::frame_path(dst, frame), frame, &pool)?;
+                seq.save(&sequence::frame_path(dst, frame), frame, &pool, samples)?;
             }
         }
         result["output"] = serde_json::json!(dst);
