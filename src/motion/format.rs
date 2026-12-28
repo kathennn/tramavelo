@@ -306,6 +306,7 @@ pub(super) enum Content {
         clip: Option<[f32; 4]>,
         #[serde(default)]
         isolated: bool,
+        effects: Option<Effects>,
     },
     Shape {
         shape: Shape,
@@ -400,6 +401,56 @@ fn gravity() -> f32 {
 }
 fn lifetime() -> u32 {
     1200
+}
+
+/// Layer effects applied to a group after it is composited.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Effects {
+    /// Gaussian-ish blur radius in pixels.
+    #[serde(default)]
+    pub blur: f32,
+    pub shadow: Option<ShadowFx>,
+    pub glow: Option<GlowFx>,
+    #[serde(default)]
+    pub blend: Blend,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ShadowFx {
+    pub color: Color,
+    #[serde(default)]
+    pub dx: f32,
+    #[serde(default)]
+    pub dy: f32,
+    #[serde(default)]
+    pub blur: f32,
+    #[serde(default = "one")]
+    pub opacity: f32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GlowFx {
+    pub color: Color,
+    #[serde(default)]
+    pub blur: f32,
+    #[serde(default = "one")]
+    pub opacity: f32,
+}
+
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Blend {
+    #[default]
+    Over,
+    Multiply,
+    Screen,
+    Overlay,
+    Darken,
+    Lighten,
+    Add,
 }
 
 /// Thousands separator and decimal mark for counters.

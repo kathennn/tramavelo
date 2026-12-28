@@ -79,6 +79,7 @@ enum Draw {
         layers: Vec<Node>,
         clip: Option<sk::Path>,
         isolated: bool,
+        effects: Option<Fx>,
     },
     Shape(ShapeDraw),
     Image(Arc<sk::Pixmap>),
@@ -195,6 +196,122 @@ struct ParticleSpec {
 struct ParticlesDraw {
     node: Box<Node>,
     spec: ParticleSpec,
+}
+
+/// Compiled layer effects.
+struct Fx {
+    blur: f32,
+    shadow: Option<(Color, f32, f32, f32, f32)>,
+    glow: Option<(Color, f32, f32)>,
+    blend: sk::BlendMode,
+}
+
+fn blend_mode(b: Blend) -> sk::BlendMode {
+    match b {
+        Blend::Over => sk::BlendMode::SourceOver,
+        Blend::Multiply => sk::BlendMode::Multiply,
+        Blend::Screen => sk::BlendMode::Screen,
+        Blend::Overlay => sk::BlendMode::Overlay,
+        Blend::Darken => sk::BlendMode::Darken,
+        Blend::Lighten => sk::BlendMode::Lighten,
+        Blend::Add => sk::BlendMode::Plus,
+    }
+}
+
+fn compile_fx(effects: Effects) -> MotionResult<Fx> {
+    valid(
+        (0. ..=64.).contains(&effects.blur),
+        "layer blur must be 0..=64 pixels",
+    )?;
+    let shadow = effects
+        .shadow
+        .map(|s| {
+            valid(
+                [s.dx, s.dy, s.blur]
+                    .iter()
+                    .all(|v| v.is_finite() && v.abs() <= 512.)
+                    && (0. ..=1.).contains(&s.opacity),
+                "shadow dx, dy, blur or opacity out of range",
+            )?;
+            Ok::<_, Box<dyn std::error::Error + Send + Sync>>((s.color, s.dx, s.dy, s.blur, s.opacity))
+        })
+        .transpose()?;
+    let glow = effects
+        .glow
+        .map(|g| {
+            valid(
+                g.blur.is_finite()
+                    && (0. ..=256.).contains(&g.blur)
+                    && (0. ..=1.).contains(&g.opacity),
+                "glow blur or opacity out of range",
+            )?;
+            Ok::<_, Box<dyn std::error::Error + Send + Sync>>((g.color, g.blur, g.opacity))
+        })
+        .transpose()?;
+    Ok(Fx {
+        blur: effects.blur,
+        shadow,
+        glow,
+        blend: blend_mode(effects.blend),
+    })
+}
+
+/// Box blur of a premultiplied RGBA pixmap, three passes per axis.
+fn blur_pixmap(src: &sk::Pixmap, radius: f32) -> sk::Pixmap {
+    let (w, h) = (src.width() as usize, src.height() as usize);
+    let r = radius.round() as usize;
+    if r == 0 || w == 0 || h == 0 {
+        return src.to_owned();
+    }
+    let mut data: Vec<f32> = src.data().iter().map(|v| f32::from(*v)).collect();
+    let mut tmp = vec![0f32; data.len()];
+    for _ in 0..3 {
+        for y in 0..h {
+            for x in 0..w {
+                let from = x.saturating_sub(r);
+                let to = (x + r).min(w - 1);
+                let count = (to - from + 1) as f32;
+                for c in 0..4 {
+                    let mut sum = 0f32;
+                    for xx in from..=to {
+                        sum += data[(y * w + xx) * 4 + c];
+                    }
+                    tmp[(y * w + x) * 4 + c] = sum / count;
+                }
+            }
+        }
+        for x in 0..w {
+            for y in 0..h {
+                let from = y.saturating_sub(r);
+                let to = (y + r).min(h - 1);
+                let count = (to - from + 1) as f32;
+                for c in 0..4 {
+                    let mut sum = 0f32;
+                    for yy in from..=to {
+                        sum += tmp[(yy * w + x) * 4 + c];
+                    }
+                    data[(y * w + x) * 4 + c] = sum / count;
+                }
+            }
+        }
+    }
+    let bytes: Vec<u8> = data.into_iter().map(|v| v.clamp(0., 255.) as u8).collect();
+    sk::Pixmap::from_vec(bytes, sk::IntSize::from_wh(w as u32, h as u32).unwrap())
+        .unwrap_or_else(|| src.to_owned())
+}
+
+/// Replace the colour of a pixmap with `color`, keeping its coverage.
+fn tint(src: &sk::Pixmap, color: Color) -> sk::Pixmap {
+    let mut data = src.data().to_vec();
+    for px in data.chunks_exact_mut(4) {
+        let a = px[3];
+        let m = |c: u8| ((u32::from(c) * u32::from(a) + 127) / 255) as u8;
+        px[0] = m(color[0]);
+        px[1] = m(color[1]);
+        px[2] = m(color[2]);
+        px[3] = ((u32::from(color[3]) * u32::from(a) + 127) / 255) as u8;
+    }
+    sk::Pixmap::from_vec(data, sk::IntSize::from_wh(src.width(), src.height()).unwrap()).unwrap_or_else(|| src.to_owned())
 }
 
 struct Samples {
@@ -657,6 +774,7 @@ impl Builder {
                 layers,
                 clip,
                 isolated,
+                effects,
             } => {
                 valid(
                     (clip.is_none() && !isolated) || depth < 2,
@@ -670,10 +788,18 @@ impl Builder {
                         })
                     })
                     .transpose()?;
+                let effects = effects.map(compile_fx).transpose()?;
+                if effects.is_some() {
+                    valid(
+                        depth < 2,
+                        "layer effects are allowed only at the first two levels",
+                    )?;
+                }
                 Draw::Group {
                     layers: self.layers(layers, depth + 1)?,
                     clip,
-                    isolated,
+                    isolated: isolated || effects.is_some(),
+                    effects,
                 }
             }
             Content::Shape {
@@ -1016,6 +1142,7 @@ impl Node {
                 layers,
                 clip,
                 isolated,
+                effects,
             } => {
                 if *isolated || clip.is_some() {
                     let mut off = sk::Pixmap::new(dst.width(), dst.height())
@@ -1037,14 +1164,56 @@ impl Node {
                         m.fill_path(p, sk::FillRule::Winding, true, tr);
                         mask = Some(m);
                     }
+                    if let Some(fx) = effects {
+                        if let Some((color, dx, dy, blur, opacity)) = fx.shadow {
+                            let soft = blur_pixmap(&off, blur);
+                            let tinted = tint(&soft, color);
+                            let p = sk::PixmapPaint {
+                                opacity: alpha * opacity,
+                                ..Default::default()
+                            };
+                            dst.draw_pixmap(
+                                dx as i32,
+                                dy as i32,
+                                tinted.as_ref(),
+                                &p,
+                                sk::Transform::identity(),
+                                mask.as_ref(),
+                            );
+                        }
+                        if let Some((color, blur, opacity)) = fx.glow {
+                            let soft = blur_pixmap(&off, blur);
+                            let tinted = tint(&soft, color);
+                            let p = sk::PixmapPaint {
+                                opacity: alpha * opacity,
+                                blend_mode: sk::BlendMode::Screen,
+                                ..Default::default()
+                            };
+                            dst.draw_pixmap(
+                                0,
+                                0,
+                                tinted.as_ref(),
+                                &p,
+                                sk::Transform::identity(),
+                                mask.as_ref(),
+                            );
+                        }
+                    }
+                    let body = match effects {
+                        Some(fx) if fx.blur > 0. => blur_pixmap(&off, fx.blur),
+                        _ => off.clone(),
+                    };
                     let p = sk::PixmapPaint {
                         opacity: if *isolated { alpha } else { 1. },
+                        blend_mode: effects
+                            .as_ref()
+                            .map_or(sk::BlendMode::SourceOver, |f| f.blend),
                         ..Default::default()
                     };
                     dst.draw_pixmap(
                         0,
                         0,
-                        off.as_ref(),
+                        body.as_ref(),
                         &p,
                         sk::Transform::identity(),
                         mask.as_ref(),
