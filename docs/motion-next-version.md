@@ -194,6 +194,5 @@ Sandbox: Xeon, 2 vCPU, ~2 GB RAM, no GPU. Not a desktop machine.
 
 ## Not in this branch yet
 
-Drop shadow/glow/blur and blend modes on layers, path clip masks and SVG import,
-and the reusable template gallery that makes a long video fast to assemble.
-The tracking issue is #82.
+The reusable template gallery that makes a long video fast to assemble, and the
+three reference story scenes tracked in #82.
