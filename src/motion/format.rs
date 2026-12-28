@@ -289,7 +289,7 @@ pub(super) struct TrimKey {
     pub to: f32,
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(tag = "op", content = "p", rename_all = "snake_case")]
 pub(super) enum Op {
     Move([f32; 2]),

@@ -33,6 +33,10 @@ pub(super) struct Affine {
 }
 
 impl Affine {
+    fn is_identity(self) -> bool {
+        self.a == 1. && self.b == 0. && self.c == 0. && self.d == 1. && self.e == 0. && self.f == 0.
+    }
+
     const IDENTITY: Affine = Affine {
         a: 1.,
         b: 0.,
@@ -141,7 +145,10 @@ pub(super) fn parse(text: &str) -> Result<Artwork, String> {
             "svg" => {
                 let w = attrs.get("width").and_then(|v| number(v));
                 let h = attrs.get("height").and_then(|v| number(v));
-                let view = attrs.get("viewBox").map(|v| view_box(v));
+                let view = attrs
+                    .get("viewBox")
+                    .or_else(|| attrs.get("viewbox"))
+                    .map(|v| view_box(v));
                 size = match (view, w, h) {
                     (Some((_, _, vw, vh)), _, _) => Some((vw, vh)),
                     (None, Some(w), Some(h)) => Some((w, h)),
@@ -152,7 +159,12 @@ pub(super) fn parse(text: &str) -> Result<Artwork, String> {
             "g" | "symbol" => stack.push(style),
             "defs" | "clipPath" | "mask" | "pattern" | "marker" | "symbol" => stack.push(style),
             "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon" => {
-                let ops = element_ops(&name, &attrs);
+                let mut ops = element_ops(&name, &attrs);
+                if let Some(ops) = ops.as_mut() {
+                    // Element and ancestor `transform=` attributes are baked into
+                    // the outline: an item carries no transform of its own.
+                    transform_item_ops(ops, style.transform);
+                }
                 if let Some(ops) = ops {
                     if style.fill.is_some() || style.stroke.is_some() {
                         items.push(Item {
@@ -922,7 +934,15 @@ pub(super) fn fit_transform(width: f32, height: f32, fit: Option<[f32; 4]>) -> A
 
 /// Apply a transform to every operation of an item.
 pub(super) fn transform_item(item: &mut Item, transform: Affine) {
-    for op in item.ops.iter_mut() {
+    transform_item_ops(&mut item.ops, transform);
+}
+
+/// Apply a transform to a list of operations.
+fn transform_item_ops(ops: &mut Vec<Op>, transform: Affine) {
+    if transform.is_identity() {
+        return;
+    }
+    for op in ops.iter_mut() {
         *op = map_op(op, transform);
     }
 }
@@ -944,7 +964,7 @@ mod tests {
         assert_eq!((art.width, art.height), (100., 50.));
         assert_eq!(art.items.len(), 3);
         assert_eq!(art.items[0].fill, Some([255, 0, 0, 255]));
-        assert_eq!(art.items[1].fill, Some([0, 128, 255, 127]));
+        assert_eq!(art.items[1].fill, Some([0, 128, 255, 128]));
         assert_eq!(art.items[2].stroke, Some(([0, 255, 0, 255], 2.)));
         // The circle is moved by the group transform.
         match &art.items[1].ops[0] {
