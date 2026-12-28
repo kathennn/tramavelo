@@ -178,6 +178,28 @@ pub struct ReferenceLook {
     pub world: Vec3,
     pub exposure: f32,
     pub lut: Option<DisplayLut>,
+    /// Opt-in sky/ground ambient. `None` keeps the flat ambient term, so an
+    /// existing reference image renders exactly as before.
+    pub hemispheric: Option<Hemispheric>,
+}
+
+/// Separate sky and ground ambient radiance with a roughness-dependent
+/// specular response. A small, editable look: no environment map, no bounce.
+#[derive(Clone, Copy, Debug)]
+pub struct Hemispheric {
+    pub sky: Vec3,
+    pub ground: Vec3,
+    /// Scale of the diffuse hemisphere response.
+    pub diffuse: f32,
+    /// Scale of the specular response, faded by roughness.
+    pub specular: f32,
+}
+
+impl Hemispheric {
+    fn at(self, direction: Vec3) -> Vec3 {
+        self.ground
+            .lerp(self.sky, (0.5 + 0.5 * direction.y).clamp(0., 1.))
+    }
 }
 impl ReferenceLook {
     pub fn apply(path: &Path, areas: &mut [Area], lut: Option<DisplayLut>) -> R<Self> {
@@ -226,10 +248,33 @@ impl ReferenceLook {
             .as_f64()
             .ok_or("missing reference exposure")? as f32)
             .exp2();
+        let hemispheric = match j.get("ambient_hemispheric") {
+            None | Some(Value::Null) => None,
+            Some(h) => {
+                let scale = |key: &str| -> R<f32> {
+                    h[key]
+                        .as_f64()
+                        .map(|v| v as f32)
+                        .ok_or_else(|| format!("ambient_hemispheric.{key} is required").into())
+                };
+                let diffuse = scale("diffuse")?;
+                let specular = scale("specular")?;
+                if !(0. ..=16.).contains(&diffuse) || !(0. ..=16.).contains(&specular) {
+                    return Err("ambient_hemispheric diffuse and specular must be 0..16".into());
+                }
+                Some(Hemispheric {
+                    sky: vec(&h["sky"])?,
+                    ground: vec(&h["ground"])?,
+                    diffuse,
+                    specular,
+                })
+            }
+        };
         Ok(Self {
             world: radiance,
             exposure,
             lut,
+            hemispheric,
         })
     }
 }
@@ -560,6 +605,7 @@ struct Lit {
     areas: Vec<(Area, [Vec3; 4], Vec<Shadow>)>,
     punt: Vec<(crate::Light, Vec3, Vec3)>,
     ambient: Vec3,
+    hemispheric: Option<Hemispheric>,
     material_lookups: Vec<MaterialLookups>,
 }
 impl Lit {
@@ -618,6 +664,7 @@ impl Lit {
             ambient: reference
                 .map(|r| r.world + Vec3::new(0.013, 0.017, 0.022))
                 .unwrap_or(Vec3::new(0.061, 0.078, 0.096)),
+            hemispheric: reference.and_then(|r| r.hemispheric),
         }
     }
 }
@@ -1401,7 +1448,18 @@ fn shade<const FAST: bool>(
         let map = normal_tex::<FAST>(&asset.images[s.image], s, a.uv, tri, inv) * 2. - Vec3::ONE;
         normal = (t * (map.x * scale) + b * (map.y * scale) + normal * map.z).normalize_or_zero();
     }
-    let mut light = color * lit.ambient * occlusion * (1. - 0.5 * metal);
+    let ambient = match lit.hemispheric {
+        Some(h) => {
+            // Diffuse comes from the hemisphere the normal faces; the specular
+            // lobe reflects the view and fades with roughness, which is what
+            // separates a polished metal from a rough one under ambient light.
+            let reflected = (normal * 2. * normal.dot(v) - v).normalize_or_zero();
+            h.at(normal) * h.diffuse * (1. - metal)
+                + h.at(reflected) * h.specular * (1. - rough).powi(2) * (0.15 + 0.85 * metal)
+        }
+        None => lit.ambient,
+    };
+    let mut light = color * ambient * occlusion * (1. - 0.5 * metal);
     let terms = if FAST {
         Some(Terms::new(color, metal, rough, normal, v))
     } else {
