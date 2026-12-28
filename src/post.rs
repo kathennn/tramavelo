@@ -451,6 +451,17 @@ mod tests {
         (rgb, depth)
     }
 
+    /// A debug build runs these kernels unoptimised and a shared CI runner runs
+    /// them next to other jobs, so a debug build gets a looser ceiling. It still
+    /// catches accidental quadratic work; the frame budget applies to release.
+    fn budget(release_ms: f64) -> f64 {
+        if cfg!(debug_assertions) {
+            release_ms * 5.
+        } else {
+            release_ms
+        }
+    }
+
     #[test]
     fn circle_of_confusion_is_zero_at_focus_and_grows_with_distance() {
         let dof = Dof::default();
@@ -506,7 +517,8 @@ mod tests {
         dof.apply(&mut rgb, &depth, w, h);
         let ms = start.elapsed().as_secs_f64() * 1000.;
         println!("quarter-resolution depth of field: {ms:.1} ms for {w}x{h}");
-        assert!(ms < 400., "depth of field must stay usable, took {ms} ms");
+        let limit = budget(400.);
+        assert!(ms < limit, "depth of field must stay usable, took {ms} ms (limit {limit} ms)");
     }
     fn dark_frame_with_hot_spot(w: usize, h: usize) -> Vec<u8> {
         let mut rgb = vec![0u8; w * h * 3];
@@ -641,7 +653,8 @@ mod tests {
         stack.apply(&mut rgb, Some(&depth), w, h);
         let ms = start.elapsed().as_secs_f64() * 1000.;
         println!("full post stack: {ms:.1} ms for {w}x{h}");
-        assert!(ms < 600., "the post stack must stay usable, took {ms} ms");
+        let limit = budget(600.);
+        assert!(ms < limit, "the post stack must stay usable, took {ms} ms (limit {limit} ms)");
     }
 
 }
