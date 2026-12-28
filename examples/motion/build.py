@@ -101,13 +101,13 @@ def keys(*pairs, ease="smooth", inherit=True):
 
 
 def layer(content, at=(0, 0), start_ms=0, end_ms=None, opacity=1.0,
-          scale=1.0, rotate=0.0, parallax=1.0, camera=True, **extra):
+          scale=1.0, rotate=0.0, parallax=1.0, camera=True, flip=False, **extra):
     out = {
         "start_ms": start_ms,
         "transform": {
             "x": at[0],
             "y": at[1],
-            "scale_x": scale,
+            "scale_x": -scale if flip else scale,
             "scale_y": scale,
             "rotate_deg": rotate,
             "opacity": opacity,

@@ -1313,3 +1313,69 @@ fn an_extruded_outline_builds_a_flat_sail() {
         "the error asks for a convex outline"
     );
 }
+
+#[test]
+fn a_component_instanced_at_another_scale_and_flipped_renders_mirrored() {
+    let t = Temp::new("components");
+    let scene = t.0.join("components.json");
+    let built = std::process::Command::new("python3")
+        .arg("examples/motion/build-components.py")
+        .arg(&scene)
+        .output();
+    let built = match built {
+        Ok(out) => out,
+        Err(_) => {
+            eprintln!("python3 is not installed; skipping the builder example");
+            return;
+        }
+    };
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let check = run(&["motion", scene.to_str().unwrap(), "--check"]);
+    assert!(
+        check.status.success(),
+        "{}",
+        String::from_utf8_lossy(&check.stderr)
+    );
+    let png = t.0.join("components.png");
+    let r = run(&[
+        "motion",
+        scene.to_str().unwrap(),
+        "--frame",
+        "0",
+        "--output",
+        png.to_str().unwrap(),
+    ]);
+    assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
+    let (w, h, px) = decode_png(&fs::read(&png).unwrap());
+    let red = |x: usize, y: usize| {
+        let p = px[y * w + x];
+        p[0] > 140 && p[1] < 90 && p[2] < 90
+    };
+    let count = |x0: usize, x1: usize| -> usize {
+        let mut n = 0;
+        for y in 0..h {
+            for x in x0..x1 {
+                if red(x, y) {
+                    n += 1;
+                }
+            }
+        }
+        n
+    };
+    // The plain instance sits at x = 200 with its block on the leading edge.
+    assert!(
+        count(100, 165) > 200,
+        "the plain instance shows its block on the left"
+    );
+    assert_eq!(count(240, 300), 0, "and nothing on its right edge");
+    // The flipped instance at x = 600, at 0.6 scale, puts the block on the right.
+    assert!(
+        count(618, 668) > 80,
+        "the flipped instance shows its block on the right"
+    );
+    assert_eq!(count(540, 600), 0, "and nothing on its left edge");
+}
