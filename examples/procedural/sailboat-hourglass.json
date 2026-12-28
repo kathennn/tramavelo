@@ -7,10 +7,10 @@
         0.86,
         0.93
       ],
-      "roughness": 0.06,
-      "opacity": 0.03,
-      "rim_opacity": 0.22,
-      "rim_falloff": 2.8,
+      "roughness": 0.04,
+      "opacity": 0.05,
+      "rim_opacity": 0.13,
+      "rim_falloff": 4.0,
       "double_sided": true
     },
     "water": {
@@ -53,11 +53,11 @@
     },
     "sail": {
       "base_color": [
-        0.93,
-        0.91,
-        0.86
+        1.0,
+        0.985,
+        0.94
       ],
-      "roughness": 0.72,
+      "roughness": 0.85,
       "double_sided": true
     },
     "stage": {
@@ -67,6 +67,15 @@
         0.065
       ],
       "roughness": 0.85
+    },
+    "backdrop": {
+      "base_color": [
+        0.22,
+        0.28,
+        0.36
+      ],
+      "roughness": 0.95,
+      "metallic": 0.0
     }
   },
   "nodes": [
@@ -85,6 +94,23 @@
       "primitive": {
         "shape": "box",
         "material": "stage"
+      }
+    },
+    {
+      "id": "backdrop",
+      "translation": [
+        0,
+        0.4,
+        -2.6
+      ],
+      "scale": [
+        7.0,
+        5.2,
+        0.05
+      ],
+      "primitive": {
+        "shape": "box",
+        "material": "backdrop"
       }
     },
     {
@@ -402,9 +428,9 @@
             {
               "id": "hull",
               "scale": [
+                0.72,
                 1.0,
-                1.0,
-                1.0
+                1.22
               ],
               "primitive": {
                 "shape": "lathe",
@@ -448,21 +474,38 @@
               ],
               "translation": [
                 0,
-                0.004,
+                0.002,
                 0
               ]
+            },
+            {
+              "id": "deck",
+              "translation": [
+                0.0,
+                0.026,
+                0.0
+              ],
+              "scale": [
+                0.138,
+                0.012,
+                0.062
+              ],
+              "primitive": {
+                "shape": "box",
+                "material": "walnut"
+              }
             },
             {
               "id": "mast",
               "translation": [
                 -0.004,
-                0.115,
+                0.095,
                 0
               ],
               "scale": [
-                0.013,
-                0.13,
-                0.013
+                0.012,
+                0.145,
+                0.012
               ],
               "primitive": {
                 "shape": "cylinder",
@@ -473,13 +516,13 @@
             {
               "id": "sail",
               "translation": [
-                0.022,
-                0.085,
+                0.006,
+                0.095,
                 0
               ],
               "scale": [
-                0.055,
-                0.115,
+                0.05,
+                0.135,
                 0.012
               ],
               "primitive": {
@@ -492,7 +535,35 @@
                 0,
                 0
               ]
+            },
+            {
+              "id": "jib",
+              "translation": [
+                0.052,
+                0.062,
+                0.0
+              ],
+              "scale": [
+                0.042,
+                0.085,
+                0.01
+              ],
+              "primitive": {
+                "shape": "cone",
+                "material": "sail",
+                "segments": 8
+              },
+              "rotation_deg": [
+                0,
+                0,
+                0
+              ]
             }
+          ],
+          "scale": [
+            1.5,
+            1.5,
+            1.5
           ]
         }
       ]
@@ -540,7 +611,7 @@
       ],
       "light": {
         "kind": "point",
-        "intensity": 19.0,
+        "intensity": 32.0,
         "color": [
           1,
           0.93,
@@ -558,7 +629,7 @@
       ],
       "light": {
         "kind": "point",
-        "intensity": 11.0,
+        "intensity": 15.0,
         "color": [
           0.82,
           0.9,
@@ -594,7 +665,7 @@
       ],
       "light": {
         "kind": "point",
-        "intensity": 13.0,
+        "intensity": 20.0,
         "color": [
           1,
           0.99,
@@ -617,7 +688,7 @@
       ],
       "light": {
         "kind": "directional",
-        "intensity": 2.0,
+        "intensity": 3.4,
         "color": [
           1,
           0.98,
