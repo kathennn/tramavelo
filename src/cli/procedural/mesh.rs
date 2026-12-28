@@ -69,6 +69,16 @@ impl Mesh {
         self.uvs.push(uv);
         i
     }
+    /// Emits a triangle with the winding it is given, for surfaces whose
+    /// orientation is already known. The auto-orienting path below compares
+    /// against the vertex normals, which alternate on a curved height field and
+    /// would leave a checkerboard of back-facing triangles.
+    fn face(&mut self, a: u32, b: u32, c: u32) {
+        if a == b || b == c || a == c {
+            return;
+        }
+        self.indices.extend([a, b, c]);
+    }
     fn triangle(&mut self, a: u32, b: u32, c: u32) {
         if a == b || b == c || a == c {
             return;
@@ -309,11 +319,12 @@ fn water(m: &mut Mesh, w: &WaterShape) {
         for j in 0..segments {
             let (a, b) = (grid[k][j], grid[k][j + 1]);
             let (c, d) = (grid[k + 1][j + 1], grid[k + 1][j]);
+            // Counter-clockwise seen from above: decreasing theta, then outward.
             if k == 0 {
-                m.triangle(a, c, d);
+                m.face(a, d, c);
             } else {
-                m.triangle(a, c, d);
-                m.triangle(a, d, b);
+                m.face(a, d, c);
+                m.face(a, b, d);
             }
         }
     }
