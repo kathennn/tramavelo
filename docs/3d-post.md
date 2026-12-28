@@ -57,3 +57,42 @@ Two conclusions:
 
 Every step must be opt-in, reported in the render manifest, and cost-labelled in
 `--check`, the same way the 2D effects are.
+
+## Measured, on the sandbox CPU
+
+Two cores, no GPU, `orbital-relay.glb` at 960x540 with nine coverage samples.
+
+| Stage | Cost |
+| --- | --- |
+| Frame with a depth buffer | 249.2 ms (250.9 ms without) |
+| Depth of field, 1080x1920 | 21.3 ms |
+| Full stack, 1080x1920 | 65.6 ms |
+| Full stack, 960x540 | 20.3 ms (dof 9.1, bloom 5.0, grade 3.1, grain 3.1) |
+| Shadow map 384 to 1024 | +15 ms on the same frame |
+
+`render --depth-out MAP.png` writes the linear depth of every pixel as a grey
+image: black is the nearest surface, white the farthest or the background. The
+JSON row reports `depth_near` and `depth_far`, which are the numbers `post`
+needs.
+
+![Depth map of orbital relay](media/post-3d/depth-map.png)
+
+`post IN.png --output OUT.png --depth MAP.png --near 5.32 --far 64.37
+--focus 6.5 --aperture 1.5 --max-radius 16` defocuses by that map and then adds
+bloom, a grade and grain.
+
+![Frame after the post stack](media/post-3d/post-frame.png)
+
+Two defects found by zooming into the frames, both fixed:
+
+- The shadow map was 384 pixels square while `Shadow::vis` taps span up to six
+  texels, which left blotches a dozen pixels wide on the sphere. The map is now
+  1024, and the bias follows the smooth shading normal instead of the face
+  normal.
+- The defocus averaged every pixel, so the bright rings bled into the
+  background and left a grey halo. The blur now only gathers pixels that are out
+  of focus, and divides by their coverage.
+
+![Sphere before and after the shadow fix](media/post-3d/shadow-blotches-before-after.png)
+
+![Ring halo before and after the weighted gather](media/post-3d/dof-halo-before-after.png)

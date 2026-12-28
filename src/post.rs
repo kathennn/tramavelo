@@ -73,45 +73,52 @@ impl Dof {
         }
         // Downsample colour and collect the strongest circle of confusion per
         // low-resolution pixel.
-        let mut small = vec![0f32; lw * lh * 3];
-        small
+        // Weighted gather: only pixels that are out of focus contribute to the
+        // blurred copy. A plain average would drag the bright foreground into
+        // the background and leave a halo around every silhouette.
+        let mut weighted = vec![0f32; lw * lh * 3];
+        let mut weights = vec![0f32; lw * lh * 3];
+        weighted
             .par_chunks_mut(lw * 3)
+            .zip(weights.par_chunks_mut(lw * 3))
             .enumerate()
-            .for_each(|(ly, row)| {
+            .for_each(|(ly, (row, wrow))| {
                 for y in ly * scale..(ly * scale + scale).min(h) {
                     for x in 0..w {
+                        let coc = (self.coc(depth[y * w + x]).abs() / self.max_radius).clamp(0., 1.);
+                        if coc <= 0.01 {
+                            continue;
+                        }
                         let j = (x / scale) * 3;
                         let i = (y * w + x) * 3;
                         for c in 0..3 {
-                            row[j + c] += f32::from(rgb[i + c]);
+                            row[j + c] += f32::from(rgb[i + c]) * coc;
                         }
+                        wrow[j] += coc;
+                        wrow[j + 1] += coc;
+                        wrow[j + 2] += coc;
                     }
                 }
             });
-        let area = (scale * scale) as f32;
-        for v in small.iter_mut() {
-            *v /= area;
-        }
         let radius = (self.max_radius / scale as f32).round().max(1.) as usize;
-        let blurred = box_blur_rgb(&small, lw, lh, radius);
-        // Composite: a sharp pixel keeps the original, a fully defocused one
-        // takes the blurred copy.
+        let blurred = box_blur_rgb(&weighted, lw, lh, radius);
+        let coverage = box_blur_rgb(&weights, lw, lh, radius);
         rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, row)| {
             let ly = y / scale;
             for x in 0..w {
                 // The pixel's own circle of confusion, not the cell's maximum:
                 // a cell-sized weight puts stair steps along every silhouette.
-                let weight = (self.coc(depth[y * w + x]).abs() / self.max_radius).clamp(0., 1.);
-                if weight <= 0.01 {
+                let coc = (self.coc(depth[y * w + x]).abs() / self.max_radius).clamp(0., 1.);
+                if coc <= 0.01 {
                     continue;
                 }
                 let i = x * 3;
                 let j = (ly * lw + x / scale) * 3;
+                let cover = coverage[j].max(1e-4);
                 for c in 0..3 {
                     let a = f32::from(row[i + c]);
-                    row[i + c] = (a + (blurred[j + c] - a) * weight)
-                        .clamp(0., 255.)
-                        .round() as u8;
+                    let b = blurred[j + c] / cover;
+                    row[i + c] = (a + (b - a) * coc).clamp(0., 255.).round() as u8;
                 }
             }
         });

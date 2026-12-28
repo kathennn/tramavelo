@@ -15,6 +15,10 @@ use std::{error::Error, fs::File, io::BufWriter, path::Path, sync::LazyLock, tim
 
 type R<T> = Result<T, Box<dyn Error>>;
 const TILE: usize = 32;
+/// Shadow map side. The taps in `Shadow::vis` span up to six texels, so a small
+/// map turns into visible blotches on curved surfaces: at 384 a sphere carries
+/// patches about a dozen pixels across.
+const SHADOW_MAP: usize = 1024;
 const BACKGROUND: Vec3 = Vec3::new(0.007, 0.012, 0.017);
 const OFFSETS: [Vec2; 4] = [
     Vec2::new(0.25, 0.25),
@@ -579,10 +583,10 @@ impl Lit {
                 let shadow = if shadow_samples == 0 || !a.casts_shadow {
                     Vec::new()
                 } else if n == 1 {
-                    vec![Shadow::new(pose, asset, a, a.center, 384)]
+                    vec![Shadow::new(pose, asset, a, a.center, SHADOW_MAP)]
                 } else {
                     (0..n)
-                        .map(|i| Shadow::new(pose, asset, a, points[i], 384))
+                        .map(|i| Shadow::new(pose, asset, a, points[i], SHADOW_MAP))
                         .collect()
                 };
                 (a.clone(), points, shadow)
@@ -1383,10 +1387,13 @@ fn shade<const FAST: bool>(
     if m.double && normal.dot(v) < 0. {
         normal = -normal;
     }
-    let geom = if tri.normal.length_squared() > 0.25 {
-        tri.normal
-    } else {
+    // Bias the shadow lookup along the normal the surface is actually shaded
+    // with. A face normal is piecewise constant, so on a curved mesh the bias
+    // jumps from triangle to triangle and leaves blotches on the surface.
+    let geom = if normal.length_squared() > 0.25 {
         normal
+    } else {
+        tri.normal
     };
     if let Some((s, scale)) = m.normal_map {
         let t = (a.t.truncate() - normal * normal.dot(a.t.truncate())).normalize_or_zero();
