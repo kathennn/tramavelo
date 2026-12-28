@@ -304,7 +304,7 @@ pub(super) unsafe fn shade16(
         let m = &asset.materials[tr.mat];
         let a = interpolate(tr, q.u, q.v, q.inv);
         xyz[i] = a.xyz;
-        let channels = material_channels(asset, lit, m, tr.mat, a.uv, a.c);
+        let channels = material_channels(asset, lit, m, tr.mat, a.uv, a.c, tr, q.inv);
         base[i] = channels.color;
         emission[i] = channels.emission;
         metal[i] = channels.metal;

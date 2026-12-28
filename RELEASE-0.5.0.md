@@ -44,6 +44,7 @@ depends on `tramavelo-ease`, so the publish order is tramavelo-ease first.
   - base colour then uses the existing footprint trilinear sampler (`render.rs` ~1256) instead of `tex(...)` level 0, opaque only.
   - fixture: a high-frequency texture plus a flat-colour control, moving camera; measure adjacent-frame difference (shimmer), near-camera detail, render time and extra memory (one extra chain per colour image).
   - keep a level-0 control flag for comparison and document the change to existing minified images.
+  - done so far (uncommitted at first pass, then committed as "render: filter minified base colour in linear light"): the colour chain, `uv_footprint`, `base_tex` and the opaque-only switch in `material_channels`; the turned-vessel frame renders correctly with a visibly smoother far side. Still to do: the shimmer fixture, the temporal/near-detail/cost measurements, the level-0 control and the docs entry, then close the issue.
 - [x] #78 opt-in hemispheric ambient look
 - [x] #79 expose CPU quality settings and effective render options in sequences
 - [x] #80 CPU-first examples gallery and first-video workflow test

@@ -1117,10 +1117,15 @@ fn tex_level<const FAST: bool>(
     color: bool,
     lod: usize,
 ) -> Vec4 {
+    let chain = if color {
+        img.color_mips.as_ref().unwrap_or(&img.mips)
+    } else {
+        &img.mips
+    };
     let (w, h, rgba) = if lod == 0 {
         (img.w, img.h, &img.rgba)
     } else {
-        let m = &img.mips[lod - 1];
+        let m = &chain[(lod - 1).min(chain.len() - 1)];
         (m.w, m.h, &m.rgba)
     };
     TextureTaps::new::<FAST>(s, uv, w, h).sample(rgba, color)
@@ -1237,7 +1242,8 @@ impl MaterialLookups {
     }
 }
 
-fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec3 {
+/// Screen-space size of one texel in uv units, from the triangle's uv gradient.
+fn uv_footprint(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> f32 {
     let [a, b, c] = t.pos;
     let d0 = Vec2::new(b.y - c.y, c.x - b.x) * t.area;
     let d1 = Vec2::new(c.y - a.y, a.x - c.x) * t.area;
@@ -1246,9 +1252,31 @@ fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv
     let px = (u0 * (d0.x * a.z) + u1 * (d1.x * b.z) + u2 * (d2.x * c.z)) / inv;
     let py = (u0 * (d0.y * a.z) + u1 * (d1.y * b.z) + u2 * (d2.y * c.z)) / inv;
     let uvsize = Vec2::new(img.w as f32, img.h as f32) * s.scale.abs();
-    let footprint = (px * uvsize)
+    (px * uvsize)
         .length_squared()
-        .max((py * uvsize).length_squared());
+        .max((py * uvsize).length_squared())
+}
+
+/// Base colour under minification, with the level chosen from the footprint
+/// and blended between levels. Colour is filtered in linear light, so a mip
+/// average does not darken a mixed edge the way a byte average does.
+fn base_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec4 {
+    let footprint = uv_footprint(img, s, uv, t, inv);
+    let levels = img.color_mips.as_ref().map(|c| c.len()).unwrap_or(img.mips.len());
+    if FAST && footprint <= 0.5 {
+        return tex_level::<FAST>(img, s, uv, true, 0);
+    }
+    let lod = (0.5 * footprint.max(1e-7).log2() + 0.28).clamp(0., levels as f32);
+    let i = lod as usize;
+    let first = tex_level::<FAST>(img, s, uv, true, i);
+    if i >= levels || lod.fract() < 0.04 {
+        return first;
+    }
+    first.lerp(tex_level::<FAST>(img, s, uv, true, i + 1), lod.fract())
+}
+
+fn normal_tex<const FAST: bool>(img: &Texels, s: Sampler, uv: Vec2, t: &Tri, inv: f32) -> Vec3 {
+    let footprint = uv_footprint(img, s, uv, t, inv);
     // log2(0.5) gives -1, so all smaller footprints already clamp to exactly zero.
     if FAST && footprint <= 0.5 {
         return tex_level::<FAST>(img, s, uv, false, 0).truncate();
@@ -1361,8 +1389,50 @@ fn material_channels(
     index: usize,
     uv: Vec2,
     color: Vec4,
+    tri: &Tri,
+    inv: f32,
 ) -> MaterialChannels {
     let lookups = &lit.material_lookups[index];
+    // A minified opaque base colour reads the linear-light chain; everything
+    // else keeps the combined fetch and the byte-averaged levels it uses now.
+    let minified = m.base_map.filter(|s| {
+        matches!(m.alpha, Alpha::Opaque)
+            && uv_footprint(&asset.images[s.image], *s, uv, tri, inv) > 0.5
+    });
+    if let Some(s) = minified {
+        let base_texel = base_tex::<false>(&asset.images[s.image], s, uv, tri, inv);
+        let orm = m
+            .orm_map
+            .map(|o| tex(&asset.images[o.image], o, uv, false))
+            .unwrap_or(Vec4::ONE);
+        let color = (m.base * color * base_texel).truncate();
+        let occlusion = m
+            .ao_map
+            .map(|(a, k)| {
+                let ao = if lookups.packed_orm_ao {
+                    orm.x
+                } else {
+                    tex(&asset.images[a.image], a, uv, false).x
+                };
+                1. - (1. - ao) * k
+            })
+            .unwrap_or(1.);
+        let emission = m.emissive
+            * if lookups.base_emission_value {
+                base_texel.truncate()
+            } else {
+                m.emissive_map
+                    .map(|e| tex(&asset.images[e.image], e, uv, true).truncate())
+                    .unwrap_or(Vec3::ONE)
+            };
+        return MaterialChannels {
+            color,
+            metal: m.metal * orm.z,
+            rough: m.rough * orm.y,
+            occlusion,
+            emission,
+        };
+    }
     let (base_texel, orm) = match (m.base_map, m.orm_map) {
         (Some(base), Some(orm)) if lookups.base_orm_taps => {
             let (a, b) = (&asset.images[base.image], &asset.images[orm.image]);
@@ -1428,7 +1498,7 @@ fn shade<const FAST: bool>(
         rough,
         occlusion,
         emission,
-    } = material_channels(asset, lit, m, tri.mat, a.uv, a.c);
+    } = material_channels(asset, lit, m, tri.mat, a.uv, a.c, tri, inv);
     let mut normal = a.n.normalize_or_zero();
     let v = (eye - a.xyz).normalize_or_zero();
     if m.double && normal.dot(v) < 0. {
@@ -2250,6 +2320,7 @@ mod tests {
                 .map(|i| [base + i as u8 * 3, 128, 61, 193])
                 .collect(),
             mips: Vec::new(),
+            color_mips: None,
         };
         let images = [
             make_image(2, 3, 44),

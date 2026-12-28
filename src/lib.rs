@@ -187,6 +187,10 @@ pub struct Texels {
     pub h: usize,
     pub rgba: Vec<[u8; 4]>,
     pub mips: Vec<Mip>,
+    /// Minification levels for a colour slot, averaged in linear light. A
+    /// byte average of sRGB values darkens a mixed edge; this chain does not.
+    /// `None` for images that only feed data slots, which stay byte-averaged.
+    pub color_mips: Option<Vec<Mip>>,
 }
 pub struct Asset {
     nodes: Vec<Node>,
@@ -555,7 +559,15 @@ impl Asset {
             rim_opacity: 0.,
             rim_falloff: 2.,
         });
-        let images = images.into_iter().map(texels).collect::<Result<Vec<_>>>()?;
+        let color_images: std::collections::BTreeSet<usize> = materials
+            .iter()
+            .filter_map(|m| m.base_map.map(|s| s.image))
+            .collect();
+        let images = images
+            .into_iter()
+            .enumerate()
+            .map(|(i, img)| texels(img, color_images.contains(&i)))
+            .collect::<Result<Vec<_>>>()?;
         Ok(Self {
             nodes,
             roots,
@@ -1033,7 +1045,24 @@ fn rim_opacity(e: Option<&serde_json::Map<String, serde_json::Value>>) -> Result
     }
     Ok((face, rim, falloff))
 }
-fn texels(img: image::Data) -> Result<Texels> {
+fn linear_byte(b: u8) -> f32 {
+    let x = b as f32 * (1. / 255.);
+    if x <= 0.04045 {
+        x / 12.92
+    } else {
+        ((x + 0.055) / 1.055).powf(2.4)
+    }
+}
+fn encode_linear(x: f32) -> u8 {
+    let x = x.clamp(0., 1.);
+    let s = if x <= 0.003_130_8 {
+        x * 12.92
+    } else {
+        1.055 * x.powf(1. / 2.4) - 0.055
+    };
+    (s * 255.).round() as u8
+}
+fn texels(img: image::Data, color: bool) -> Result<Texels> {
     use gltf::image::Format as F;
     let channels = match img.format {
         F::R8 => 1,
@@ -1083,5 +1112,65 @@ fn texels(img: image::Data) -> Result<Texels> {
         tw = nw;
         th = nh;
     }
-    Ok(Texels { w, h, rgba, mips })
+    // A colour chain is only built for images a material samples as base
+    // colour: it costs one more copy of the texture, and averaging in linear
+    // light is what stops a minified sRGB texture from darkening.
+    let color_mips = color.then(|| {
+        let mut chain: Vec<Mip> = Vec::with_capacity(mips.len());
+        let mut prev: Vec<[f32; 4]> = rgba
+            .iter()
+            .map(|p| {
+                [
+                    linear_byte(p[0]),
+                    linear_byte(p[1]),
+                    linear_byte(p[2]),
+                    f32::from(p[3]) * (1. / 255.),
+                ]
+            })
+            .collect();
+        let (mut cw, mut ch) = (w, h);
+        while cw > 1 || ch > 1 {
+            let (nw, nh) = (cw.div_ceil(2), ch.div_ceil(2));
+            let mut level = vec![[0u8; 4]; nw * nh];
+            let mut next = vec![[0f32; 4]; nw * nh];
+            for y in 0..nh {
+                for x in 0..nw {
+                    let x0 = (2 * x).min(cw - 1);
+                    let x1 = (x0 + 1).min(cw - 1);
+                    let y0 = (2 * y).min(ch - 1);
+                    let y1 = (y0 + 1).min(ch - 1);
+                    let mut sum = [0f32; 4];
+                    for (sx, sy) in [(x0, y0), (x1, y0), (x0, y1), (x1, y1)] {
+                        for c in 0..4 {
+                            sum[c] += prev[sy * cw + sx][c];
+                        }
+                    }
+                    let avg = sum.map(|v| v * 0.25);
+                    next[y * nw + x] = avg;
+                    level[y * nw + x] = [
+                        encode_linear(avg[0]),
+                        encode_linear(avg[1]),
+                        encode_linear(avg[2]),
+                        (avg[3] * 255.).round().clamp(0., 255.) as u8,
+                    ];
+                }
+            }
+            chain.push(Mip {
+                w: nw,
+                h: nh,
+                rgba: level,
+            });
+            prev = next;
+            cw = nw;
+            ch = nh;
+        }
+        chain
+    });
+    Ok(Texels {
+        w,
+        h,
+        rgba,
+        mips,
+        color_mips,
+    })
 }
